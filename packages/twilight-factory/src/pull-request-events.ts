@@ -95,7 +95,7 @@ export const pullRequestEvents = async (
           onPullRequest(data.issue);
         }),
       );
-      stops.push(pullRequestFiles(events, github, repo, cwd, onError));
+      stops.push(pullRequestFiles(github, repo, cwd));
       if (facts) {
         stops.push(events.on('pull_request_head', ({ data }) => addHead(facts, data)));
       }

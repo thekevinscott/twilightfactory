@@ -1,4 +1,5 @@
 import type { Octokit } from '@octokit/rest';
+import { defineWatcher, type Found } from './events.js';
 
 export interface PullRequestRecordComment {
   id: number;
@@ -78,17 +79,10 @@ const fields = `
 const recordsQuery = `
 query PullRequestRecords($owner: String!, $name: String!, $cursor: String) {
   repository(owner: $owner, name: $name) {
-    pullRequests(first: 50, after: $cursor, orderBy: { field: CREATED_AT, direction: DESC }) {
+    pullRequests(first: 50, after: $cursor, orderBy: { field: UPDATED_AT, direction: DESC }) {
       pageInfo { hasNextPage endCursor }
       nodes { ${fields} }
     }
-  }
-}`;
-
-const recordQuery = `
-query PullRequestRecord($owner: String!, $name: String!, $number: Int!) {
-  repository(owner: $owner, name: $name) {
-    pullRequest(number: $number) { ${fields} }
   }
 }`;
 
@@ -133,8 +127,11 @@ const toRecord = (node: RecordNode): PullRequestRecord => ({
   ],
 });
 
-// Every pull request numbered above `after`, newest first, a page of 50 per request. With `after` 0 it reads them all.
-export const pullRequestRecords = async (github: Octokit, repo: string, after: number, cursor: string | null = null): Promise<PullRequestRecord[]> => {
+// GitHub's clock and ours differ; a pull request updated this close to the last poll is read again.
+const SKEW_MS = 5 * 60_000;
+
+// Every pull request updated since `since`, newest first, a page of 50 per query. With no `since` it reads them all.
+const updatedSince = async (github: Octokit, repo: string, since: Date | null, cursor: string | null = null): Promise<RecordNode[]> => {
   const page = await github
     .graphql<{ repository?: { pullRequests?: RecordsPage } }>(recordsQuery, { ...split(repo), cursor })
     .then(({ repository }) => repository?.pullRequests);
@@ -142,14 +139,23 @@ export const pullRequestRecords = async (github: Octokit, repo: string, after: n
     return [];
   }
   const { pageInfo, nodes } = page;
-  const newer = nodes.filter(node => node.number > after).map(toRecord);
+  const newer = since === null ? nodes : nodes.filter(node => Date.parse(node.updatedAt) >= since.getTime() - SKEW_MS);
   if (newer.length < nodes.length || !pageInfo.hasNextPage || pageInfo.endCursor === null) {
     return newer;
   }
-  return [...newer, ...(await pullRequestRecords(github, repo, after, pageInfo.endCursor))];
+  return [...newer, ...(await updatedSince(github, repo, since, pageInfo.endCursor))];
 };
 
-export const pullRequestRecord = async (github: Octokit, repo: string, number: number): Promise<PullRequestRecord | undefined> => {
-  const { repository } = await github.graphql<{ repository?: { pullRequest?: RecordNode | null } }>(recordQuery, { ...split(repo), number });
-  return repository?.pullRequest ? toRecord(repository.pullRequest) : undefined;
-};
+// Poll only: nothing reads the records to decide, so a few minutes late is fine, and a GraphQL page costs rate limit
+// on every poll. The first poll reads every pull request unless `GHOptions.since` says where a caller left off.
+export const pullRequestRecordWatcher = () =>
+  defineWatcher({
+    types: ['pull_request_record.changed'],
+    interval: 5 * 60_000,
+    poll: async ({ github, repo, since }): Promise<Found<PullRequestRecord>[]> =>
+      (await updatedSince(github, repo, since)).toReversed().map(node => ({
+        type: 'pull_request_record.changed',
+        key: `${node.number}@${node.updatedAt}`,
+        data: toRecord(node),
+      })),
+  });

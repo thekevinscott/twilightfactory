@@ -1,5 +1,6 @@
 import type { Issue, IssueComment, LabeledIssue } from './issue-watchers.js';
 import type { MainValues } from './main-watcher.js';
+import type { PullRequestRecord } from './pull-request-records.js';
 import type { PullRequestHead } from './pull-request-head-watchers.js';
 import type { CheckedPullRequest, ClosedPullRequest, ConflictedPullRequest, PullRequest, ReviewedPullRequest } from './pull-requests.js';
 import type { Run } from './runs.js';
@@ -57,4 +58,6 @@ export interface GHEvents {
   'test_run.completed': TestRun;
   train_run: TrainRun;
   'train_run.activity': TrainRun;
+  pull_request_record: PullRequestRecord;
+  'pull_request_record.changed': PullRequestRecord;
 }
