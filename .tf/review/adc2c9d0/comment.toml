@@ -1,0 +1,11 @@
+target = "pr"
+commit = "906f584f6"
+level = 2
+comment = """
+Changed: `tf throughput` now shows, per day, how long main was failing, but the review site's analytics tab does not yet.
+Why: #3218 asks for both, and the charts it names come from #3214, which has not landed.
+Risk: Adding a column to the current analytics table would change an existing spec that #3218 doesn't ask to change, so the site part is left for the charts.
+Check: That #3214's charts draw the time failing, from the loop's `/failing` read.
+"""
+source = "issue #3218"
+created = 2026-12-11T12:17:51Z
