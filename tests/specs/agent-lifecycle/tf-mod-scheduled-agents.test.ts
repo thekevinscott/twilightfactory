@@ -36,15 +36,18 @@ const ringed = (term: Term) => () =>
 
 const ringHolds = (term: Term, pattern: RegExp) => () => ringed(term)().some(text => pattern.test(text));
 
-const until = (check: () => boolean) =>
+const until = (check: () => boolean, timeout = 15_000) =>
   vi.waitFor(
     () => {
       if (!check()) {
         throw new Error('not yet');
       }
     },
-    { timeout: 15_000 },
+    { timeout },
   );
+
+// biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the whole screen.
+const dialogUp = (term: Term) => term._getScreenText().includes('Run qa now?');
 
 const settle = () =>
   new Promise(resolve => {
@@ -170,24 +173,15 @@ test("Down rings a scheduled agent, and Enter on it asks to run it now; Run mark
   await pressUntil(term, '\x1b[B', ringHolds(term, /^qa\b/), { timeout: 15_000 });
   term.write('\r');
   await expectTerminal(term.getByText('Run qa now?')).toBeVisible({ timeout: 15_000 });
-  // The dialog takes no keys for a moment after it shows: Down until the ring leaves Run, then back up to it.
-  await expect
-    .poll(
-      () => {
-        // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the whole screen.
-        const moved = term._getScreenText().includes('❯ 2. Cancel');
-        if (!moved) {
-          term.write('\x1b[B');
-        }
-        return moved;
-      },
-      { interval: 200 },
-    )
-    .toBe(true);
-  await settle();
-  term.write('\x1b[A');
   await expectTerminal(term.getByText('❯ 1. Run')).toBeVisible();
-  term.write('\r');
+  // The dialog drops keys for a moment after it shows, and a loaded runner stretched that past the 1 s poll that pressed
+  // Down and Up around it, or let a late Down wrap past Cancel (#3460). Enter on Run until the dialog goes: a dropped
+  // Enter leaves it up, and a spare one lands on the robot button and opens the list again.
+  for (let press = 0; press < 10 && dialogUp(term); press += 1) {
+    term.write('\r');
+    await until(() => !dialogUp(term), 2000).catch(() => undefined);
+  }
+  await expectTerminal(term.getByText('Run qa now?')).notToBeVisible({ timeout: 15_000 });
   // A state file with no `due` counts as due, so the scheduled machine starts the run on tf's next tick.
   await expect.poll(() => JSON.parse(readFileSync(qaState, 'utf8')), { timeout: 15_000 }).toEqual({ state: 'complete', tries: 0 });
   await settle();
