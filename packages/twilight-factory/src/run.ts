@@ -206,8 +206,8 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
     },
     machines: followMachines,
     system: async () => {
-      const [{ github, repo, main, trainRun, finishedTrainRuns }, { github: held }] = await Promise.all([core.heldGitHub('first'), core.heldGitHub()]);
-      return (await import('./system-view.js')).systemView(cwd, github, repo, main, held, trainRun, finishedTrainRuns);
+      const [{ github, repo, main, trainRun }, { github: held }] = await Promise.all([core.heldGitHub('first'), core.heldGitHub()]);
+      return (await import('./system-view.js')).systemView(cwd, github, repo, main, held, trainRun);
     },
     analytics: async () => {
       const { days } = await (await import('./throughput.js')).throughput(cwd, new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10));

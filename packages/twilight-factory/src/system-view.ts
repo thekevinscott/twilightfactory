@@ -131,6 +131,16 @@ const departure = async (cwd: string, heads: string[]): Promise<SystemDeparture 
   return Number.isFinite(first) ? { ends: new Date(first * 1000 + NEXT_AFTER_MS).toISOString(), totalMs: NEXT_AFTER_MS } : undefined;
 };
 
+const nextDeparture = (cwd: string, lanes: SystemLane[], queued: { pull: gh.OpenPull; reason: string }[]) => {
+  const testing = lanes.some(({ branch, state }) => branch === TRAIN_BRANCH && (state === STATES.running || state === STATES.none));
+  return testing
+    ? departure(
+        cwd,
+        queued.filter(({ reason }) => reason === WAITING).map(({ pull }) => pull.headSha),
+      )
+    : undefined;
+};
+
 const workingIssues = (
   paired: Set<number>,
   { agents, open }: { agents: { issue: number }[]; open: { number: number; title: string; url: string }[] },
@@ -172,7 +182,6 @@ export const systemView = async (
   main?: Input,
   held: GitHub = github,
   trainRun: (runId: number) => gh.TrainRun | undefined = () => undefined,
-  finishedTrainRuns: () => gh.FinishedTrainRun[] | undefined = () => undefined,
 ): Promise<{
   lanes: SystemLane[];
   apart: SystemCell[];
@@ -187,9 +196,7 @@ export const systemView = async (
     const agents = await agentIssues(cwd);
     return { agents, open: agents.length > 0 ? await gh.openIssues(held, repo) : [] };
   })().catch(() => ({ agents: [], open: [] }));
-  // Before gh's watch has read the runs, the first ask starts it, and main's card goes without the counts.
-  const finished = finishedTrainRuns();
-  const breaks = finished ? trainBreaks(cwd, finished).catch(() => undefined) : undefined;
+  const breaks = trainBreaks(cwd).catch(() => undefined);
   const listed = await gh.openPulls(github, repo);
   // In GitHub's order, as tf's state read asks, so the held client answers it.
   const details = new Map(
@@ -267,13 +274,7 @@ export const systemView = async (
   );
   const reason = (pull: gh.OpenPull) => queueReason(pull, details.get(pull.number)?.conflicted === true, leftOut, regular);
   const queued = pulls.filter(pull => !(isTrain(pull) || riding.has(pull.number))).map(pull => ({ pull, reason: reason(pull) }));
-  const testing = lanes.some(({ branch, state }) => branch === TRAIN_BRANCH && (state === STATES.running || state === STATES.none));
-  const departs = testing
-    ? await departure(
-        cwd,
-        queued.filter(({ reason: why }) => why === WAITING).map(({ pull }) => pull.headSha),
-      )
-    : undefined;
+  const departs = await nextDeparture(cwd, lanes, queued);
   const apart = queued.map(({ pull, reason: why }) => cell(pull, { reason: why, ...(departs && why === WAITING ? { departs } : {}) }));
   // An issue's agent works while tf's worktree issue-<N> exists; once a pull request names the issue, its circle shows it.
   const working = workingIssues(new Set(pulls.flatMap(pull => issueOf(pull).issue?.number ?? [])), await issues);
