@@ -1,6 +1,7 @@
 /**
  * The system tab draws the system and train machines as state diagrams from their READMEs, with the state each is in
- * now highlighted, and counts the open pull requests and agents in each of their states (#2534). They sit beside the
+ * now highlighted, and counts the open pull requests and agents in each of their states (#2534). mermaid draws them,
+ * as it draws every other machine on the review site, rather than a layout of tf's own (#2713). They sit beside the
  * throughput numbers, off the trains tab, which keeps to the trains (#3238).
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
@@ -143,10 +144,18 @@ const fixture = () => {
 
 const machine = (page: Page, name: string) => page.locator(`#system figure.machine[data-machine="${name}"]`);
 
-const current = (page: Page, name: string) =>
-  machine(page, name)
-    .locator('.node.current')
-    .evaluateAll(nodes => nodes.map(each => (each as HTMLElement).dataset.state));
+// mermaid's drawing of the machine's README flowchart.
+const drawing = (page: Page, name: string) => machine(page, name).locator('svg[aria-roledescription="flowchart-v2"]');
+
+const labels = (page: Page, name: string, nodes: string) =>
+  drawing(page, name)
+    .locator(nodes)
+    .evaluateAll(each => each.map(node => (node.textContent ?? '').trim()));
+
+// A state is a node named in capitals, as the READMEs name every state a machine returns.
+const STATE = /^[A-Z_]+$/;
+
+const current = (page: Page, name: string) => labels(page, name, 'g.node.current');
 
 const count = (page: Page, kind: string, state: string) => page.locator(`#system .counts [data-kind="${kind}"] [data-state="${state}"] dd`).textContent();
 
@@ -164,16 +173,15 @@ test('The system tab draws the system and train machines with their current stat
   onTestFinished(() => page.close());
   await page.goto(new URL('/system/', url).href);
 
-  await machine(page, 'train').waitFor({ timeout: WAIT_MS });
-  const states = (name: string) =>
-    machine(page, name)
-      .locator('.node[data-state]')
-      .evaluateAll(nodes => nodes.map(each => (each as HTMLElement).dataset.state).sort());
+  // mermaid loads with the first diagram and draws after the view, so the drawings are waited for.
+  await drawing(page, 'system').waitFor({ timeout: WAIT_MS });
+  await drawing(page, 'train').waitFor({ timeout: WAIT_MS });
+  const states = async (name: string) => (await labels(page, name, 'g.node')).filter(label => STATE.test(label)).sort();
   expect(await states('system')).toEqual(['FIX', 'GO', 'STOP']);
   expect(await states('train')).toEqual(['AUTO_MERGE', 'BUILD', 'NEXT', 'WAIT']);
-  // The README's questions are drawn too, with the answers on the arrows out of them.
-  expect(await machine(page, 'train').locator('.node.decision').count()).toBeGreaterThan(0);
-  expect(await machine(page, 'train').locator('.edge .label', { hasText: 'yes' }).count()).toBeGreaterThan(0);
+  // The README's questions are drawn too, as diamonds, with the answers on the arrows out of them.
+  expect(await drawing(page, 'train').locator('g.node:has(polygon)').count()).toBeGreaterThan(0);
+  expect(await drawing(page, 'train').locator('.edgeLabel', { hasText: 'yes' }).count()).toBeGreaterThan(0);
 
   await expect.poll(() => current(page, 'system'), { timeout: WAIT_MS }).toEqual(['STOP']);
   expect(await current(page, 'train')).toEqual(['WAIT']);

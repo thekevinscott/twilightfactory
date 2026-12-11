@@ -149,8 +149,10 @@ export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
       .then(show)
       .finally(() => setTimeout(poll, pollMs));
   let streamed = false;
+  let latest;
   const drawMachines = system => {
-    machines = machinesView(system);
+    latest = system;
+    machines = machinesView(system, () => drawMachines(latest));
     show();
   };
   poll();
