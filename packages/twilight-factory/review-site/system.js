@@ -3,6 +3,7 @@ import { countdown, runCountdowns, tickCountdowns } from './countdown.js';
 import { machinesView } from './system-machines.js';
 import { mainCard } from './system-main.js';
 import { animate, snapshot, still } from './system-motion.js';
+import { redraw } from './system-redraw.js';
 
 const NO_RIDERS = 'No open pull request rides it.';
 const NO_TRAIN = 'No train is open.';
@@ -42,6 +43,13 @@ const cell = ({ number, title, url, issue, culprit, reason, departs }) => {
   return `<li class="${names}" data-pull="${number}" title="${escapeHtml(hint)}" style="${drift}">${parts.join('')}</li>`;
 };
 
+// An issue tf's agent works on before it has a pull request: its own circle, with its title in the hover (#2568).
+const issueCell = ({ number, title, url }) => {
+  const parts = [link(url, escapeHtml(numbered(number)), 'issue'), span('title', title)];
+  const drift = `--drift: -${(number % DRIFT_STEPS) * DRIFT_STEP_S}s`;
+  return `<li class="cell working" data-issue="${number}" title="${escapeHtml(title)}" style="${drift}">${parts.join('')}</li>`;
+};
+
 const cells = list => `<ul class="riders">${list.map(cell).join('')}</ul>`;
 
 // What a running train's run is doing, else how it ended (#2574).
@@ -72,15 +80,18 @@ const startTrain = (apart, { asked = false, runnersFull = false } = {}) => {
   return `<section class="ask-train"><button type="button" class="start-train"${disabled}>Start a train now</button>${line}</section>`;
 };
 
-// Columns are placed by the stylesheet: queued, trains, main left to right (#2210).
+// Columns are placed by the stylesheet: working, queued, trains, main left to right (#2210, #2568).
 // The machines' diagrams sit below the lanes and scroll with them (#2534).
-export const systemView = ({ lanes, apart, nextTrain, main, throughput, breaks, machines, counts }) => {
+export const systemView = ({ lanes, apart, working = [], nextTrain, main, throughput, breaks, machines, counts }) => {
   const trains = (lanes.length > 0 ? lanes.map(lane).join('') : empty(NO_TRAIN)) + machinesView({ machines, counts });
   const queue = [startTrain(apart, nextTrain)];
   if (apart.length > 0) {
     queue.push(`<section class="apart" aria-label="Queued">${cells(apart)}</section>`);
   }
   const shown = [`<div class="trains">${trains}</div>`, `<div class="queue">${queue.join('')}</div>`];
+  if (working.length > 0) {
+    shown.push(`<section class="working"><ul class="riders">${working.map(issueCell).join('')}</ul></section>`);
+  }
   shown.push(mainCard(main, throughput, breaks));
   return shown.join('');
 };
@@ -172,16 +183,6 @@ export const mountCanvas = view => {
   view.addEventListener('pointercancel', release);
   draw();
   return canvas;
-};
-
-// A redraw keeps the lanes scrolled where the reader left them.
-const redraw = (board, html) => {
-  const scrolled = board.querySelector('.trains')?.scrollTop ?? 0;
-  board.innerHTML = html;
-  const trains = board.querySelector('.trains');
-  if (trains) {
-    trains.scrollTop = scrolled;
-  }
 };
 
 // A browser shuts an EventSource for good on the 503 the review server answers while tf's loop restarts (#2265).

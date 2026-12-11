@@ -1,11 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type * as gh from 'twilight-gh';
+import * as gh from 'twilight-gh';
 import { type Feeder, type Train, trainState } from 'twilight-train-machine';
 import { agentTable } from './agent-table.js';
 import { git } from './implementors/action.js';
 import { type MachineGraph, machineGraph } from './machine-diagrams.js';
+import { leftOutHeads } from './train.js';
+import { TRAIN_BRANCH } from './train-refs.js';
 
 // The system tab's state diagrams (#2534): the system and train machines as their READMEs draw them, each with the
 // state it is in now, and how many issues, pull requests and agents are in each of their states.
@@ -34,6 +36,31 @@ export interface TrainRead {
   train?: { pull: gh.OpenPull; run: 'none' | 'running' | 'passed' | 'failed' | 'cancelled'; conflicting: boolean; riders: string[]; leftOut: string[] };
   runnersFull: boolean;
 }
+
+export interface LaneRead {
+  open: gh.OpenPull;
+  run: NonNullable<TrainRead['train']>['run'];
+  found: gh.Run | null;
+  members: number[];
+}
+
+// What the train machine reads, from the lanes as the tab read them (#2534).
+export const trainRead = (ran: LaneRead[], feeders: gh.OpenPull[], details: Map<number, { conflicted: boolean; body: string }>): TrainRead => {
+  const conflicting = (number: number) => details.get(number)?.conflicted ?? false;
+  const regular = ran.find(({ open }) => open.head === TRAIN_BRANCH);
+  const train = regular && {
+    pull: regular.open,
+    run: regular.run,
+    conflicting: conflicting(regular.open.number),
+    riders: feeders.filter(({ number }) => regular.members.includes(number)).map(({ headSha }) => headSha),
+    leftOut: leftOutHeads(details.get(regular.open.number)?.body ?? ''),
+  };
+  return {
+    feeders: feeders.map(pull => ({ pull, conflicting: conflicting(pull.number) })),
+    ...(train ? { train } : {}),
+    runnersFull: ran.some(({ found }) => found !== null && gh.waitingForRunner(found)),
+  };
+};
 
 const CI = { none: 'pending', running: 'pending', passed: 'success', failed: 'failure', cancelled: 'cancelled' } as const;
 
