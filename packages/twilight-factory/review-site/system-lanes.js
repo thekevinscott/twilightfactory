@@ -1,5 +1,6 @@
 import { escapeHtml } from '/html.js';
 import { countdown } from './countdown.js';
+import { pullCard } from './pull-card.js';
 import { empty, link, numbered, span } from './system-html.js';
 
 const NO_RIDERS = 'No open pull request rides it.';
@@ -21,26 +22,36 @@ const WHY = [
 ];
 export const why = reason => WHY.find(([start]) => reason.startsWith(start))?.[1] ?? 'not ready';
 
+// tf's word for where a train's riders stand, on their cards (#3381).
+const RIDING = { 'not started': 'on a train', testing: 'testing', passed: 'landing', failed: 'failed', cancelled: 'on a train' };
+
+const statusOf = ({ culprit, reason }, state) => {
+  if (culprit) {
+    return 'culprit';
+  }
+  if (state) {
+    return RIDING[state] ?? 'on a train';
+  }
+  return reason === WAITING || !reason ? 'waiting' : why(reason);
+};
+
 // A circle: its issue's number over a PR button, or its own number when it has no issue, with the title and why it
 // waits in the hover (#2213, #2571). A waiting one can be picked for a new train (#2872).
 // One waiting for the next train has a clock at its top left until that train leaves (#2944).
-const cell = ({ number, title, url, issue, culprit, reason, departs }) => {
+// What a circle carries besides its numbers: its culprit mark, why it waits and its clock.
+const marks = ({ culprit, reason, departs }) => [
+  culprit ? span('mark', 'culprit') : '',
+  reason ? span('reason', reason) : '',
+  reason && reason !== WAITING ? span('why', why(reason)) : '',
+  departs ? countdown({ ...departs, label: 'the next train leaves in' }) : '',
+];
+
+const cell = state => pull => {
+  const { number, title, url, issue, culprit, reason } = pull;
   const parts = issue
     ? [link(issue.url, span('number', numbered(issue.number)), 'issue'), link(url, 'PR', 'pull')]
     : [link(url, span('number', numbered(number)), 'pull')];
-  parts.push(span('title', title));
-  if (culprit) {
-    parts.push(span('mark', 'culprit'));
-  }
-  if (reason) {
-    parts.push(span('reason', reason));
-  }
-  if (reason && reason !== WAITING) {
-    parts.push(span('why', why(reason)));
-  }
-  if (departs) {
-    parts.push(countdown({ ...departs, label: 'the next train leaves in' }));
-  }
+  parts.push(span('title', title), ...marks(pull), pullCard(pull, statusOf(pull, state)));
   const names = ['cell', issue ? 'paired' : '', culprit ? 'culprit' : ''].filter(Boolean).join(' ');
   const hint = [title, reason].filter(Boolean).join(': ');
   const drift = `--drift: -${(number % DRIFT_STEPS) * DRIFT_STEP_S}s`;
@@ -55,6 +66,7 @@ export const issueCell = ({ number, title, url }) => {
   return `<li class="cell working" data-issue="${number}" title="${escapeHtml(title)}" style="${drift}">${parts.join('')}</li>`;
 };
 
-export const cells = list => `<ul class="riders">${list.map(cell).join('')}</ul>`;
+// `state` is the train's, for the riders on one.
+export const cells = (list, state) => `<ul class="riders">${list.map(cell(state)).join('')}</ul>`;
 
-export const ridersOf = riders => (riders.length > 0 ? cells(riders) : empty(NO_RIDERS));
+export const ridersOf = (riders, state) => (riders.length > 0 ? cells(riders, state) : empty(NO_RIDERS));

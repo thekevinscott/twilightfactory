@@ -4,6 +4,7 @@ import { mountPicking } from './system-drag.js';
 import { empty } from './system-html.js';
 import { cells, issueCell, ridersOf, WAITING, why as whyOf } from './system-lanes.js';
 import { mainCard } from './system-main.js';
+import { mountPullCards } from './pull-card.js';
 import { animate, snapshot, still } from './system-motion.js';
 import { followSystem, readSystem } from './system-stream.js';
 import { trainsOf } from './system-trains.js';
@@ -148,4 +149,5 @@ export const mountSystem = view => {
   });
   followSystem(draw);
   runCountdowns(main);
+  mountPullCards(main);
 };
