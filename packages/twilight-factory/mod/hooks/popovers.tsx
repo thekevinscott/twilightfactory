@@ -10,10 +10,14 @@ import { menuEscape, statusMenu } from './status-row';
 export async function popovers($: Render$, ui: Ui, columns: number) {
   const menu = await statusMenu($, ui);
   if (menu) {
-    return { element: menu, keys: [...MENU], rows: MENU_ROWS, modal: [] as string[] };
+    return { element: menu, keys: [...MENU], rows: MENU_ROWS, modal: [] as string[], kind: 'menu' as const };
   }
-  const shown = (await settingsPopover($, ui, columns)) ?? (await scheduledPopover($, ui, columns));
-  return shown && { ...shown, modal: shown.keys };
+  const settings = await settingsPopover($, ui, columns);
+  if (settings) {
+    return { ...settings, modal: settings.keys, kind: 'settings' as const };
+  }
+  const scheduled = await scheduledPopover($, ui, columns);
+  return scheduled && { ...scheduled, modal: scheduled.keys, kind: 'scheduled' as const };
 }
 
 // Escape closes whichever is open.
