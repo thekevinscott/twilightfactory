@@ -1,0 +1,19 @@
+[
+  {
+    "number": 101,
+    "node_id": "PR_101",
+    "title": "Open fixture pull request",
+    "body": null,
+    "html_url": "https://github.com/thekevinscott/twilightfactory/pull/101",
+    "draft": false,
+    "user": { "login": "thekevinbot" },
+    "head": { "ref": "fixture-open", "sha": "abc" },
+    "base": { "ref": "main" },
+    "labels": [],
+    "auto_merge": null,
+    "created_at": "2020-01-01T00:00:00Z",
+    "updated_at": "2020-01-01T00:00:00Z",
+    "closed_at": null,
+    "merged_at": null
+  }
+]
