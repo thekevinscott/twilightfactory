@@ -4,6 +4,7 @@ import { processAlive } from './agent-requests.js';
 import { agentTable } from './agent-table.js';
 import { agentIssues, branchIssue, commitsAhead } from './agent-worktree.js';
 import { loadConfig } from './config.js';
+import { storedProgress } from './check-run-files.js';
 import { type Input, type MainState, readState } from './current-state.js';
 import { mainLabel, warnings } from './main-label.js';
 import { isNotFound } from './missing.js';
@@ -105,12 +106,13 @@ const issueMarks = async (github: GitHub, repo: string, cwd: string) => {
   return { marks, closers, refusals };
 };
 
-// Only a running tests run costs the extra read, and a failed read leaves the state without progress.
-const withProgress = async (github: GitHub, repo: string, run: gh.Run | null, main: MainState): Promise<MainState> => {
+// From the loop's copy of the run's check runs, which gh keeps current (#3395); a failed query leaves the state without
+// progress.
+const withProgress = async (cwd: string, run: gh.Run | null, main: MainState): Promise<MainState> => {
   if (!run || run.status === 'completed') {
     return main;
   }
-  const progress = await gh.testsProgress(github, repo, run.headSha).catch(() => undefined);
+  const progress = await storedProgress(cwd, run.headSha).catch(() => undefined);
   return progress ? { ...main, progress } : main;
 };
 
@@ -143,7 +145,7 @@ export const snapshot = async (cwd: string, { github, repo, main, blockers }: Si
   const trains = config.merge === 'train';
   try {
     const [state, lists, { marks, closers, refusals }, due, notes, behind] = await Promise.all([
-      readState(github, repo, main).then(({ run, ...read }) => withProgress(github, repo, run, read)),
+      readState(github, repo, main).then(({ run, ...read }) => withProgress(cwd, run, read)),
       openIssues(github, repo, blockers).catch((error: unknown) => ({ error: message(error) })),
       issueMarks(github, repo, cwd),
       release(github, repo, main, trains),
