@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
+import { readdir, readFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { type IncomingMessage, ServerResponse } from 'node:http';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createServer, type Plugin, type ProxyOptions, type ServerOptions } from 'vite';
+import { createServer, type Plugin, type ProxyOptions, type ServerOptions, type ViteDevServer } from 'vite';
 import { askLoop, loopUrl } from './active-session.js';
 import { loadConfig } from './config.js';
 import { githubRepo } from './github-repo.js';
@@ -143,6 +145,20 @@ const followReviews = async (repo: string, send: () => void) => {
   follow((await changed(repo, -1)) ?? -1);
 };
 
+const SITE = fileURLToPath(new URL('../review-site', import.meta.url));
+
+// Compiles the page, every module it imports and its stylesheets (asked for as `?direct`) before the URL prints, so the
+// first page load is as fast as the rest instead of waiting on the dev server to compile each file (#2884).
+const warm = async (server: ViteDevServer) => {
+  const styles = (await readdir(SITE)).filter(name => name.endsWith('.css')).map(name => server.warmupRequest(`/${name}?direct`));
+  await Promise.all([
+    readFile(path.join(SITE, 'index.html'), 'utf8').then(html => server.transformIndexHtml('/index.html', html)),
+    server.warmupRequest('/@vite/client'),
+    ...styles,
+  ]);
+  await server.waitForRequestsIdle();
+};
+
 // Prints the review site's URL: at once when a server for this checkout already answers, else once it has
 // started one, which then runs until this process ends.
 export const reviewServer = async (checkout: string) => {
@@ -155,7 +171,7 @@ export const reviewServer = async (checkout: string) => {
   if (port === 0 || !(await serving(url()))) {
     const server = await createServer({
       configFile: false,
-      root: fileURLToPath(new URL('../review-site', import.meta.url)),
+      root: SITE,
       // The files tab's VS Code, built ahead, so the dev server doesn't bundle it on the first click (#2215).
       publicDir: fileURLToPath(new URL('../review-dist', import.meta.url)),
       tsconfig: 'tsconfig.json',
@@ -177,6 +193,8 @@ export const reviewServer = async (checkout: string) => {
     }
     await server.listen();
     port = (server.httpServer?.address() as AddressInfo | null)?.port ?? port;
+    // A page that fails to compile shows its error in the browser, so the URL still prints.
+    await warm(server).catch(() => undefined);
   }
   const key = await loopKey(repo);
   process.stdout.write(key === undefined ? `${url()}\n` : `${url()}k/${key}/\n`);
