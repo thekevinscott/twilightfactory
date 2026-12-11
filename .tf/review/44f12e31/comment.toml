@@ -1,0 +1,14 @@
+target = "file"
+commit = "4c6eab67b"
+file = "tests/specs/twilight-factory/review/review-site-analytics-zoom.test.ts"
+line = 95
+column = 1
+level = 2
+comment = """
+Changed: The analytics zoom spec now expects four drawn charts instead of three, and the lead-time chart is drawn with Chart.js like the others.
+Why: Main moved the charts to Chart.js while this pull request added the lead chart (#3210), so the merge brought both together.
+Risk: It edits an existing spec. If the lead chart should not sit among the zoomed charts, the count is wrong.
+Check: That the analytics tab shows four charts, with lead last.
+"""
+source = "pr #3272"
+created = 2026-12-11T15:43:29Z
