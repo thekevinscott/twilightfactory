@@ -1,4 +1,5 @@
 import { escapeHtml } from '/html.js';
+import { countdown, runCountdowns, tickCountdowns } from './countdown.js';
 import { mainCard } from './system-main.js';
 import { animate, snapshot, still } from './system-motion.js';
 
@@ -19,7 +20,8 @@ const DRIFT_STEP_S = 0.9;
 
 // A circle: its issue's number over a PR button, or its own number when it has no issue, with the title and why it
 // waits in the hover (#2213, #2571).
-const cell = ({ number, title, url, issue, culprit, reason }) => {
+// One waiting for the next train has a clock at its top left until that train leaves (#2944).
+const cell = ({ number, title, url, issue, culprit, reason, departs }) => {
   const parts = issue
     ? [link(issue.url, span('number', numbered(issue.number)), 'issue'), link(url, 'PR', 'pull')]
     : [link(url, span('number', numbered(number)), 'pull')];
@@ -29,6 +31,9 @@ const cell = ({ number, title, url, issue, culprit, reason }) => {
   }
   if (reason) {
     parts.push(span('reason', reason));
+  }
+  if (departs) {
+    parts.push(countdown({ ...departs, label: 'the next train leaves in' }));
   }
   const names = ['cell', issue ? 'paired' : '', culprit ? 'culprit' : ''].filter(Boolean).join(' ');
   const hint = [title, reason].filter(Boolean).join(': ');
@@ -206,6 +211,7 @@ export const mountSystem = view => {
     if (html !== drawn) {
       const before = drawn === undefined || still() ? undefined : snapshot(main);
       redraw(main, html);
+      tickCountdowns(main);
       drawn = html;
       if (before) {
         animate(main, before);
@@ -260,4 +266,5 @@ export const mountSystem = view => {
     }
   });
   follow();
+  runCountdowns(main);
 };
