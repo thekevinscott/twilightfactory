@@ -4,8 +4,7 @@
  * rebuilds nothing, that a train GitHub marks as conflicting is rebuilt once its run has ended (#2462), and that pull requests waiting behind a train in flight start a train
  * of their own once one has waited over 30 minutes (#2217, #2618). They watch only what tf pushes to the origin and sends GitHub (#2367).
  */
-import { test } from 'curtaincall/vitest';
-import { describe, expect, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import {
   branch,
   commitOn,
@@ -71,12 +70,12 @@ describe('Trains when main moves', () => {
    * run is in progress tf leaves `train` alone even behind main. Main requires its check but not up to date, so once the
    * run passes, auto-merge lands the train as it is: tf rebuilds nothing for main moving alone (#2379, #2462).
    */
-  test('It leaves the regular train alone behind main while its run is in progress, and after the run passes', async ({ terminal }) => {
+  test('It leaves the regular train alone behind main while its run is in progress, and after the run passes', async () => {
     const { cwd, origin, main, heads } = trainRepo([12, 15]);
     const train = pushTrain(cwd, main, heads);
     moveMain(cwd);
     const requests = await proxyRequests();
-    await startTf(terminal, { fixture: fixture(heads, { train, runs: { [train]: running } }), log: requests.log, cwd, env });
+    runTf({ fixture: fixture(heads, { train, runs: { [train]: running } }), log: requests.log, cwd, env });
 
     await ticked(requests.log, train);
     expect(branch(origin, 'train')).toBe(train);
@@ -91,15 +90,13 @@ describe('Trains when main moves', () => {
    * A train behind main that GitHub marks as conflicting can't land, but rebuilding it mid-run would still cancel its
    * run. tf leaves it until the run ends, then rebuilds it on the new main with its riders (#2379, #2462).
    */
-  test('It leaves a conflicting regular train alone while its run is in progress, then rebuilds it on the new main once the run fails', async ({
-    terminal,
-  }) => {
+  test('It leaves a conflicting regular train alone while its run is in progress, then rebuilds it on the new main once the run fails', async () => {
     const { cwd, origin, main, heads } = trainRepo([12, 15]);
     const train = pushTrain(cwd, main, heads);
     const newMain = moveMain(cwd);
     const requests = await proxyRequests();
     const conflicting = [TRAIN_PR];
-    await startTf(terminal, { fixture: fixture(heads, { train, conflicting, runs: { [train]: running } }), log: requests.log, cwd, env });
+    runTf({ fixture: fixture(heads, { train, conflicting, runs: { [train]: running } }), log: requests.log, cwd, env });
 
     await ticked(requests.log, train);
     expect(branch(origin, 'train')).toBe(train);
@@ -115,14 +112,14 @@ describe('Trains when main moves', () => {
    * Behind main alone it then lands as it is; one GitHub marks as conflicting is rebuilt on the new main (#2379, #2320,
    * #2462).
    */
-  test('It leaves a conflicting fix train alone while its run is in progress, then rebuilds it on the new main once the run ends', async ({ terminal }) => {
+  test('It leaves a conflicting fix train alone while its run is in progress, then rebuilds it on the new main once the run ends', async () => {
     const { cwd, origin, main, heads } = trainRepo([12, 15]);
     const fixTrain = pushTrain(cwd, main, heads, 'train-2');
     const newMain = moveMain(cwd);
     const fixTrains = [{ number: 50, branch: 'train-2', sha: fixTrain }];
     const conflicting = [50];
     const requests = await proxyRequests();
-    await startTf(terminal, {
+    runTf({
       fixture: fixture(heads, { fixTrains, conflicting, runs: { [fixTrain]: { ...running, branch: 'train-2' } } }),
       log: requests.log,
       cwd,
@@ -143,13 +140,13 @@ describe('Trains when main moves', () => {
    * The other keeps its run and its branch. The landed one's branch is deleted, and its members, now on main, ride no
    * train again, so nothing rebuilds them and no pull request opens for them (#2379, #2320).
    */
-  test('It keeps a fix train mid-run when another lands, and deletes the landed one without rebuilding its members', async ({ terminal }) => {
+  test('It keeps a fix train mid-run when another lands, and deletes the landed one without rebuilding its members', async () => {
     const { cwd, origin, main, heads } = trainRepo([12, 15]);
     const landed = pushTrain(cwd, main, new Map([[12, heads.get(12) ?? '']]), 'split-40-a');
     const testing = pushTrain(cwd, main, new Map([[15, heads.get(15) ?? '']]), 'split-40-b');
     const newMain = land(cwd, landed, 'Merge pull request #50 from thekevinbot/split-40-a');
     const requests = await proxyRequests();
-    await startTf(terminal, {
+    runTf({
       fixture: fixture(heads, {
         fixTrains: [{ number: 51, branch: 'split-40-b', sha: testing }],
         runs: { [testing]: { ...running, branch: 'split-40-b' } },
@@ -171,11 +168,11 @@ describe('Trains when main moves', () => {
    * A pull request opened while the train is testing waits for the next train: tf leaves `train` alone, so the run in
    * flight finishes, and starts nothing for one pull request that has waited only a moment (#2379, #2217).
    */
-  test('It leaves the train in flight alone and starts no other train for one new pull request that has just arrived', async ({ terminal }) => {
+  test('It leaves the train in flight alone and starts no other train for one new pull request that has just arrived', async () => {
     const { cwd, origin, main, heads } = trainRepo([12, 15]);
     const train = pushTrain(cwd, main, new Map([[12, heads.get(12) ?? '']]));
     const requests = await proxyRequests();
-    await startTf(terminal, { fixture: fixture(heads, { train, runs: { [train]: running } }), log: requests.log, cwd, env });
+    runTf({ fixture: fixture(heads, { train, runs: { [train]: running } }), log: requests.log, cwd, env });
 
     await ticked(requests.log, train, 5);
     expect([branch(origin, 'train'), otherTrains(origin)]).toEqual([train, []]);
@@ -187,7 +184,7 @@ describe('Trains when main moves', () => {
    * trains side by side, each on a runner of its own. Five pull requests opened within the last 10 minutes start no
    * other train: they wait for the one in flight (#2618).
    */
-  test('It starts no other train for five pull requests opened within 10 minutes behind the train in flight', async ({ terminal }) => {
+  test('It starts no other train for five pull requests opened within 10 minutes behind the train in flight', async () => {
     const { cwd, origin, main, heads } = trainRepo([12]);
     for (const [pull, ago] of [
       [15, 10],
@@ -200,7 +197,7 @@ describe('Trains when main moves', () => {
     }
     const train = pushTrain(cwd, main, new Map([[12, heads.get(12) ?? '']]));
     const requests = await proxyRequests();
-    await startTf(terminal, { fixture: fixture(heads, { train, runs: { [train]: running } }), log: requests.log, cwd, env });
+    runTf({ fixture: fixture(heads, { train, runs: { [train]: running } }), log: requests.log, cwd, env });
 
     await ticked(requests.log, train, 5);
     expect([branch(origin, 'train'), otherTrains(origin)]).toEqual([train, []]);
@@ -212,7 +209,7 @@ describe('Trains when main moves', () => {
    * on main as `train-2` (#2580) with its own pull request into main, while `train` and its run are untouched
    * (#2379, #2217, #2618).
    */
-  test('It starts one train on main as train-2 carrying all five once the oldest has waited over 30 minutes', async ({ terminal }) => {
+  test('It starts one train on main as train-2 carrying all five once the oldest has waited over 30 minutes', async () => {
     const { cwd, origin, main, heads } = trainRepo([12]);
     for (const [pull, ago] of [
       [15, 35],
@@ -225,7 +222,7 @@ describe('Trains when main moves', () => {
     }
     const train = pushTrain(cwd, main, new Map([[12, heads.get(12) ?? '']]));
     const requests = await proxyRequests();
-    await startTf(terminal, { fixture: fixture(heads, { train, runs: { [train]: running } }), log: requests.log, cwd, env });
+    runTf({ fixture: fixture(heads, { train, runs: { [train]: running } }), log: requests.log, cwd, env });
 
     const next = await pushed(origin, 'train-2');
     expect([15, 17, 19, 21, 23, 12].map(pull => contains(origin, heads.get(pull) ?? '', next))).toEqual([true, true, true, true, true, false]);
@@ -241,7 +238,7 @@ describe('Trains when main moves', () => {
    * One pull request that has waited over 30 minutes since its head was committed starts another train on its own,
    * so a lone pull request is not held back by a long train run (#2379, #2217).
    */
-  test('It starts another train on main as train-2 for one pull request waiting over 30 minutes behind the train in flight', async ({ terminal }) => {
+  test('It starts another train on main as train-2 for one pull request waiting over 30 minutes behind the train in flight', async () => {
     const { cwd, origin, main, heads } = trainRepo([12]);
     process.env.GIT_COMMITTER_DATE = new Date(Date.now() - 60 * 60 * 1000).toISOString();
     try {
@@ -251,7 +248,7 @@ describe('Trains when main moves', () => {
     }
     const train = pushTrain(cwd, main, new Map([[12, heads.get(12) ?? '']]));
     const requests = await proxyRequests();
-    await startTf(terminal, { fixture: fixture(heads, { train, runs: { [train]: running } }), log: requests.log, cwd, env });
+    runTf({ fixture: fixture(heads, { train, runs: { [train]: running } }), log: requests.log, cwd, env });
 
     const next = await pushed(origin, 'train-2');
     expect([contains(origin, main, next), contains(origin, heads.get(15) ?? '', next), contains(origin, heads.get(12) ?? '', next)]).toEqual([

@@ -8,8 +8,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { expect } from 'vitest';
-import { test } from 'curtaincall/vitest';
+import { expect, test } from 'vitest';
 import { incident } from '../../../incidents.ts';
 
 const isDispatch = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches');
@@ -30,9 +29,9 @@ const appConfig = () => {
 };
 
 /** The app's dispatch is denied, and the same dispatch follows with the user's token, so main's run still starts. */
-test("It starts the run with the user token when GitHub denies the app's dispatch", incident('2026-12-07-main-hung-on-first-go'), async ({ terminal }) => {
+test("It starts the run with the user token when GitHub denies the app's dispatch", incident('2026-12-07-main-hung-on-first-go'), async () => {
   const requests = await proxyRequests();
-  await startTf(terminal, { fixture: 'run/go-plain-app-denied', log: requests.log, env: { GH_TOKEN: 'gho_run', XDG_CONFIG_HOME: appConfig() } });
+  runTf({ fixture: 'run/go-plain-app-denied', log: requests.log, env: { GH_TOKEN: 'gho_run', XDG_CONFIG_HOME: appConfig() } });
   await requests.next(request => isDispatch(request) && request.authorization === 'token gho_run');
   expect(
     requestLog(requests.log)

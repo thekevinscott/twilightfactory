@@ -55,17 +55,24 @@ const LEVELS = [
   'minor, for the record',
 ];
 
+// The level's meaning is folded below: Kevin makes the call from the flag itself (#2924).
 const meta = review => {
   const level = Number(review.level);
-  const meaning = LEVELS[level] && `<span class="meaning">${LEVELS[level]}</span>`;
-  return [`<span class="stamp">L${level}</span>`, meaning, review.source && `from ${sourceLink(review)}`, subject(review)]
+  return [`<span class="stamp">L${level}</span>`, review.source && `from ${sourceLink(review)}`, subject(review)]
     .filter(Boolean)
     .join(' <span class="sep">·</span> ');
 };
 
 const filed = review => {
-  const parts = [review.created && `filed ${when(review.created)}`, review.commit && `commit ${commitLink(review, short(review.commit))}`].filter(Boolean);
-  return parts.length > 0 ? `<details class="evidence"><summary>Filed and commit</summary><p>${parts.join(' <span class="sep">·</span> ')}</p></details>` : '';
+  const level = Number(review.level);
+  const parts = [
+    LEVELS[level] && `L${level}: <span class="meaning">${LEVELS[level]}</span>`,
+    review.created && `filed ${when(review.created)}`,
+    review.commit && `commit ${commitLink(review, short(review.commit))}`,
+  ].filter(Boolean);
+  return parts.length > 0
+    ? `<details class="evidence"><summary>Level, filed and commit</summary><p>${parts.join(' <span class="sep">·</span> ')}</p></details>`
+    : '';
 };
 
 // `siblings` are the unmarked flags from this flag's pull request, itself included (#2592).
@@ -149,19 +156,37 @@ const evidence = (review, files, merge, options) => {
 // What the card is about: the pull request the flag came from, else its commit, else who filed it.
 const title = (review, merged) => review.pr?.title || merged?.title || review.subject || review.source || 'Flag';
 
-// One flag, top-down: what it is about, the comment, the actions, then when it was filed, the evidence and the pull
-// request's body, all folded. A non-array second argument is the merged pull request.
+const CHANGED = /<section class="flag-part" data-part="changed">\s*<h4>Changed<\/h4>\s*(?<inner>[\s\S]*?)<\/section>\s*/;
+const CHECK = /<aside class="flag-check" data-part="check">[\s\S]*?<\/aside>\s*/;
+
+// A labeled flag (#2593) leads with what changed, with what to check right under it, so the card first says what Kevin
+// is judging (#2924), and the title shows only in the header. Older flags lead with the title.
+const lead = (review, merged) => {
+  const html = review.html ?? '';
+  const changed = CHANGED.exec(html);
+  const check = CHECK.exec(html);
+  if (!(changed?.groups && check)) {
+    return { heading: escapeHtml(title(review, merged)), body: html };
+  }
+  const inner = changed.groups.inner.trim();
+  const heading = /^<p>(?<text>[\s\S]*?)<\/p>$/.exec(inner)?.groups?.text ?? inner;
+  return { heading, body: `${check[0]}${html.replace(changed[0], '').replace(check[0], '')}` };
+};
+
+// One flag, top-down: what it is about, the comment, where it came from, the actions, then the level, the evidence
+// and the pull request's body, all folded. A non-array second argument is the merged pull request.
 export const card = (flagged, second, merge = null, mergedPr = null, options = {}) => {
   const [files, merged] = Array.isArray(second) ? [second, mergedPr] : [[], second ?? null];
   const review = titled(flagged, merged);
   const classes = ['card', `level-${Number(review.level)}`, review.reviewed && 'reviewed', review.pending && 'pending'].filter(Boolean).join(' ');
+  const { heading, body } = lead(review, merged);
   return `<article class="${classes}">
-  <h2 class="title">${escapeHtml(title(review, merged))}</h2>
+  <h2 class="title">${heading}</h2>
+  <div class="body">${local(review, body)}</div>
+  ${review.images.length > 0 ? `<div class="images">${review.images.map(name => image(review, name)).join('')}</div>` : ''}
   <header>
     <p class="meta">${meta(review)}</p>
   </header>
-  <div class="body">${local(review, review.html)}</div>
-  ${review.images.length > 0 ? `<div class="images">${review.images.map(name => image(review, name)).join('')}</div>` : ''}
   <p class="actions">${status(review, options.siblings)}</p>
   ${issueForm(review, options.draft)}
   ${filed(review)}

@@ -1,7 +1,7 @@
 import type { Found, PollContext } from './events.js';
 import { defineWatcher } from './events.js';
 import { type RunJob, runJobDetails } from './jobs.js';
-import { type ApiRun, PR_WORKFLOW, type Run, toRun, TRAIN_WORKFLOW, WORKFLOW } from './runs.js';
+import { type ApiRun, isLowPriority, PR_WORKFLOW, type Run, toRun, TRAIN_WORKFLOW, WORKFLOW, waitingForRunner } from './runs.js';
 import { isTestRun, type TestRun, testFailures } from './test-run-watcher.js';
 
 // When a CI run last started or ended, as epoch milliseconds, and whether one is going now (#2643).
@@ -16,6 +16,15 @@ export interface RunsValues {
   'runs.newest': Record<string, Run>;
   // Runs of tests.yml, train-tests.yml and pr-tests.yml.
   'runs.ci': CiActivity;
+  // Low-priority runs not yet done with a normal run waiting for a runner behind them, which tf cancels and dispatches
+  // again (#2816).
+  'runs.yield': LowPriorityRun[];
+}
+
+// Only what tf needs to cancel and dispatch it again, so the value changes only when the set of runs does.
+export interface LowPriorityRun {
+  id: number;
+  workflow: string;
 }
 
 // One run of any workflow, as tf keeps it in the checkout for dirsql (#2688). `jobs` comes once the run has ended.
@@ -40,7 +49,7 @@ export interface ActionsRun {
 
 export const CI_WORKFLOWS = [WORKFLOW, TRAIN_WORKFLOW, PR_WORKFLOW];
 
-type ListedRun = ApiRun & {
+export type ListedRun = ApiRun & {
   path: string;
   head_branch: string | null;
   name?: string | null;
@@ -62,7 +71,7 @@ const newest = (runs: ListedRun[]) => {
   return found;
 };
 
-const actionsRun = (run: ListedRun): ActionsRun => ({
+export const actionsRun = (run: ListedRun): ActionsRun => ({
   id: run.id,
   workflow: fileOf(run),
   name: run.name ?? '',
@@ -82,7 +91,7 @@ const actionsRun = (run: ListedRun): ActionsRun => ({
 
 // A run that ended over this long ago before tf first saw it gets no jobs read, so a restart doesn't read every one.
 const RECENT_MS = 60 * 60 * 1000;
-const recent = (run: ActionsRun) => Date.now() - Date.parse(run.updatedAt ?? run.createdAt) < RECENT_MS;
+export const recent = (run: ActionsRun) => Date.now() - Date.parse(run.updatedAt ?? run.createdAt) < RECENT_MS;
 
 // Seen to end: done now and going at the last read, or done lately when first seen.
 const ended = (run: ActionsRun, before: string | undefined) =>
@@ -92,6 +101,16 @@ const ci = (runs: ListedRun[]): CiActivity => {
   const own = runs.filter(run => CI_WORKFLOWS.includes(fileOf(run)));
   const times = own.flatMap(run => [run.created_at, run.run_started_at, run.updated_at].map(at => Date.parse(at ?? '') || 0));
   return { going: own.some(run => run.status !== 'completed'), last: times.length === 0 ? null : Math.max(...times) };
+};
+
+const low = (run: ListedRun) => isLowPriority({ displayTitle: run.display_title });
+
+const yieldable = (runs: ListedRun[]) => {
+  const waiting = runs.filter(run => waitingForRunner({ status: run.status ?? '' }) && !low(run)).map(run => Date.parse(run.created_at));
+  const newestWaiting = waiting.length === 0 ? Number.NEGATIVE_INFINITY : Math.max(...waiting);
+  return runs
+    .filter(run => low(run) && run.status !== 'completed' && Date.parse(run.created_at) < newestWaiting)
+    .map(run => ({ id: run.id, workflow: fileOf(run) }));
 };
 
 const testRun = (listed: ListedRun, run: ActionsRun, jobs: RunJob[]): Found<TestRun> => ({
@@ -154,7 +173,7 @@ export const runsWatcher = () => {
       }
     }
     const { workflow_runs: runs } = await context.get<{ workflow_runs: ListedRun[] }>('GET /repos/{owner}/{repo}/actions/runs', { per_page: 100 });
-    const values: RunsValues = { 'runs.newest': newest(runs), 'runs.ci': ci(runs) };
+    const values: RunsValues = { 'runs.newest': newest(runs), 'runs.ci': ci(runs), 'runs.yield': yieldable(runs) };
     const current = Object.entries(values).flatMap(([type, data]) => {
       const now = JSON.stringify(data);
       if (!context.listens(type) || last.get(type) === now) {
@@ -167,7 +186,7 @@ export const runsWatcher = () => {
     return [...current, ...(await runChanges(context, runs))];
   };
   return defineWatcher({
-    types: ['runs.newest', 'runs.ci', 'runs.run', 'test_run.completed'],
+    types: ['runs.newest', 'runs.ci', 'runs.yield', 'runs.run', 'test_run.completed'],
     webhook: { event: 'workflow_run', changes: (_event, context) => changed(context) },
     poll: changed,
   });

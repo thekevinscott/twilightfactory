@@ -138,7 +138,7 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
     state: async () => snapshot(cwd, await core.heldGitHub()),
     status: async () => report(await core.gitHub()),
     // Sends the issue's own read when the loop holds none, so the view shows its body and comments.
-    machine: async (query: URLSearchParams) => (await import('./machine-views.js')).machineView(cwd, query, core.issueMachine),
+    machine: async (query: URLSearchParams) => (await import('./machine-views.js')).machineView(cwd, query),
     issue: async (number: number) => orMissing(`issue #${number}`, async () => issueBackend(await core.heldGitHub('first')).show(number)),
     issues: async (query: IssueQuery) => ({ issues: await issueBackend(await core.heldGitHub('first')).list(query) }),
     prompt: async (kind: 'issue' | 'pr', number: number) => {
@@ -196,8 +196,8 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       return { number };
     },
     release: async (sha: string) => ({ message: await cutRelease(cwd, sha, async () => core.gitHub()) }),
-    startTrain: async () => {
-      await (await import('./train-ask.js')).askForTrain(cwd);
+    startTrain: async (pulls: number[]) => {
+      await (await import('./train-ask.js')).askForTrain(cwd, pulls);
       void core.machines.train();
       return { asked: true };
     },
@@ -213,6 +213,10 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
     system: async () => {
       const [{ github, repo, main, trainRun, finishedTrainRuns }, { github: held }] = await Promise.all([core.heldGitHub('first'), core.heldGitHub()]);
       return (await import('./system-view.js')).systemView(cwd, github, repo, main, held, trainRun, finishedTrainRuns);
+    },
+    analytics: async () => {
+      const { days } = await (await import('./throughput.js')).throughput(cwd, new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10));
+      return { throughput: days };
     },
     systemChanges: onRan,
   };

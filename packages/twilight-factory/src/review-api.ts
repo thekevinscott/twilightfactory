@@ -115,9 +115,10 @@ const answerLoopWrite = async (reads: LoopReads | undefined, res: ServerResponse
     json(res, 200, await reads.release(url.searchParams.get('sha') ?? ''));
     return true;
   }
-  // POST `/train/start` is the system tab's "Start a train now" (#2732).
+  // POST `/train/start?pulls=<a>,<b>` is the system tab's "Start a train now" (#2732), or its new-train drop (#2872).
   if (top === 'train' && rest.join('/') === 'start' && reads?.startTrain) {
-    json(res, 200, await reads.startTrain());
+    const pulls = (url.searchParams.get('pulls') ?? '').split(',').filter(Boolean).map(Number).filter(Number.isInteger);
+    json(res, 200, await reads.startTrain(pulls));
     return true;
   }
   return false;
