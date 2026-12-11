@@ -96,7 +96,12 @@ afterAll(() => (proxy === noProxy ? undefined : proxy.stop()));
 
 // What a helper started outside a test, as in a file's beforeAll, lives until the file ends (#2933).
 const fileDone: (() => void | Promise<void>)[] = [];
+let fileScoped = 0;
 const whenDone = (done: () => void | Promise<void>) => {
+  if (fileScoped > 0) {
+    fileDone.push(done);
+    return;
+  }
   try {
     onTestFinished(done);
   } catch {
@@ -108,6 +113,15 @@ afterAll(async () => {
     await done();
   }
 });
+// Runs `start` so what it starts lives until the file ends, as from a beforeAll, even from a test's own hooks (#3295).
+const forFile = async <Started>(start: () => Promise<Started>) => {
+  fileScoped += 1;
+  try {
+    return await start();
+  } finally {
+    fileScoped -= 1;
+  }
+};
 // An absolute path is a fixture folder the test built itself.
 const fixtures = (fixture: string) => (path.isAbsolute(fixture) ? fixture : fileURLToPath(new URL(`./fixtures/${fixture}`, import.meta.url)));
 
@@ -315,6 +329,7 @@ const helpers = {
   githubChanged,
   runtimeDir,
   whenDone,
+  forFile,
 };
 Object.assign(globalThis, helpers);
 
@@ -334,4 +349,5 @@ declare global {
   var githubChanged: typeof helpers.githubChanged;
   var runtimeDir: typeof helpers.runtimeDir;
   var whenDone: typeof helpers.whenDone;
+  var forFile: typeof helpers.forFile;
 }

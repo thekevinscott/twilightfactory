@@ -1,0 +1,14 @@
+target = "file"
+commit = "70ca7cf2"
+file = "tests/claude-code.ts"
+line = 214
+column = 1
+level = 2
+comment = """
+Changed: When a test in a spec file that shares one Claude Code session fails, the next test in that file gets a new session instead of the broken one.
+Why: tf-mod-epics failed two tests on a train, and the second failed only because the first had left the shared session with no pane (#3295).
+Risk: This removes the carry-over, not the reason the pane went missing. I could not read the failed train's log, and nothing in the mod's code clearly drops its pane. One known gap: tf opens its pane only when the session starts, so if Claude Code ever drops it for any reason but the person's close, tf never puts it back.
+Check: Whether tf-mod-epics, or another shared-session file, fails again with no pane on screen. If so, its log shows the first failing test's screen, and the fix belongs in the mod.
+"""
+source = "issue #3295"
+created = 2026-12-11T13:41:51Z

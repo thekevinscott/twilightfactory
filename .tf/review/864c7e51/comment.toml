@@ -1,0 +1,14 @@
+target = "file"
+commit = "954a21153"
+file = "packages/twilight-factory/package.json"
+line = 1
+column = 1
+level = 0
+comment = """
+Changed: The analytics tab's zoomable throughput charts are now drawn by Chart.js, a new dependency of the tf package, and the hand-drawn SVG bars are gone.
+Why: #3207 asked for a chart library and #3214 for one set of zoomable charts; #3259 joins them.
+Risk: It adds a package to a package.json, the same Chart.js version the #3207 pull request picked. That pull request still carries its own per-day Chart.js charts, which would make a second set if it lands as is.
+Check: That #3207's pull request drops its per-day charts when it next merges main.
+"""
+source = "issue #3259"
+created = 2026-12-11T12:46:51Z
