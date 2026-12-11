@@ -1,0 +1,11 @@
+target = "pr"
+commit = "6078453b1"
+level = 2
+comment = """
+Changed: tf throughput and the review site's analytics tab show a new wait column: per day, the median time from a pull request's last push to the train that landed it.
+Why: Kevin asked to track how long pull requests wait for a train (#3217).
+Risk: Git records no push times, so the last push is read as the time of the pull request's newest commit; a commit pushed long after it was made reads as a longer wait. The charts of #3214 don't exist yet, so the wait shows as a table column for #3214 to chart.
+Check: That the wait column on the analytics tab matches what you see trains doing.
+"""
+source = "issue #3217"
+created = 2026-12-11T12:15:48Z

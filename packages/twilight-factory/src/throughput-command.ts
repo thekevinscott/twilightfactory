@@ -3,7 +3,9 @@ import type { Command } from 'commander';
 export const registerThroughput = (program: Command) =>
   program
     .command('throughput')
-    .description('print merges, issues delivered, lines changed and the median gap between merges on main per day, changing nothing')
+    .description(
+      'print merges, issues delivered, lines changed, the median gap between merges on main and the median wait from last push to landing per day, changing nothing',
+    )
     .option('--since <day>', 'the first day, as YYYY-MM-DD in UTC', new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10))
     .option('--json', 'as JSON')
     .action(async ({ since, json }: { since: string; json?: boolean }) => {
