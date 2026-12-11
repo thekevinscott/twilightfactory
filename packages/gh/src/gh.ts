@@ -209,7 +209,7 @@ export class GH {
     if (!webhook || this.#stopped || !this.#listened(watch)) {
       return;
     }
-    const result = asEvent(() => webhook.changes(delivery, this.#context(watch, 'webhook')));
+    const result = asEvent(() => webhook.changes(delivery, this.#context(watch, 'webhook')), `webhook ${watch.watcher.types[0]}`);
     if (Array.isArray(result)) {
       this.#enqueue('webhook', result);
       return;
@@ -270,7 +270,7 @@ export class GH {
       watch.polling = (async () => {
         const started = new Date();
         try {
-          this.#enqueue('poll', await asEvent(() => poll(context)));
+          this.#enqueue('poll', await asEvent(() => poll(context), `poll ${watch.watcher.types[0]}`));
           watch.since = started;
           watch.failures = 0;
         } catch (error) {
