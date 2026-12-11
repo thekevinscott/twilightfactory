@@ -1,0 +1,11 @@
+target = "pr"
+commit = "c4d5fd43e"
+level = 3
+comment = """
+Changed: Nothing in tf. The train stays at 3 test workers. The notes now hold the 3, 6 and 8 worker numbers.
+Why: #2919 asked whether more workers than cores would cut a train's time. They don't: the runner is already busy at 3, and 6 or 8 failed 8 and 14 tests against 1.
+Risk: Each count ran only once, so the flake counts are thin. Also, the first commit's body missed its summary and Decisions lines, and it was already pushed, so the pull request's opening text is short.
+Check: Nothing, unless you want a second round before ruling out a higher count.
+"""
+source = "issue #2919"
+created = 2026-12-11T02:26:53Z

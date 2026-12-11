@@ -43,6 +43,24 @@ describe('The tests-speed agent', () => {
     expect(brief).not.toContain('tests runs on `main`');
   });
 
+  /**
+   * Kevin wants an agent that keeps finding ways to make the tests faster, so this one is on again (#2922). Its brief
+   * starts from the CI speed report (#2737), rules out sharding (#2359, #2453), knows what is already filed, and asks
+   * for per-test timings rather than working around their absence.
+   */
+  test('is on, and briefed from the CI speed report', () => {
+    const config: { active?: boolean } = JSON.parse(read('agent.json'));
+    expect(config.active).not.toBe(false);
+    const brief = read('system.md');
+    expect(brief).toContain('notes/ci-speed.md');
+    expect(brief).toContain('#2359');
+    expect(brief).toContain('#2453');
+    for (const filed of ['#2748', '#2884', '#2919', '#2921']) {
+      expect(brief).toContain(filed);
+    }
+    expect(brief).toMatch(/per-test timings/i);
+  });
+
   /** tf fetches the runs into the worktree; agents never run the gh CLI (#1395). */
   test('reads the runs tf put in its worktree, not the gh CLI', () => {
     const brief = read('system.md');

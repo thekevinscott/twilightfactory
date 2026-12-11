@@ -73,4 +73,37 @@ describe('The system tab under merge = train', () => {
     await expect.poll(() => opened(loop.sent()), { timeout: WAIT_MS }).toEqual([['train-2', 'Train 2']]);
     expect([12, 13, 14].map(number => contains(origin, heads[number] ?? '', 'refs/heads/train-2'))).toEqual([false, true, true]);
   }, 120_000);
+
+  /**
+   * A click is a press and a release. The tab redraws whenever what it shows changes, here because #15 opened, and a
+   * redraw that replaced the button between the two lost the click: no train started, and the spec above failed on
+   * trains whose pull requests never touched the tab (#3017).
+   */
+  test('A redraw between pressing and releasing Start a train now still starts the train', async () => {
+    const { checkout, author, heads } = repos([12, 13, 14, 15]);
+    appendFileSync(path.join(checkout, '.twilightfactory.toml'), '\n[review.server]\nport = 0\n');
+    const train = buildBranch(author, 'train', [12], heads);
+    const open = [...[12, 13, 14].map(number => feeder(number, heads[number] ?? '')), { number: 40, ref: 'train', sha: train, autoMerge: true }];
+    const fixture = github(open);
+    fixture.runs(train, trainRun(9, train, null, 'in_progress'));
+    fixture.write('pulls.json', listed({ number: 41, ref: 'train-2', sha: '' }));
+    const loop = await runLoop(checkout, fixture.dir);
+    const url = await serve(checkout, loop.env);
+    const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+    onTestFinished(() => page.close());
+    await page.goto(url);
+    await page.locator('nav.pages').getByRole('link', { name: 'system', exact: true }).click();
+    await page.locator('section.lane[data-branch="train"]').waitFor({ timeout: WAIT_MS });
+    await expect.poll(() => loop.ticks(), { timeout: WAIT_MS }).toBeGreaterThanOrEqual(2);
+    const button = page.getByRole('button', { name: 'Start a train now' });
+    await expect.poll(() => button.isEnabled(), { timeout: WAIT_MS }).toBe(true);
+
+    await button.hover();
+    await page.mouse.down();
+    fixture.listPulls([...open, { ...feeder(15, heads[15] ?? ''), conflicting: true }]);
+    await page.locator('section.apart li.cell[data-pull="15"]').waitFor({ timeout: WAIT_MS });
+    await page.mouse.up();
+
+    await expect.poll(() => opened(loop.sent()), { timeout: WAIT_MS }).toEqual([['train-2', 'Train 2']]);
+  }, 120_000);
 });

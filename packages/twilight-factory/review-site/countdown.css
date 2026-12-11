@@ -1,0 +1,32 @@
+@layer review {
+  /* tf's countdown clock (#2944): the ring's arc is the time left. */
+  .countdown {
+    display: inline-block;
+    inline-size: 1.1rem;
+    block-size: 1.1rem;
+    border-radius: 50%;
+    background: var(--paper);
+  }
+
+  .countdown svg {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    rotate: -90deg;
+  }
+
+  .countdown circle {
+    fill: none;
+    stroke-width: 3;
+  }
+
+  .countdown .face {
+    stroke: var(--rule);
+  }
+
+  .countdown .left {
+    stroke: rgb(255 181 71);
+    stroke-dasharray: 100;
+    stroke-dashoffset: calc(100 - var(--left, 1) * 100);
+  }
+}
