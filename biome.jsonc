@@ -226,6 +226,7 @@
         "!packages/twilight-factory/src/transcripts.ts",
         "!packages/twilight-factory/src/train-lineage.ts",
         "!packages/twilight-factory/src/filed.ts",
+        "!packages/twilight-factory/src/issue-backend.ts",
         "!packages/twilight-factory/src/pull-request-files.ts",
         "!packages/twilight-factory/src/release-files.ts",
         "!packages/twilight-factory/src/issue-files.ts",

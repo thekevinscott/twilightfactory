@@ -141,8 +141,8 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
     status: async () => report(await core.gitHub()),
     // Sends the issue's own read when the loop holds none, so the view shows its body and comments.
     machine: async (query: URLSearchParams) => (await import('./machine-views.js')).machineView(cwd, query),
-    issue: async (number: number) => orMissing(`issue #${number}`, async () => issueBackend(await core.heldGitHub('first')).show(number)),
-    issues: async (query: IssueQuery) => ({ issues: await issueBackend(await core.heldGitHub('first')).list(query) }),
+    issue: async (number: number) => orMissing(`issue #${number}`, async () => issueBackend(await core.heldGitHub('first'), cwd).show(number)),
+    issues: async (query: IssueQuery) => ({ issues: await issueBackend(await core.heldGitHub('first'), cwd).list(query) }),
     prompt: async (kind: 'issue' | 'pr', number: number) => {
       const { github, repo } = await core.heldGitHub('first');
       return { prompt: await orMissing(`${kind === 'pr' ? 'pull request' : 'issue'} #${number}`, () => agentPrompt(github, repo, kind, number, cwd)) };
