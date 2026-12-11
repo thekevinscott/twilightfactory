@@ -73,14 +73,14 @@ const startTrain = (apart, { asked = false, runnersFull = false } = {}) => {
 };
 
 // Columns are placed by the stylesheet: queued, trains, main left to right (#2210).
-export const systemView = ({ lanes, apart, nextTrain, main, throughput, breaks }) => {
+export const systemView = ({ lanes, apart, nextTrain, main, breaks }) => {
   const trains = lanes.length > 0 ? lanes.map(lane).join('') : empty(NO_TRAIN);
   const queue = [startTrain(apart, nextTrain)];
   if (apart.length > 0) {
     queue.push(`<section class="apart" aria-label="Queued">${cells(apart)}</section>`);
   }
   const shown = [`<div class="trains">${trains}</div>`, `<div class="queue">${queue.join('')}</div>`];
-  shown.push(mainCard(main, throughput, breaks));
+  shown.push(mainCard(main, breaks));
   return shown.join('');
 };
 
