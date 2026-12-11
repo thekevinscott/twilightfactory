@@ -79,14 +79,14 @@ async function save($: EngineInterface, key: string, value: string) {
   await load($);
 }
 
-export async function settingsOpen($: EngineInterface) {
+async function settingsOpen($: EngineInterface) {
   return (await read($, settings)).open;
 }
 
 // The key goes on unanswered after 50 ms, so closeSettings is not awaited.
 export function settingsKeys(on: Parameters<Register>[0]) {
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'escape' }, async ($, e, next) => {
-    if (!(await settingsOpen($))) {
+    if (session.over !== 'settings') {
       return next(e);
     }
     void closeSettings($);

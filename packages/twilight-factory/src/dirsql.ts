@@ -33,9 +33,15 @@ const ANCHORS = [
   path.join(SETTINGS_DIR, 'issues'),
   path.join(SETTINGS_DIR, 'pull-requests'),
   path.join(SETTINGS_DIR, 'runs'),
+  path.join(SETTINGS_DIR, 'releases'),
 ];
 
-const open = new Map<string, DirSQL>();
+// Kept on globalThis: Pi's reload imports tf's code afresh, and a second instance opened after Pi draws writes its
+// warnings over the screen (#3397).
+const OPEN = Symbol.for('twilightfactory.dirsql');
+const held = globalThis as { [OPEN]?: Map<string, DirSQL> };
+held[OPEN] ??= new Map<string, DirSQL>();
+const open = held[OPEN];
 
 // One instance per checkout for the life of the process: each runs a thread, and each watch on one held a libuv
 // pool thread, which starved every file read in the loop (#1209, #1214).

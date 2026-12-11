@@ -82,16 +82,16 @@ describe('Issues filed by source on the analytics tab', () => {
     const url = await serve(cwd, env);
     const page = await browser.newPage();
     onTestFinished(() => page.close());
-    await page.goto(new URL('/analytics/', url).href);
+    await page.goto(new URL('/system/', url).href);
 
     const pad = (value: number) => String(value).padStart(2, '0');
     const local = (at: number) => {
       const date = new Date(at);
       return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
     };
-    const label = () => page.locator('#analytics figure[data-chart="filed"] canvas').getAttribute('aria-label', { timeout: WAIT_MS });
+    const label = () => page.locator('#system figure[data-chart="filed"] canvas').getAttribute('aria-label', { timeout: WAIT_MS });
 
-    await page.locator('#analytics button[data-zoom="minute"]').click({ timeout: WAIT_MS });
+    await page.locator('#system button[data-zoom="minute"]').click({ timeout: WAIT_MS });
     await expect
       .poll(label, { timeout: WAIT_MS })
       .toBe(`filed per minute: ${local(first)} failing main 1, ${local(first)} tests-speed 1, ${local(second)} octocat 1, ${local(second)} thekevinbot 1`);
