@@ -34,6 +34,11 @@ const logCalls = (when: string, onError: (error: unknown) => void) =>
   githubToken(() => undefined).then(token => {
     const { pr, issue, run, graphql, other } = gh.takeCalls(token);
     process.stdout.write(`github calls: ${when}: pr ${pr}, issue ${issue}, run ${run}, graphql ${graphql}, other ${other}\n`);
+    const callers = gh.takeCallers(token);
+    if (callers.length > 0) {
+      const spent = callers.map(([caller, count]) => [caller, count].join(' ')).join(', ');
+      process.stdout.write(`github calls by caller: ${when}: ${spent}\n`);
+    }
   }, onError);
 
 // Each `changed:` line makes the mod read all of GitHub again in a new process, with no ETags to make it free. So a
