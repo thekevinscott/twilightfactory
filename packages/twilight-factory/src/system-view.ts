@@ -9,6 +9,7 @@ import { leftOutHeads } from './train.js';
 import { hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train-refs.js';
 import { regularTrainPulls } from './train-suspects.js';
 import { type Counts, type SystemMachine, systemCounts, systemMachines, type TrainRead } from './system-machines.js';
+import { trainAsked } from './train-ask.js';
 
 // The review site's system tab (#1926): each open train pull request as a lane of its riders, and every other open
 // pull request apart with why. Read with the loop's held client and git's refs as the train tick last fetched them.
@@ -33,7 +34,15 @@ export interface SystemLane {
   state: (typeof STATES)[keyof typeof STATES];
   // What a running run is doing now, with how long since it started (#2574).
   doing?: string;
+  // Its running job on GitHub Actions, else its run (#2724).
+  runUrl?: string;
   riders: SystemCell[];
+}
+
+// For the "Start a train now" button: whether Kevin's ask waits for a train, and whether the runners hold it (#2732).
+export interface SystemNextTrain {
+  asked: boolean;
+  runnersFull: boolean;
 }
 
 export interface SystemMain {
@@ -68,7 +77,7 @@ const stepDoing = (step: string, progress: gh.TestsProgress | undefined) => {
 };
 
 // From gh's train watch, so the tab sends no read of its own (#2595).
-const doing = (run: gh.Run, activity: gh.TrainRun | undefined): string => {
+const doing = (run: gh.Run, activity: gh.TrainRun | undefined): { doing: string; runUrl: string } => {
   const { jobs = [], progress } = activity ?? {};
   const job = jobs.find(({ status }) => status === 'in_progress');
   const step = job?.steps.find(({ status }) => status === 'in_progress')?.name;
@@ -81,7 +90,15 @@ const doing = (run: gh.Run, activity: gh.TrainRun | undefined): string => {
     now = `running specs, ${progress.done} of ${progress.total}`;
   }
   const since = elapsed(run.startedAt ?? run.createdAt, Date.now());
-  return since ? `${now}, ${since}` : now;
+  return { doing: since ? `${now}, ${since}` : now, runUrl: job?.url || run.url };
+};
+
+// A running run's step and its job, else the run that ended, when there is one.
+const runActivity = (found: gh.Run | null, run: keyof typeof STATES, trainRun: (runId: number) => gh.TrainRun | undefined) => {
+  if (!found) {
+    return {};
+  }
+  return run === 'running' ? doing(found, trainRun(found.id)) : { runUrl: found.url };
 };
 
 interface LaneRead {
@@ -120,7 +137,14 @@ export const systemView = async (
   held: GitHub = github,
   trainRun: (runId: number) => gh.TrainRun | undefined = () => undefined,
   issues: () => Promise<string[]> = async () => [],
-): Promise<{ lanes: SystemLane[]; apart: SystemCell[]; main?: SystemMain; machines: SystemMachine[]; counts: Counts }> => {
+): Promise<{
+  lanes: SystemLane[];
+  apart: SystemCell[];
+  nextTrain: SystemNextTrain;
+  main?: SystemMain;
+  machines: SystemMachine[];
+  counts: Counts;
+}> => {
   const health = mainState(github, repo, main);
   const listed = await gh.openPulls(github, repo);
   // In GitHub's order, as tf's state read asks, so the held client answers it.
@@ -153,6 +177,7 @@ export const systemView = async (
   const riding = new Set<number>();
   const lanes: SystemLane[] = [];
   const ran: LaneRead[] = [];
+  let runnersFull = false;
   for (const open of trains) {
     const ref = `refs/remotes/origin/${open.head}`;
     const members = (await hasRef(cwd, ref)) ? await membersOf(cwd, ref, feeders) : [];
@@ -164,6 +189,7 @@ export const systemView = async (
     }));
     const { run } = input;
     const culprit = members.length === 1 && fixTrainState(input) === 'CULPRIT';
+    runnersFull ||= found !== null && gh.waitingForRunner(found);
     for (const number of members) {
       riding.add(number);
     }
@@ -173,7 +199,7 @@ export const systemView = async (
       number: open.number,
       url: open.url,
       state: STATES[run],
-      ...(found && run === 'running' ? { doing: doing(found, trainRun(found.id)) } : {}),
+      ...runActivity(found, run, trainRun),
       riders: feeders.filter(({ number }) => members.includes(number)).map(pull => cell(pull, culprit ? { culprit: true } : {})),
     });
   }
@@ -212,5 +238,6 @@ export const systemView = async (
   );
   const placed = [...lanes.flatMap(({ state: at, riders }) => riders.map(() => at)), ...apart.map(({ reason: why = '' }) => why)];
   const [machines, counts] = await Promise.all([systemMachines(cwd, state, train), systemCounts(cwd, placed, issues)]);
-  return { lanes, apart, ...(shown ? { main: shown } : {}), machines, counts };
+  const nextTrain = { asked: await trainAsked(cwd), runnersFull };
+  return { lanes, apart, nextTrain, ...(shown ? { main: shown } : {}), machines, counts };
 };

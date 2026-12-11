@@ -1,7 +1,6 @@
 /** A spec's own tf loop hands its socket to the loop that replaces it, with nothing in tf turned off for specs (#2298, #2301). */
 import { readdirSync, readFileSync, readlinkSync, realpathSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { describe, expect, test } from 'vitest';
 
 const sockets = (folder: string) => readdirSync(folder).filter(name => name.endsWith('.sock'));
@@ -56,7 +55,6 @@ describe("A spec's loop socket", () => {
     for (const socket of sockets(folder)) {
       rmSync(path.join(folder, socket));
     }
-    await sleep(7000);
-    expect(sockets(folder)).toHaveLength(1);
+    await expect.poll(() => sockets(folder), { timeout: 15_000 }).toHaveLength(1);
   }, 30_000);
 });

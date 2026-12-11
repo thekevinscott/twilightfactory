@@ -75,8 +75,11 @@ const pane = (page: Page) => page.locator('section.pane[aria-label="tf"] .mod-pa
 
 const robot = (page: Page) => page.locator('header.status-bar .status-row').getByRole('button', { name: 'scheduled agents' });
 
+// The dropdown hangs from the header, above the tabs (#2735).
+const dropdown = (page: Page) => page.locator('header.status-bar .pane-popover');
+
 const boxOf = async (page: Page, selector: string) => {
-  const box = await pane(page).locator(selector).boundingBox();
+  const box = await page.locator(selector).boundingBox();
   if (!box) {
     throw new Error(`${selector} has no box`);
   }
@@ -85,7 +88,7 @@ const boxOf = async (page: Page, selector: string) => {
 
 const openAgents = async (page: Page) => {
   await robot(page).click();
-  await pane(page).locator('.scheduled-agent', { hasText: 'tests-speed' }).waitFor({ timeout: WAIT_MS });
+  await dropdown(page).locator('.scheduled-agent', { hasText: 'tests-speed' }).waitFor({ timeout: WAIT_MS });
 };
 
 /** The agents list is a dropdown over the mod tab, so opening it moves nothing under it. */
@@ -93,11 +96,11 @@ describe('The scheduled agents dropdown', () => {
   /** The graph's top edge stays put with the list open, and the list's box overlaps the content rather than sitting above it. */
   test('Opening the agents list leaves the graph where it was and floats over it', async () => {
     const page = await openGraph();
-    const closed = await boxOf(page, '.pane-graph');
+    const closed = await boxOf(page, '.mod-pane .pane-graph');
     await openAgents(page);
-    const opened = await boxOf(page, '.pane-graph');
+    const opened = await boxOf(page, '.mod-pane .pane-graph');
     expect(opened.y).toBe(closed.y);
-    const list = await boxOf(page, '.pane-popover');
+    const list = await boxOf(page, 'header.status-bar .pane-popover');
     expect(list.y + list.height).toBeGreaterThan(opened.y);
     expect(list.x + list.width).toBeGreaterThan(opened.x + opened.width / 2);
   }, 60_000);
@@ -107,12 +110,12 @@ describe('The scheduled agents dropdown', () => {
     const page = await openGraph();
     await openAgents(page);
     await page.keyboard.press('Escape');
-    await pane(page).locator('.pane-popover').waitFor({ state: 'hidden', timeout: WAIT_MS });
+    await dropdown(page).waitFor({ state: 'hidden', timeout: WAIT_MS });
     expect(await robot(page).getAttribute('aria-expanded')).toBe('false');
 
     await openAgents(page);
     await page.mouse.click(20, 900);
-    await pane(page).locator('.pane-popover').waitFor({ state: 'hidden', timeout: WAIT_MS });
+    await dropdown(page).waitFor({ state: 'hidden', timeout: WAIT_MS });
     expect(await robot(page).getAttribute('aria-expanded')).toBe('false');
   }, 60_000);
 });

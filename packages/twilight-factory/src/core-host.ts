@@ -31,6 +31,8 @@ export interface Host {
   agentRequests?: AgentRequests;
   // Reads what a screen's state shows, so the answers are held for it (#1391).
   readState?: (github: { github: ReturnType<typeof gh.client>; repo: string; main: Input; blockers: Blockers }) => Promise<unknown>;
+  // Each machine's finished ticks, counted from 1, so a spec can wait on one ending (#2757).
+  ticked?: (machine: string, count: number) => void;
 }
 export interface Reactions {
   // Absent when the host shows no conflicts.

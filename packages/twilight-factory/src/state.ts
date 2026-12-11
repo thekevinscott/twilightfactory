@@ -13,7 +13,7 @@ import { pausedLine } from './rate-limit.js';
 import { isDue, releaseTag } from './release.js';
 import { appConfigFile, githubToken } from './token.js';
 import { behindOrigin } from './worktrees.js';
-import { type Blockers, type IssueStatus, listedIssue, paneIssues, type TfNote, tfNotes } from './pane-issues.js';
+import { type Blockers, type IssueStatus, listedIssue, openIssues, type TfNote, tfNotes } from './pane-issues.js';
 import { type Refusal, refusalsOf } from './refusals.js';
 export type { Refusal } from './refusals.js';
 
@@ -142,9 +142,9 @@ export const snapshot = async (cwd: string, { github, repo, main, blockers }: Si
   const { warning } = config;
   const trains = config.merge === 'train';
   try {
-    const [state, issues, { marks, closers, refusals }, due, notes, behind] = await Promise.all([
+    const [state, lists, { marks, closers, refusals }, due, notes, behind] = await Promise.all([
       readState(github, repo, main).then(({ run, ...read }) => withProgress(github, repo, run, read)),
-      paneIssues(github, repo, blockers).catch((error: unknown) => ({ error: message(error) })),
+      openIssues(github, repo, blockers).catch((error: unknown) => ({ error: message(error) })),
       issueMarks(github, repo, cwd),
       release(github, repo, main, trains),
       tfNotes(github, repo).catch(() => []),
@@ -158,8 +158,8 @@ export const snapshot = async (cwd: string, { github, repo, main, blockers }: Si
       warnings: warnings(behind, warning),
       release: due,
     };
-    if ('error' in issues) {
-      return { ...shared, issues: [], issuesError: issues.error };
+    if ('error' in lists) {
+      return { ...shared, issues: [], issuesError: lists.error };
     }
     const note = (shown: number) => latestNote(notes, shown, closers.get(shown) ?? []);
     // The open pull requests that close each issue, so the mod offers no agent where tf's pull-request machine starts them (#938).
@@ -173,7 +173,7 @@ export const snapshot = async (cwd: string, { github, repo, main, blockers }: Si
         ...(listed.state === 'open' && marks.asking.has(listed.number) ? { asking: true as const } : {}),
         ...(listed.subIssues ? { subIssues: listed.subIssues.map(row) } : {}),
       });
-    return { ...shared, issues: issues.map(row) };
+    return { ...shared, issues: lists.issues.map(row), iceboxed: lists.iceboxed.map(row) };
   } catch (error) {
     if (gh.isRateLimit(error)) {
       return { repo, warning, warnings: warnings(undefined, warning), issues: [], error: pausedLine(error) };
