@@ -200,3 +200,76 @@ describe('Actions runs in dirsql', () => {
     expect(reads('/actions/runs/32/jobs')).toBe(0);
   }, 60_000);
 });
+
+const LONG_AGO = '2026-12-01T12:00:00Z';
+const OLD_FAILED = run(41, {
+  head_branch: 'train',
+  head_sha: 'sha41',
+  conclusion: 'failure',
+  created_at: LONG_AGO,
+  run_started_at: LONG_AGO,
+  updated_at: LONG_AGO,
+});
+
+const OLD_LOG = LOG.replace('shows the train', 'shows the old train');
+
+// The newest runs leave the old train out, as when it is past GitHub's newest 100; only the failed runs list holds it.
+const PAST = {
+  [`${API}/actions/runs.json`]: { total_count: 1, workflow_runs: [GOING] },
+  [`${API}/actions/runs?status=failure.json`]: { total_count: 1, workflow_runs: [OLD_FAILED] },
+  [`${API}/actions/runs/41/jobs.json`]: {
+    total_count: 1,
+    jobs: [
+      {
+        id: 411,
+        name: 'tests',
+        status: 'completed',
+        conclusion: 'failure',
+        started_at: LONG_AGO,
+        completed_at: LONG_AGO,
+        steps: [{ name: 'Tests', status: 'completed', conclusion: 'failure' }],
+      },
+    ],
+  },
+  [`${API}/actions/jobs/411/logs.json`]: OLD_LOG,
+};
+
+/**
+ * Runs that ended before tf saw them, such as every train from before #2688, get their failing tests read once too, so
+ * past failed trains can be replayed from local data alone (#2913, #2564).
+ */
+describe('Failed tests of past runs', () => {
+  /** A failed run that ended long before tf started, and is not among the newest runs, still lands in `run_failures`. */
+  test('A failed run that ended before tf started has its failing tests in dirsql', async () => {
+    const { log } = await proxyRequests();
+    const cwd = gitRepo();
+    loop(cwd, fixture(PAST), log);
+
+    await expect
+      .poll(() => query(cwd, 'SELECT run, job, test FROM run_failures'), poll)
+      .toEqual([{ run: 41, job: 'tests', test: 'tests/specs/pane.test.ts > The pane > shows the old train' }]);
+    expect(query(cwd, 'SELECT id, branch, conclusion FROM runs WHERE id = 41')).toEqual([{ id: 41, branch: 'train', conclusion: 'failure' }]);
+  }, 60_000);
+
+  /** The backfill happens once: a restarted tf finds the failures on disk and reads no past run's jobs or logs again. */
+  test("A restarted tf reads a past run's jobs no more", async () => {
+    const { log } = await proxyRequests();
+    const cwd = gitRepo();
+    const github = fixture(PAST);
+    loop(cwd, github, log);
+    const reads = (part: string) => requestLog(log).filter(({ url }) => new URL(url).pathname.endsWith(part)).length;
+    const failedLists = () => requestLog(log).filter(({ url }) => new URL(url).searchParams.get('status') === 'failure').length;
+
+    await expect.poll(() => query(cwd, 'SELECT run FROM run_failures'), poll).toEqual([{ run: 41 }]);
+    const lists = failedLists();
+    for (const child of started.splice(0)) {
+      child.kill('SIGKILL');
+    }
+    loop(cwd, github, log);
+    await expect.poll(failedLists, poll).toBeGreaterThan(lists);
+    const listed = reads('/actions/runs');
+    await expect.poll(() => reads('/actions/runs'), poll).toBeGreaterThan(listed + 3);
+    expect(reads('/actions/runs/41/jobs')).toBe(1);
+    expect(reads('/actions/jobs/411/logs')).toBe(1);
+  }, 90_000);
+});
