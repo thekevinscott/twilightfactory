@@ -1,0 +1,14 @@
+target = "file"
+commit = "a4453d75b"
+file = "packages/twilight-factory/src/tokens.ts"
+line = 1
+column = 1
+level = 2
+comment = """
+Changed: The token counts in tf throughput and the analytics view now also split days at local midnight, and --since starts at local midnight for them too.
+Why: Main added per-day token counts in UTC while this pull request moved merge days to local time (#3206), so the two tables would have disagreed on where a day starts.
+Risk: #3206 asked only about merges; extending it to tokens is a guess. If token days should stay in UTC, the two tables differ again.
+Check: That the merge and token tables in tf throughput show the same days.
+"""
+source = "pr #3209"
+created = 2026-12-11T14:05:11Z

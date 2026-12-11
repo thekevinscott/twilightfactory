@@ -1,0 +1,14 @@
+target = "file"
+commit = "7596c797"
+file = "packages/twilight-factory/mod/hooks/epics.ts"
+line = 37
+column = 1
+level = 2
+comment = """
+Changed: e and Enter on an epic now open or close it from the session's own hooks, not the key's, the way the a key already starts agents.
+Why: Under load, Claude Code cuts off the work a key's hook started once it runs past 50 ms, so the epic could open while the pane never grew to show its sub-issues, and tf-mod-epics failed a train (#3191).
+Risk: The cause is read from the code and from #2092's notes; the failure did not reproduce, not even with the spec harness's loaded runner over eight rounds. If the pane loses its resize another way, the spec can still flake.
+Check: That tf-mod-epics stops failing trains.
+"""
+source = "issue #3191"
+created = 2026-12-11T11:26:45Z

@@ -217,10 +217,11 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
     analytics: async () => {
       // Four weeks of merges at their own minute, so the charts zoom out to weeks; the table keeps its week (#3214).
       const { throughput, daysAgo } = await import('./throughput.js');
-      const { days, merges } = await throughput(cwd, daysAgo(27));
+      const { days, merges, tokens } = await throughput(cwd, daysAgo(27), daysAgo(6));
       return {
         throughput: days.filter(({ day }) => day >= daysAgo(6)),
         events: merges.map(({ at, lines, issue }) => ({ at, lines, issue })),
+        tokens,
       };
     },
     systemChanges: onRan,

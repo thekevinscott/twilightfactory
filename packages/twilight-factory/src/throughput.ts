@@ -1,6 +1,10 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { isTrainBranch } from 'twilight-gh';
+import { localDay } from './local-day.js';
+import { type Spent, tokens } from './tokens.js';
+
+export { daysAgo, localDay, weekAgo } from './local-day.js';
 
 export interface Merge {
   sha: string;
@@ -36,20 +40,6 @@ const parse = (chunk: string): Merge & { train: [string, string] | undefined; pa
   };
 };
 
-// Days run midnight to midnight in the machine's own time zone, not UTC (#3206).
-export const localDay = (at: Date | number | string) => {
-  const date = new Date(at);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-};
-
-export const daysAgo = (back: number) => {
-  const date = new Date();
-  date.setDate(date.getDate() - back);
-  return localDay(date);
-};
-
-export const weekAgo = () => daysAgo(6);
-
 // Older fix trains merged a rider as `Fix train: pull request #N`, with no branch, so its issue comes from the branch it merged (#3208).
 const riderIssue = async (cwd: string, [base, tip]: string[]) => {
   if (!(base && tip)) {
@@ -70,7 +60,7 @@ const median = (values: number[]) => {
 };
 
 // Read from the merges on origin/main alone, so it needs neither GitHub nor stored state (#1646).
-export const throughput = async (cwd: string, since: string) => {
+export const throughput = async (cwd: string, since: string, tokensSince = since) => {
   const from = new Date(`${since}T00:00:00`).toISOString();
   const range = ['--first-parent', '--merges', 'origin/main'];
   // biome-ignore lint/security/noSecrets: a git log format, not a secret.
@@ -111,6 +101,7 @@ export const throughput = async (cwd: string, since: string) => {
   return {
     days: [...days.values()].map(({ gaps, ...day }): Day => Object.assign(day, { medianGapMinutes: median(gaps) })),
     merges,
+    tokens: await tokens(cwd, tokensSince),
   };
 };
 
@@ -120,6 +111,27 @@ const gap = (minutes: number | null) => {
   }
   return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, '0')}m`;
 };
+
+const aligned = (rows: string[][]) => {
+  const widths = rows[0]?.map((_, column) => Math.max(...rows.map(row => (row[column] ?? '').length))) ?? [];
+  return rows
+    .map(row =>
+      row
+        .map((cell, column) => cell.padEnd(widths[column] ?? 0))
+        .join('  ')
+        .trimEnd(),
+    )
+    .join('\n');
+};
+
+const SPENT = ['input', 'output', 'cache read', 'cache write'];
+const spent = ({ input, output, cacheRead, cacheWrite }: Spent) => [input, output, cacheRead, cacheWrite].map(String);
+
+export const tokensTable = ({ days, agents }: { days: (Spent & { day: string })[]; agents: (Spent & { agent: string })[] }) =>
+  [
+    aligned([['day', ...SPENT], ...days.map(day => [day.day, ...spent(day)])]),
+    aligned([['agent', ...SPENT], ...agents.map(agent => [agent.agent, ...spent(agent)])]),
+  ].join('\n\n');
 
 export const throughputTable = (days: Day[]) => {
   const most = Math.max(1, ...days.map(day => day.merges));
@@ -134,13 +146,5 @@ export const throughputTable = (days: Day[]) => {
       '#'.repeat(Math.ceil((40 * day.merges) / most)),
     ]),
   ];
-  const widths = rows[0]?.map((_, column) => Math.max(...rows.map(row => (row[column] ?? '').length))) ?? [];
-  return rows
-    .map(row =>
-      row
-        .map((cell, column) => cell.padEnd(widths[column] ?? 0))
-        .join('  ')
-        .trimEnd(),
-    )
-    .join('\n');
+  return aligned(rows);
 };
