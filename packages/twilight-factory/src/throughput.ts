@@ -1,10 +1,12 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { isTrainBranch } from 'twilight-gh';
+import { type BugDay, type BugIssue, bugDays } from './bug-days.js';
 import { inBatches } from './in-batches.js';
 import { localDay } from './local-day.js';
 import { type Spent, tokens } from './tokens.js';
 
+export type { BugDay, BugIssue } from './bug-days.js';
 export { daysAgo, localDay, weekAgo } from './local-day.js';
 
 export interface Merge {
@@ -128,7 +130,7 @@ const median = (values: number[]) => {
 };
 
 // Read from the merges on origin/main alone, so it needs neither GitHub nor stored state (#1646).
-export const throughput = async (cwd: string, since: string, tokensSince = since) => {
+export const throughput = async (cwd: string, since: string, bugIssues: BugIssue[] = [], tokensSince = since) => {
   const from = new Date(`${since}T00:00:00`).toISOString();
   const spending = tokens(cwd, tokensSince);
   // Read beside git; awaited below, so a failing git read must not leave this rejection unhandled.
@@ -222,6 +224,7 @@ export const throughput = async (cwd: string, since: string, tokensSince = since
     merges,
     trains,
     failures,
+    bugs: bugDays(bugIssues, from, merges),
     tokens: await spending,
   };
 };
@@ -244,6 +247,12 @@ const aligned = (rows: string[][]) => {
     )
     .join('\n');
 };
+
+export const bugsTable = (days: BugDay[]) =>
+  aligned([
+    ['day', 'bugs filed', 'bugs fixed', 'red filed', 'red fixed'],
+    ...days.map(day => [day.day, String(day.bugsFiled), String(day.bugsFixed), String(day.redFiled), String(day.redFixed)]),
+  ]);
 
 const SPENT = ['input', 'output', 'cache read', 'cache write'];
 const spent = ({ input, output, cacheRead, cacheWrite }: Spent) => [input, output, cacheRead, cacheWrite].map(String);
