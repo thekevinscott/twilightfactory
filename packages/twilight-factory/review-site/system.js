@@ -1,4 +1,4 @@
-import { escapeHtml } from '/html.js';
+import { escapeHtml, morph } from '/html.js';
 import { animate, snapshot, still } from './system-motion.js';
 
 const NO_RIDERS = 'No open pull request rides it.';
@@ -215,16 +215,6 @@ export const mountCanvas = view => {
   return canvas;
 };
 
-// A redraw keeps the lanes scrolled where the reader left them.
-const redraw = (board, html) => {
-  const scrolled = board.querySelector('.trains')?.scrollTop ?? 0;
-  board.innerHTML = html;
-  const trains = board.querySelector('.trains');
-  if (trains) {
-    trains.scrollTop = scrolled;
-  }
-};
-
 // A browser shuts an EventSource for good on the 503 the review server answers while tf's loop restarts (#2265).
 const RETRY_MS = 3000;
 
@@ -243,7 +233,7 @@ export const mountSystem = view => {
     const html = systemView(body);
     if (html !== drawn) {
       const before = drawn === undefined || still() ? undefined : snapshot(main);
-      redraw(main, html);
+      morph(main, html);
       drawn = html;
       if (before) {
         animate(main, before);

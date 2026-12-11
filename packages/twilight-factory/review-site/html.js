@@ -1,5 +1,13 @@
+import { Idiomorph } from 'idiomorph';
+
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ESCAPES[char]);
+
+// Every view that redraws morphs its element into the new HTML, so each control keeps its element, focus and typed
+// value across the redraw (#3021).
+export const morph = (element, html) => {
+  Idiomorph.morph(element, html, { morphStyle: 'innerHTML', ignoreActiveValue: true });
+};
 
 // Writes an element's HTML only when it differs from what this writer last wrote there, so an unchanged redraw keeps the
 // element's selection and focus (#2249). True when it wrote.
@@ -10,7 +18,7 @@ export const htmlWriter = () => {
       return false;
     }
     written.set(element, html);
-    element.innerHTML = html;
+    morph(element, html);
     return true;
   };
 };
