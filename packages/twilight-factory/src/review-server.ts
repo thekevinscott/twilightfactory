@@ -180,6 +180,7 @@ const listenOrFind = async (server: ViteDevServer, port: number, url: () => stri
 };
 
 const SITE = fileURLToPath(new URL('../review-site', import.meta.url));
+const PUBLIC = fileURLToPath(new URL('../review-dist', import.meta.url));
 
 // Compiles the page, every module it imports and its stylesheets (asked for as `?direct`) before the URL prints, so the
 // first page load is as fast as the rest instead of waiting on the dev server to compile each file (#2884).
@@ -205,6 +206,9 @@ const load = async (server: ViteDevServer, base: string) => {
   await ask('/mod/', 'text/html');
   const urls = [...server.environments.client.moduleGraph.urlToModuleMap.keys()];
   await Promise.all(urls.map(url => (DIRECT.test(url) ? ask(url.replace(DIRECT, ''), 'text/css') : ask(url))));
+  // The files tab's built VS Code too, or the first click on a fresh server pays for its first reads (#3280).
+  const workbench = await readdir(path.join(PUBLIC, 'workbench')).catch(() => []);
+  await Promise.all(workbench.filter(name => /\.(?:js|css)$/.test(name)).map(name => ask(`/workbench/${name}`)));
 };
 
 // Prints the review site's URL: at once when a server for this checkout already answers, else once it has
@@ -221,7 +225,7 @@ export const reviewServer = async (checkout: string) => {
       configFile: false,
       root: SITE,
       // The files tab's VS Code, built ahead, so the dev server doesn't bundle it on the first click (#2215).
-      publicDir: fileURLToPath(new URL('../review-dist', import.meta.url)),
+      publicDir: PUBLIC,
       tsconfig: 'tsconfig.json',
       logLevel: 'silent',
       clearScreen: false,

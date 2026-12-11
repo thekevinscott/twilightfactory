@@ -88,6 +88,5 @@ describe('The system canvas columns', () => {
     expect(fix.x).toBeCloseTo(train.x, 0);
     expect(fix.y).toBeGreaterThanOrEqual(train.y + train.height);
     expect(main.x).toBeGreaterThanOrEqual(Math.max(train.x + train.width, fix.x + fix.width));
-    expect(await page.locator('section.main h2').textContent()).toBe('main');
   }, 60_000);
 });

@@ -42,14 +42,14 @@ const startTrain = (apart, { asked = false, runnersFull = false } = {}) => {
 };
 
 // Columns are placed by the stylesheet: working, queued, trains, main left to right (#2210, #2568).
-export const systemView = ({ lanes, apart, working = [], nextTrain, main, breaks }) => {
+export const systemView = ({ lanes, apart, working = [], nextTrain, main }) => {
   const trains = lanes.length > 0 ? trainsOf(lanes, ridersOf) : empty(NO_TRAIN);
   const queue = apart.length > 0 ? `<section class="apart" aria-label="Queued">${startTrain(apart, nextTrain)}${cells(apart)}</section>` : '';
   const shown = [`<div class="trains">${trains}</div>`, `<div class="queue">${queue}</div>`];
   if (working.length > 0) {
     shown.push(`<section class="working"><ul class="riders">${working.map(issueCell).join('')}</ul></section>`);
   }
-  shown.push(mainCard(main, breaks));
+  shown.push(mainCard(main));
   return shown.join('');
 };
 
@@ -66,6 +66,8 @@ export const mountSystem = view => {
     drawn = undefined;
     main.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: text }));
   };
+  // The loop's first view can take many seconds to build, and an empty board until then reads as a broken page (#3225).
+  show('Loading…');
   // The stream sends only changes, so one that came during a drag is drawn when it ends.
   let latest;
   const draw = body => {
