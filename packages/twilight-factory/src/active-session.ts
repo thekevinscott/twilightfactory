@@ -267,6 +267,10 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   if (agents) {
     readsAt.set('/agents', async () => ({ agents: await agents() }));
   }
+  const flakes = reads?.flakes;
+  if (flakes) {
+    readsAt.set('/flakes', url => flakes(param(url, 'since')));
+  }
   const runAgent = reads?.runAgent;
   if (runAgent) {
     postsAt.set('/agents/run', url => runAgent(param(url, 'name')));
@@ -348,7 +352,10 @@ const NO_READ = "tf's loop could not read GitHub";
 // The loop's answer to a read. It throws when no loop runs, or when the loop's read failed with nothing to answer with.
 export const fromLoop = async (
   cwd: string,
-  pathname: `/${'state' | 'status' | 'settings' | 'pane'}` | `/agents${string}` | `/${'state' | 'pane' | 'issue' | 'issues' | 'prompt' | 'settings'}?${string}`,
+  pathname:
+    | `/${'state' | 'status' | 'settings' | 'pane'}`
+    | `/agents${string}`
+    | `/${'state' | 'pane' | 'issue' | 'issues' | 'prompt' | 'settings' | 'flakes'}?${string}`,
   method: 'GET' | 'POST' = 'GET',
 ) => {
   const answer = await askLoop(await githubRepo(cwd), method, pathname).catch(() => undefined);
