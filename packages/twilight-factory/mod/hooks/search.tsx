@@ -3,9 +3,7 @@ import type { EngineInterface, Register } from 'claude-code';
 
 import { PANE, resize, session } from './pane';
 import type { Ui } from './pane';
-import { scheduledOpen } from './scheduled';
-import { settingsOpen } from './settings';
-import type { Fading, Issue, Opened, Review, SearchView, Snapshot } from '../types';
+import type { Fading, Issue, SearchView, Snapshot } from '../types';
 
 // A search field over the issue list, hidden until / opens it: typing narrows the list, Esc closes it (#1648).
 
@@ -13,8 +11,6 @@ export const SEARCH = 'search';
 
 const LABEL = 'Search';
 
-const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' });
-const review = atom({ plugin: 'tf', key: 'review' } as const, { open: false, url: '' } as Review, { shape: 'review-1' });
 const search = atom({ plugin: 'tf', key: 'search' } as const, { open: false, text: '' } as SearchView, { shape: 'search-1' });
 
 const REFOCUS_MS = 50;
@@ -33,9 +29,8 @@ function refocus($: EngineInterface, key: string | undefined) {
   });
 }
 
-async function listShown($: EngineInterface) {
-  return (await read($, opened)).number === 0 && !(await read($, review)).open && !(await settingsOpen($)) && !(await scheduledOpen($));
-}
+// The list as last drawn, with at most the status menu over it.
+const listShown = () => session.over === undefined || session.over === 'menu';
 
 async function openSearch($: EngineInterface) {
   await update($, search, last => ({ open: true, text: last.text }));
@@ -60,14 +55,14 @@ async function setText($: EngineInterface, text: string) {
 // / opens the field, or puts the ring back on it; typed in the field it is text. Esc closes it and shows the full list.
 export function searchKeys(on: Parameters<Register>[0]) {
   on('ui.key', { component: 'Pane', requestId: PANE, key: '/' }, async ($, e, next) => {
-    if (e.ctrl || e.meta || session.ringed === SEARCH || !(await listShown($))) {
+    if (e.ctrl || e.meta || session.ringed === SEARCH || !listShown()) {
       return next(e);
     }
     void openSearch($);
     return {};
   });
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'escape' }, async ($, e, next) => {
-    if (!((await read($, search)).open && (await listShown($)))) {
+    if (!(session.searching && listShown())) {
       return next(e);
     }
     void closeSearch($);

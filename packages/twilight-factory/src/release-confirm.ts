@@ -2,6 +2,7 @@ import * as gh from 'twilight-gh';
 import type { ExtensionContext } from '@earendil-works/pi-coding-agent';
 import type { ReleaseCandidate } from 'twilight-gh';
 import { isDue, releaseTag } from './release.js';
+import { latestReleaseTag } from './release-files.js';
 
 const notDue = (candidate: ReleaseCandidate | null | Error | undefined) => {
   if (candidate instanceof Error) {
@@ -44,9 +45,9 @@ export const releaseCheck = (report: (due: boolean) => void) => {
   let candidate: ReleaseCandidate | null | Error | undefined;
   return {
     // The loop's own client, not a new one per tick (#1390).
-    check: async (github: ReturnType<typeof gh.client>, repo: string) => {
+    check: async (github: ReturnType<typeof gh.client>, repo: string, cwd: string) => {
       try {
-        candidate = await gh.releaseCandidate(github, repo);
+        candidate = await gh.releaseCandidate(github, repo, () => latestReleaseTag(cwd));
       } catch (error) {
         candidate = error instanceof Error ? error : new Error(String(error));
       }
