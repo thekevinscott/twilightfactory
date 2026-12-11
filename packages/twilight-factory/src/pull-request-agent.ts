@@ -13,11 +13,13 @@ const commentDir = PULL_REQUEST_STATE_FILE.replace(/\/[^/]+$/, '');
 // The failed train run that named this pull request its culprit (#1805).
 const failedRunStep = (failedRun: string | undefined) =>
   failedRun
-    ? "\n   A train with only this pull request in it failed its tests run; it is below. Find the cause in this pull request's changes and fix it forward, so the next run passes. Never weaken or skip a test to make it pass. Check your fix with `tf test`, which runs specs on GitHub Actions."
+    ? "\n   A train with only this pull request in it failed its tests run; it is below. Find the cause in this pull request's changes and fix it forward, so the next run passes. A failure that also fails on main's tested head is not yours to fix: keep to your own change, as AGENTS.md says, and leave it to tf's fixer for main. Never weaken or skip a test to make it pass. Check your fix with `tf test`, which runs specs on GitHub Actions."
     : '';
 
 const failedRunSection = (failedRun: string | undefined) =>
-  failedRun ? `\n\nThe failed train run. This pull request rides a train again once you push. Every failure below is yours to fix:\n\n${failedRun}` : '';
+  failedRun
+    ? `\n\nThe failed train run. This pull request rides a train again once you push. A failure that also fails on main's tested head is not yours to fix; tf's fixer for main owns it. Every other failure below is yours:\n\n${failedRun}`
+    : '';
 
 // Agents have no GitHub access, so the prompt carries the comments and any failed run, and tf pushes the commits and posts comment.md.
 export const pullRequestAgentPrompt = (
