@@ -1,14 +1,13 @@
 import type { DirSQL } from 'dirsql';
 import type * as gh from 'twilight-gh';
-import { database } from './dirsql.js';
+import { database, onRowChange } from './dirsql.js';
 import { ran } from './entity.js';
 
 // The system tab's pull requests and issues, from tf's local copies of GitHub's, not GitHub (#3390, #3273).
 
 const STORE_TABLES = new Set(['pull_requests', 'pull_request_fixes', 'issues']);
 
-// A copy that changes with no machine run reads the view again, so an open tab shows it. One watch per checkout, never
-// stopped: a stopped dirsql stream kept polling (#1227).
+// A copy that changes with no machine run reads the view again, so an open tab shows it.
 const watching = new Set<DirSQL>();
 
 const watchStore = (db: DirSQL) => {
@@ -16,14 +15,10 @@ const watchStore = (db: DirSQL) => {
     return;
   }
   watching.add(db);
-  void (async () => {
-    for await (const { table } of db.watch()) {
-      if (table !== null && STORE_TABLES.has(table)) {
-        ran();
-      }
+  onRowChange(db, ({ table }) => {
+    if (table !== null && STORE_TABLES.has(table)) {
+      ran();
     }
-  })().catch(() => {
-    watching.delete(db);
   });
 };
 
