@@ -1,0 +1,11 @@
+target = "pr"
+commit = "dfa2ac92"
+level = 3
+comment = """
+Changed: Nothing. The failed train's one failure, the status-menu spec's loaded Up-then-Enter test, was left as it is.
+Why: This pull request changes only Esc on the open status menu, and its extra busy loops run only in the file's last test. The whole file passed five times on Actions at the merged head (run 48816607655).
+Risk: If the failure was this change after all, the next train fails the same way and comes back here.
+Check: That the next train passes that test.
+"""
+source = "pr #3194"
+created = 2026-12-11T15:45:11Z
