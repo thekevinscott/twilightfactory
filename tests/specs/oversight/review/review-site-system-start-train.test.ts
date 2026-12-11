@@ -198,7 +198,7 @@ describe('The system tab under merge = train', () => {
     onTestFinished(() => page.close());
     const asks = watchAsks(page);
     await page.goto(url);
-    await page.locator('nav.pages').getByRole('link', { name: 'system', exact: true }).click();
+    await page.locator('nav.pages').getByRole('link', { name: 'trains', exact: true }).click();
     await page.locator('section.lane[data-branch="train"]').waitFor({ timeout: WAIT_MS });
     await expect.poll(() => loop.ticks(), { timeout: WAIT_MS }).toBeGreaterThanOrEqual(2);
     const button = page.getByRole('button', { name: 'Start a train now' });
