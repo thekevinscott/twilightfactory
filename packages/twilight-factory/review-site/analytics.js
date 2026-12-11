@@ -1,3 +1,4 @@
+import { chartsHtml, drawCharts } from './analytics-charts.js';
 import { escapeHtml } from '/html.js';
 
 // As `tf throughput` prints a gap.
@@ -28,15 +29,20 @@ const throughputTable = days => {
   return `<table class="throughput"><tr>${header}</tr>${days.toReversed().map(row).join('')}</table>`;
 };
 
-export const analyticsView = ({ throughput }) => `<section class="card"><h2>throughput</h2>${throughputTable(throughput)}</section>`;
+// The charts sit beside the table they draw from (#3207).
+export const analyticsView = ({ throughput }) =>
+  `<section class="card"><h2>throughput</h2><div class="throughput-views">${throughputTable(throughput)}${throughput?.length ? chartsHtml(throughput) : ''}</div></section>`;
 
 // The numbers move only when something merges, so a slow poll is enough.
 export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
   let drawn;
-  const show = html => {
+  const show = (html, days = []) => {
     if (html !== drawn) {
       view.innerHTML = html;
       drawn = html;
+      if (days.length > 0) {
+        drawCharts(view, days);
+      }
     }
   };
   const load = async () => {
@@ -45,7 +51,7 @@ export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
     if (!answer.ok) {
       throw new Error(body.error ?? `the analytics view answered ${answer.status}`);
     }
-    show(analyticsView(body));
+    show(analyticsView(body), body.throughput ?? []);
   };
   const poll = () =>
     load()
