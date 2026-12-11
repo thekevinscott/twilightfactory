@@ -73,7 +73,12 @@ describe("main's commit statuses in the local store", () => {
     const { requests, output } = await runLoop('state/tests-due', 'gho_statuses_store_go', cwd);
     await expect
       .poll(output, { timeout: 15_000 })
-      .toMatch(new RegExp(`^tf: main: GO did not dispatch: tests\\.yml was dispatched on bbb at ${at.replace(/\./g, '\\.')}$`, 'm'));
+      .toMatch(
+        new RegExp(
+          `^tf: main: GO did not dispatch: tests\\.yml was dispatched on bbb at ${at.replace(/\./g, '\\.')}; waiting for GitHub to list its run$`,
+          'm',
+        ),
+      );
     expect(requestLog(requests.log).filter(isDispatch)).toEqual([]);
   }, 30_000);
 });
