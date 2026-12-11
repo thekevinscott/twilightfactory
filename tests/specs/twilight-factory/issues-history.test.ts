@@ -70,7 +70,7 @@ describe('The local issue copy', () => {
     const requests = await proxyRequests();
     startLoop(cwd, { ...process.env, ...proxyEnv('issues-history', requests.log), GH_TOKEN: 'gho_issues_since' });
     const reads = () =>
-      requestLog(requests.log)
+      requestLog(loopLog(requests.log))
         .filter(({ method }) => method === 'GET')
         .map(({ url }) => new URL(url))
         .filter(({ pathname }) => pathname.endsWith('/issues') || pathname.endsWith('/issues/comments'))
