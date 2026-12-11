@@ -1,7 +1,6 @@
 /**
- * The review chat sends from the page as Kevin opens it, not only from the keyed URL tf prints (#2223). Once that URL
- * loads, the address bar shows the plain address, and that is what a bookmark, a restored tab or a reopened browser
- * holds. A send that fails says why, not one fixed line.
+ * The review chat sends from the page however Kevin opens it (#2223, #3228): from the address tf prints, a bookmark, a
+ * restored tab, a reopened browser, or another name for the same machine. tf needs no key to act from the site.
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -94,15 +93,13 @@ test('A message sent from the review page reopened at its plain address after a 
 }, 60_000);
 
 /**
- * A page tf's key never reached may not act (#2148), so its send fails. The chat then says what the loop answered, in
- * one line Kevin can act on from the browser's side: copy the link from tf's review view, whose wrapped link opens
- * only the plain address when clicked (#2736). It does not claim that no session runs.
+ * Kevin opens the site at another name for the same machine than the one tf printed, with a browser that never opened
+ * tf's link. A key tf once required made every send from such a page fail (#3228). His message reaches the session.
  */
-test('A send the loop turns down shows the loop’s reason in the chat', async () => {
+test('A message sent from the review page at another name for the machine reaches the session', async () => {
   const { session, url } = await startSite();
-  const plain = new URL(url).origin;
-  const chat = await sendFrom(await newContext(), `${plain}/`, 'Without the key.');
-  await chat.getByText("Press copy link in tf's review view in Claude Code, then open the link it copies.").waitFor({ timeout: WAIT_MS });
-  expect(await chat.getByText('No Claude Code session runs tf here.').count()).toBe(0);
-  expect(session.sent()).toEqual([]);
+  const other = new URL(url);
+  other.hostname = '127.0.0.1';
+  await sendFrom(await newContext(), other.href, 'From another name.');
+  await expect.poll(session.sent, { timeout: WAIT_MS }).toEqual(['From another name.']);
 }, 60_000);

@@ -76,4 +76,18 @@
     block-size: 0.6rem;
     margin-inline-end: 0.25rem;
   }
+
+  .analytics .bone.zoom {
+    inline-size: 12rem;
+    block-size: 1.2rem;
+  }
+
+  .analytics .bone.chart {
+    block-size: 4rem;
+    margin-block: 1.5rem 0.5rem;
+  }
+
+  .analytics .bone.table {
+    block-size: 8rem;
+  }
 }

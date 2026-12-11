@@ -186,6 +186,11 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       await (await import('./claim.js')).claim(cwd, number, async () => core.gitHub());
       return { number };
     },
+    icebox: async (number: number, on: boolean) => {
+      const { github, repo } = await core.gitHub();
+      await (on ? gh.addLabel : gh.removeLabel)(github, repo, number, gh.ICEBOX_LABEL);
+      return { number, iceboxed: on };
+    },
     close: async (number: number, pullRequests: number[]) => {
       await (await import('./close.js')).closeIssue(cwd, number, pullRequests, async () => core.gitHub());
       return { number };
@@ -216,18 +221,17 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
     },
     analytics: async () => {
       // Four weeks of merges at their own minute, so the charts zoom out to weeks; the table keeps its week (#3214).
-      const day = (back: number) => new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
-      const filed = async () => (await import('./filed.js')).issuesFiled(cwd, `${day(27)}T00:00:00Z`);
-      const merged = async () => (await import('./throughput.js')).throughput(cwd, day(27), day(6));
+      const { throughput, daysAgo } = await import('./throughput.js');
+      const filed = async () => (await import('./filed.js')).issuesFiled(cwd, `${daysAgo(27)}T00:00:00Z`);
       const [{ days, merges, tokens }, issues] = await Promise.all([
-        merged(),
+        throughput(cwd, daysAgo(27), daysAgo(6)),
         filed().catch((error: unknown) => {
           onError(error);
           return [];
         }),
       ]);
       return {
-        throughput: days.filter(({ day: date }) => date >= day(6)),
+        throughput: days.filter(({ day }) => day >= daysAgo(6)),
         events: merges.map(({ at, lines, issue }) => ({ at, lines, issue })),
         tokens,
         filed: issues,

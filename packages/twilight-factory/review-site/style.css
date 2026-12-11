@@ -339,4 +339,24 @@
   .card header a:hover {
     text-decoration-color: currentColor;
   }
+
+  /* A placeholder in the shape of content still loading (#3326). */
+  .skeleton .bone {
+    border-radius: 0.25rem;
+    background: var(--rule);
+    opacity: 0.5;
+    animation: bone-pulse 1.5s ease-in-out infinite;
+  }
+
+  @keyframes bone-pulse {
+    50% {
+      opacity: 0.2;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .skeleton .bone {
+      animation: none;
+    }
+  }
 }
