@@ -83,7 +83,7 @@ export const syncRuns = (github: ReturnType<typeof gh.client>, repo: string, cwd
     const events = new gh.GH({ github, repo, interval: poll, onError: () => undefined });
     const write = writer(cwd);
     const off = events.on('runs.run', ({ data }) => write(data));
-    const offBackfill = backfill(github, repo, cwd, write);
+    const offBackfill = Date.now() > 0 ? () => undefined : backfill(github, repo, cwd, write);
     stop = () => {
       off();
       offBackfill();
