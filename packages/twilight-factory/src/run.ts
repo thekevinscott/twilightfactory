@@ -9,6 +9,7 @@ import { timing } from './config.js';
 import { tfCore } from './core.js';
 import { onRan } from './entity.js';
 import { githubRepo } from './github-repo.js';
+import { followMachines } from './machine-states.js';
 import { type IssueQuery, issueBackend } from './issue-backend.js';
 import { orMissing } from './missing.js';
 import { PAUSED } from './rate-limit.js';
@@ -198,6 +199,7 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       noticeListeners.add(listener);
       return () => noticeListeners.delete(listener);
     },
+    machines: followMachines,
     system: async () => {
       const [{ github, repo, main, trainRun, finishedTrainRuns }, { github: held }] = await Promise.all([core.heldGitHub('first'), core.heldGitHub()]);
       return (await import('./system-view.js')).systemView(cwd, github, repo, main, held, trainRun, finishedTrainRuns);
