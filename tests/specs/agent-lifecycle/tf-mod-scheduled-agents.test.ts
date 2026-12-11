@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
-import { startClaude } from '../../claude-code.ts';
+import { claudeSession, startClaude } from '../../claude-code.ts';
 import { pressUntil } from '../../press-until.ts';
 
 const COLS = 160;
@@ -61,16 +61,32 @@ const nextDaily = (hour: number) => {
   return `${next.toISOString().slice(0, 10)} ${String(hour).padStart(2, '0')}:00 UTC`;
 };
 
-// origin/main holds two agents, qa daily at 03:00 UTC and nightly daily at 22:00 UTC.
+// The last fire of `0 H * * *` at or before now, in UTC.
+const lastDaily = (hour: number) => {
+  const now = new Date();
+  const last = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hour, 0));
+  if (last.getTime() > now.getTime()) {
+    last.setUTCDate(last.getUTCDate() - 1);
+  }
+  return last.toISOString();
+};
+
+const stateFile = (cwd: string, name: string) => path.join(cwd, '.worktrees', `agent-${name}`, '.state', 'scheduled', 'agent.json');
+
+// origin/main holds two agents, qa daily at 03:00 UTC and nightly daily at 22:00 UTC. Each ran before: its worktree
+// keeps the state file of a finished run, due at its latest fire. A new agent counts as due, so without one tf's loop,
+// which ticks scheduled agents (#1251), would start a run at a random point while the spec presses keys (#2868).
 const withAgents = () => {
   const cwd = gitRepo();
-  for (const [name, cron] of [
-    ['nightly', '0 22 * * *'],
-    ['qa', '0 3 * * *'],
+  for (const [name, hour] of [
+    ['nightly', 22],
+    ['qa', 3],
   ] as const) {
     mkdirSync(path.join(cwd, 'agents', name), { recursive: true });
-    writeFileSync(path.join(cwd, 'agents', name, 'agent.json'), JSON.stringify({ name, cron, label: name }));
+    writeFileSync(path.join(cwd, 'agents', name, 'agent.json'), JSON.stringify({ name, cron: `0 ${hour} * * *`, label: name }));
     writeFileSync(path.join(cwd, 'agents', name, 'system.md'), `# ${name}\n\n${BRIEF} (${name})\n`);
+    mkdirSync(path.dirname(stateFile(cwd, name)), { recursive: true });
+    writeFileSync(stateFile(cwd, name), `${JSON.stringify({ state: 'complete', tries: 0, due: lastDaily(hour) })}\n`);
   }
   const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, stdio: 'ignore' });
   git('add', 'agents');
@@ -101,23 +117,32 @@ const openAgents = async (term: Term) => {
   await expectTerminal(term.getByText('Esc close')).toBeVisible({ timeout: 15_000 });
 };
 
-/** The repo holds two scheduled agents, qa and nightly; the button sits in a fixed place on the status row. */
-test('The status row shows a robot button between release and settings', async ({ terminal }) => {
+// One session for the tests that use the repo's agents as committed and close what they open (#2933).
+const shared = claudeSession(async terminal => {
   const { log } = await proxyRequests();
   const term = start(terminal, withAgents(), log);
+  await expectTerminal(term.getByText(/release +🤖 +⚙/)).toBeVisible({ timeout: 15_000 });
+  return { term };
+});
+
+/** The repo holds two scheduled agents, qa and nightly; the button sits in a fixed place on the status row. */
+test('The status row shows a robot button between release and settings', async () => {
+  const { term } = shared();
   await expectTerminal(term.getByText(/release +🤖 +⚙/)).toBeVisible({ timeout: 15_000 });
 }, 60_000);
 
 /** Each agent's next run is the next fire of its cron, shown in UTC. Esc closes the list and leaves the ring on the button. */
-test('Enter on the robot button lists each scheduled agent with its next run, and Esc closes it', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const term = start(terminal, withAgents(), log);
+test('Enter on the robot button lists each scheduled agent with its next run, and Esc closes it', async () => {
+  const { term } = shared();
   await openAgents(term);
   await expectTerminal(term.getByText(new RegExp(`nightly +${nextDaily(22)}`))).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(new RegExp(`qa +${nextDaily(3)}`))).toBeVisible();
   term.write('\x1b');
   await expectTerminal(term.getByText('Esc close')).notToBeVisible({ timeout: 15_000 });
   await until(ringHolds(term, ROBOT_RING));
+  // Hand the keys back to the prompt, as the shared session started.
+  term.write('\x1b');
+  await until(() => !ringHolds(term, ROBOT_RING)());
 }, 60_000);
 
 /** An agent with `"active": false` reads as off in the list, in place of a next run its cron won't start (#2347). */
@@ -131,25 +156,6 @@ test('The robot list shows an inactive agent as off', async ({ terminal }) => {
   await expectTerminal(term.getByText(new RegExp(`qa +${nextDaily(3)}`))).toBeVisible();
 }, 60_000);
 
-// The last fire of `0 H * * *` at or before now, in UTC.
-const lastDaily = (hour: number) => {
-  const now = new Date();
-  const last = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hour, 0));
-  if (last.getTime() > now.getTime()) {
-    last.setUTCDate(last.getUTCDate() - 1);
-  }
-  return last.toISOString();
-};
-
-// qa ran before: its worktree keeps the state file of a finished run, due at the fire it answered. That is its latest
-// fire, so tf's loop, which ticks scheduled agents (#1251), doesn't start a run of its own.
-const ranBefore = (cwd: string) => {
-  const file = path.join(cwd, '.worktrees', 'agent-qa', '.state', 'scheduled', 'agent.json');
-  mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, `${JSON.stringify({ state: 'complete', tries: 0, due: lastDaily(3) })}\n`);
-  return file;
-};
-
 /**
  * Run clears the `due` on qa's state file, and a state file with no `due` counts as due, so the scheduled machine starts
  * the run on tf's next tick. The mod itself sends no prompt for qa (#1253).
@@ -157,7 +163,7 @@ const ranBefore = (cwd: string) => {
 test("Down rings a scheduled agent, and Enter on it asks to run it now; Run marks it due for tf's loop and starts nothing itself", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = withAgents();
-  const stateFile = ranBefore(cwd);
+  const qaState = stateFile(cwd, 'qa');
   const term = start(terminal, cwd, log);
   await openAgents(term);
   await expectTerminal(term.getByText(/qa +\d{4}-/)).toBeVisible({ timeout: 15_000 });
@@ -183,7 +189,7 @@ test("Down rings a scheduled agent, and Enter on it asks to run it now; Run mark
   await expectTerminal(term.getByText('❯ 1. Run')).toBeVisible();
   term.write('\r');
   // A state file with no `due` counts as due, so the scheduled machine starts the run on tf's next tick.
-  await expect.poll(() => JSON.parse(readFileSync(stateFile, 'utf8')), { timeout: 15_000 }).toEqual({ state: 'complete', tries: 0 });
+  await expect.poll(() => JSON.parse(readFileSync(qaState, 'utf8')), { timeout: 15_000 }).toEqual({ state: 'complete', tries: 0 });
   await settle();
   expect(requestLog(log).some(({ body }) => body.includes(`${BRIEF} (qa)`))).toBe(false);
 }, 60_000);

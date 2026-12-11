@@ -12,6 +12,7 @@ import { type Launch, processAlive } from '../agent-requests.js';
 import { type Action, type GitHub, git, MergeConflict, nothing, pushed } from './action.js';
 import { parseReport } from '../reported-issues.js';
 import { PushRefused } from './push-refused.js';
+import { agentKey, holdMachine } from '../machine-held.js';
 
 const COMMENT_MARKER = '<!-- tf:agent-comment -->';
 // Starts, counting the first, after which a push that still conflicts or is refused drops the agent's commits for the
@@ -267,6 +268,7 @@ export const agentStep = async (target: AgentTarget, { lastChange }: TargetInput
   };
   const state = agentState(input);
   decided('agent', agentId(target), state, input);
+  holdMachine(agentKey(target.stateFile, target.number), state, input);
   await agentImplementor(target, lastChange)[state]();
   return state;
 };
