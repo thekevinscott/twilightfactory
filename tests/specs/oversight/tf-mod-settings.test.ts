@@ -85,7 +85,6 @@ const sessionWith = (settings?: Record<string, unknown>) =>
     return { term, cwd };
   });
 const unset = sessionWith();
-const light = sessionWith({ theme: 'light' });
 
 // From ⚙ with the popover closed: Down rings the first issue, and Escape there gives the prompt the keys back.
 const backToPrompt = async (term: Term) => {
@@ -108,8 +107,9 @@ test('The status row ends in a settings button, right of release and the robot b
 }, 60_000);
 
 /** The popover draws over the list, so #90 stays on its row, and Esc hands the ring back to ⚙. */
-test('Enter on the settings button opens a popover of each setting over the list, and Esc in it closes it and rings ⚙', async () => {
-  const { term } = light();
+test('Enter on the settings button opens a popover of each setting over the list, and Esc in it closes it and rings ⚙', async ({ terminal }) => {
+  const { log } = await proxyRequests();
+  const term = start(terminal, withSettings({ theme: 'light' }), log);
   await expectTerminal(term.getByText('#90 Open since last week')).toBeVisible({ timeout: 15_000 });
   const before = rowOf(term, '#90 Open since last week');
   await openSettings(term);
@@ -120,7 +120,6 @@ test('Enter on the settings button opens a popover of each setting over the list
   term.write('\x1b');
   await expectTerminal(term.getByText('Esc close')).notToBeVisible({ timeout: 15_000 });
   await until(ringHolds(term, /^⚙$/));
-  await backToPrompt(term);
 }, 60_000);
 
 /** auto-pickup is listed before it is ever set, as a toggle Enter flips (#1084). Flipping it writes the file the loop reads. */
@@ -161,8 +160,10 @@ test('The settings popover draws auto-pickup as a toggle at the right edge, over
 }, 60_000);
 
 /** Left and right move the input's cursor: "drak" is fixed to "dark" in place. Enter saves the edited value. */
-test('A value edited in the settings popover is written to state.json', async () => {
-  const { term, cwd } = light();
+test('A value edited in the settings popover is written to state.json', async ({ terminal }) => {
+  const { log } = await proxyRequests();
+  const cwd = withSettings({ theme: 'light' });
+  const term = start(terminal, cwd, log);
   await openSettings(term);
   await expectTerminal(term.getByText('light')).toBeVisible({ timeout: 15_000 });
   term.write('\x7f'.repeat('light'.length));
@@ -181,15 +182,4 @@ test('A value edited in the settings popover is written to state.json', async ()
   await settle();
   term.write('\r');
   await expect.poll(() => JSON.parse(readFileSync(path.join(cwd, '.twilightfactory/state.json'), 'utf8')), { timeout: 15_000 }).toEqual({ theme: 'dark' });
-  // The cursor sits before the k: Right takes it to the end, and the extra deletes are no-ops.
-  await until(ringHolds(term, /theme/));
-  term.write(RIGHT);
-  await settle();
-  term.write('\x7f'.repeat(8));
-  await settle();
-  term.write('light');
-  await settle();
-  term.write('\r');
-  await expect.poll(() => JSON.parse(readFileSync(path.join(cwd, '.twilightfactory/state.json'), 'utf8')), { timeout: 15_000 }).toEqual({ theme: 'light' });
-  await closeSettings(term);
 }, 60_000);

@@ -131,8 +131,8 @@ test('A row that is no epic leaves e off the bar, and e there does nothing', asy
 }, 60_000);
 
 /** e took over expanding, so Enter keeps its usual job and opens the epic's view (#1030). */
-test("Enter on an epic's row opens the epic", async () => {
-  const { term } = shared();
+test("Enter on an epic's row opens the epic", async ({ terminal }) => {
+  const { term } = await onEpic(terminal);
   term.write('\r');
   await expectTerminal(term.getByText('Esc back')).toBeVisible({ timeout: 15_000 });
 }, 60_000);
