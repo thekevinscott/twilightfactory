@@ -85,14 +85,45 @@ const chart = (name, value, events, starts) => {
   return `<h3>${name} <span class="most">max ${most}</span></h3><svg class="chart" data-metric="${name}" viewBox="0 0 ${starts.length} 100" preserveAspectRatio="none">${bars}</svg>`;
 };
 
-const charts = (events, zoom, now) => {
-  const starts = buckets(zoom, now);
-  const buttons = ORDER.map(name => `<button type="button" data-zoom="${name}"${name === zoom ? ' aria-pressed="true"' : ''}>${name}</button>`).join('');
-  return `<div class="zoom">${buttons}</div>${METRICS.map(([name, value]) => chart(name, value, events ?? [], starts)).join('')}`;
+// Issues filed per bucket, stacked by who filed them, each source in its own colour (#3246).
+const filedChart = (filed, starts) => {
+  const sources = [...new Set(filed.map(({ source }) => source))].sort();
+  const colour = source => `hsl(${Math.round((360 * sources.indexOf(source)) / Math.max(1, sources.length))} 60% 55%)`;
+  const sums = starts.map(() => new Map());
+  for (const { at, source } of filed) {
+    const index = starts.findLastIndex(start => start <= Date.parse(at));
+    if (index >= 0) {
+      sums[index].set(source, (sums[index].get(source) ?? 0) + 1);
+    }
+  }
+  const most = Math.max(1, ...sums.map(counts => [...counts.values()].reduce((total, count) => total + count, 0)));
+  const bars = sums
+    .flatMap((counts, index) => {
+      let top = 100;
+      return sources
+        .filter(source => counts.has(source))
+        .map(source => {
+          const count = counts.get(source);
+          const height = (100 * count) / most;
+          top -= height;
+          const title = `${new Date(starts[index]).toLocaleString()}: ${source} ${count}`;
+          return `<rect data-start="${starts[index]}" data-source="${escapeHtml(source)}" data-value="${count}" x="${index}" y="${top}" width="0.8" height="${height}" style="fill: ${colour(source)}"><title>${escapeHtml(title)}</title></rect>`;
+        });
+    })
+    .join('');
+  const legend = sources.map(source => `<span class="source"><i style="background: ${colour(source)}"></i>${escapeHtml(source)}</span>`).join('');
+  return `<h3>filed <span class="most">max ${most}</span></h3><svg class="chart" data-metric="filed" viewBox="0 0 ${starts.length} 100" preserveAspectRatio="none">${bars}</svg><div class="legend">${legend}</div>`;
 };
 
-export const analyticsView = ({ throughput, events }, zoom = 'hour', now = Date.now()) =>
-  `<section class="card"><h2>throughput</h2>${charts(events, zoom, now)}${throughputTable(throughput)}</section>`;
+const charts = (events, filed, zoom, now) => {
+  const starts = buckets(zoom, now);
+  const buttons = ORDER.map(name => `<button type="button" data-zoom="${name}"${name === zoom ? ' aria-pressed="true"' : ''}>${name}</button>`).join('');
+  const metrics = METRICS.map(([name, value]) => chart(name, value, events ?? [], starts)).join('');
+  return `<div class="zoom">${buttons}</div>${metrics}${filedChart(filed ?? [], starts)}`;
+};
+
+export const analyticsView = ({ throughput, events, filed }, zoom = 'hour', now = Date.now()) =>
+  `<section class="card"><h2>throughput</h2>${charts(events, filed, zoom, now)}${throughputTable(throughput)}</section>`;
 
 // The numbers move only when something merges, so a slow poll is enough; a zoom redraws from the last read.
 export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
