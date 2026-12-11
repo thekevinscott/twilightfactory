@@ -1,0 +1,11 @@
+target = "pr"
+commit = "9e94d55e"
+level = 3
+comment = """
+Changed: Nothing in code. The pull request rides the next train as it was, with main merged in.
+Why: Its one-rider train failed two specs, the review view's copy-link and the system tab's train breaks, both by timing out. Neither touches the docs build this pull request changes, and both passed on Actions at this head (run 48714032940).
+Risk: If the docs specs' builds now finishing, rather than failing early, add enough load to slow other specs, these timeouts may come back on trains.
+Check: That the next train with this pull request passes those two specs.
+"""
+source = "pr #2945"
+created = 2026-12-11T04:37:57Z

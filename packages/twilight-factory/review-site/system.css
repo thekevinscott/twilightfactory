@@ -63,7 +63,7 @@
     grid-area: working;
   }
 
-  /* Queued circles float two to a row with no card around them (#2573, #2882), under the button that starts a train (#2732). */
+  /* Queued circles float two to a row with no card around them (#2573, #2882), under the button that starts a train (#2732, #2872). */
   .queue {
     display: flex;
     grid-area: queued;
@@ -72,8 +72,72 @@
     max-inline-size: 9rem;
   }
 
+  .apart {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
   .ask-train button {
     font: 0.8rem var(--mono);
+  }
+
+  /* Picked for a new train (#2872). */
+  .apart .cell[data-waiting] {
+    cursor: grab;
+  }
+
+  .apart .cell[aria-selected="true"] {
+    border: 2px solid rgb(167 150 255);
+    box-shadow: 0 0 0 3px rgb(167 150 255 / 25%);
+  }
+
+  .pick-box {
+    position: fixed;
+    z-index: 10;
+    border: 1px dashed rgb(167 150 255);
+    background: rgb(167 150 255 / 10%);
+    pointer-events: none;
+  }
+
+  .pick-ghost {
+    position: fixed;
+    z-index: 10;
+    padding-block: 0.2rem;
+    padding-inline: 0.5rem;
+    border: 1px solid rgb(167 150 255);
+    border-radius: 3px;
+    background: var(--paper);
+    font: 0.75rem var(--mono);
+    pointer-events: none;
+  }
+
+  /* Where picked pull requests are dropped to start a train; it comes down to catch them (#2872). */
+  .trains > .new-train {
+    box-sizing: border-box;
+    border: 2px dashed rgb(167 150 255);
+    border-radius: 6px;
+    font: 0.9rem var(--mono);
+    animation: catch 0.25s ease-out;
+  }
+
+  .new-train header {
+    padding-block: 0.5rem;
+    padding-inline: 1rem;
+    color: rgb(167 150 255);
+  }
+
+  .new-train p {
+    margin: 0;
+    padding-block: 0 0.75rem;
+    padding-inline: 1rem;
+  }
+
+  @keyframes catch {
+    from {
+      opacity: 0;
+      translate: 0 -1.5rem;
+    }
   }
 
   .ask-train button:disabled {
@@ -164,29 +228,6 @@
     border-radius: 3px;
     background: rgb(80 200 120 / 30%);
     font: 0.9rem var(--mono);
-  }
-
-  /* What `tf throughput` prints, one row per day (#2826). */
-  .main .throughput {
-    margin-inline: 1rem;
-    border-collapse: collapse;
-    font: 0.75rem var(--mono);
-  }
-
-  .main .throughput th {
-    color: var(--muted);
-    font-weight: 400;
-  }
-
-  .main .throughput :is(th, td) {
-    padding-block: 0.15rem;
-    padding-inline: 0.4rem;
-    text-align: end;
-  }
-
-  .main .throughput :is(th, td):first-child {
-    padding-inline-start: 0;
-    text-align: start;
   }
 
   .main h2 {
@@ -347,6 +388,7 @@
   @media (prefers-reduced-motion: reduce) {
     .working .cell,
     .apart .cell,
+    .trains > .new-train,
     .lane[data-state="testing"] .state {
       animation: none;
     }

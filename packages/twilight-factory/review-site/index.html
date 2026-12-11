@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="./files.css" />
     <link rel="stylesheet" href="./system.css" />
     <link rel="stylesheet" href="./system-machines.css" />
+    <link rel="stylesheet" href="./analytics.css" />
     <link rel="stylesheet" href="./countdown.css" />
   </head>
   <body>
@@ -32,7 +33,7 @@
     </aside>
     <hr class="chat-resize" data-chat-resize aria-label="Resize chat" aria-orientation="vertical" />
     <section class="pane" aria-label="tf">
-      <nav class="pages" aria-label="tabs"><a href="/mod/" data-tab="mod">mod</a><a href="/" data-tab="review">review</a><a href="/files/" data-tab="files">files</a><a href="/system/" data-tab="system">system</a></nav>
+      <nav class="pages" aria-label="tabs"><a href="/mod/" data-tab="mod">mod</a><a href="/" data-tab="review">review</a><a href="/files/" data-tab="files">files</a><a href="/system/" data-tab="system">system</a><a href="/analytics/" data-tab="analytics">analytics</a></nav>
       <div class="tab" data-tab="mod" hidden>
         <section class="mod-pane" aria-label="twilight factory"></section>
       </div>
@@ -50,6 +51,9 @@
       </div>
       <div class="tab" data-tab="system" hidden>
         <main id="system" class="system" aria-label="system"></main>
+      </div>
+      <div class="tab" data-tab="analytics" hidden>
+        <main id="analytics" class="analytics" aria-label="analytics"></main>
       </div>
     </section>
     <script type="module" src="./review-page.js"></script>

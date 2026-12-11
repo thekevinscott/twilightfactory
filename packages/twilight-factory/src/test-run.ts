@@ -8,7 +8,8 @@ const WAIT_MS = 30 * 60 * 1000;
 
 const git = (cwd: string, ...args: string[]) => promisify(execFile)('git', args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
 
-// One GH for every waiting `tf test`, so their runs cost one poll however many agents wait. A new sign-in gets a new one.
+// The runs list's GH, on tf's slow poll: the runs sync and every waiting `tf test` share its one read (#2932). A new
+// sign-in gets a new one.
 export const testWatch = (onError: (error: unknown) => void) => {
   let source: { github: ReturnType<typeof gh.client>; repo: string; events: gh.GH } | undefined;
   return {
@@ -82,7 +83,7 @@ export const testWithoutLoop = async (cwd: string, sha: string, args: string[]):
   const events = new gh.GH({
     github,
     repo,
-    interval: (await timing(cwd)).watch,
+    interval: (await timing(cwd)).poll,
     onError: error => process.stderr.write(`tf: tests: ${error instanceof Error ? error.message : String(error)}\n`),
   });
   try {

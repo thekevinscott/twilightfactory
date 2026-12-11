@@ -9,7 +9,6 @@ import { comments } from './pull-request-comments.js';
 import { mainLabel, type Tone } from './main-label.js';
 import { leftOutHeads } from './train.js';
 import { git, hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train-refs.js';
-import { type Day, throughput } from './throughput.js';
 import { regularTrainPulls } from './train-suspects.js';
 import { type Counts, type LaneRead, type SystemMachine, systemCounts, systemMachines, trainRead } from './system-machines.js';
 import { trainAsked } from './train-ask.js';
@@ -181,7 +180,6 @@ export const systemView = async (
   working: SystemIssue[];
   nextTrain: SystemNextTrain;
   main?: SystemMain;
-  throughput?: Day[];
   machines: SystemMachine[];
   counts: Counts;
   breaks?: TrainBreaks;
@@ -192,11 +190,6 @@ export const systemView = async (
     const agents = await agentIssues(cwd);
     return { agents, open: agents.length > 0 ? await gh.openIssues(held, repo) : [] };
   })().catch(() => ({ agents: [], open: [] }));
-  // What `tf throughput` prints for its default week, read the same way (#2826).
-  const perDay = throughput(cwd, new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10)).then(
-    ({ days }) => days,
-    () => undefined,
-  );
   const breaks = breaksOf(cwd, finishedTrainRuns());
   const listed = await gh.openPulls(github, repo);
   // In GitHub's order, as tf's state read asks, so the held client answers it.
@@ -277,7 +270,7 @@ export const systemView = async (
   );
   const apart = queued.map(({ pull, reason: why }) => cell(pull, { reason: why, ...(departs && why === WAITING ? { departs } : {}) }));
   const working = workingIssues(new Set(pulls.flatMap(pull => issueOf(pull).issue?.number ?? [])), await issues);
-  const [{ shown, state }, week, broke] = await Promise.all([health, perDay, breaks]);
+  const [{ shown, state }, broke] = await Promise.all([health, breaks]);
   const train = trainRead(
     ran,
     feeders.filter(({ number }) => regular.has(number)),
@@ -291,7 +284,6 @@ export const systemView = async (
     working,
     nextTrain: { asked: await trainAsked(cwd), runnersFull },
     ...(shown ? { main: shown } : {}),
-    ...(week ? { throughput: week } : {}),
     machines,
     counts,
     ...(broke ? { breaks: broke } : {}),
