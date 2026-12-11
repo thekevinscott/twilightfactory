@@ -186,7 +186,7 @@ export const mountCanvas = view => {
 // A browser shuts an EventSource for good on the 503 the review server answers while tf's loop restarts (#2265).
 const RETRY_MS = 3000;
 
-// The first read draws the tab; the loop's stream then sends each change, with no poll (#2536).
+// The first read draws the tab; the loop's one stream, `/api/machines`, then sends each change, with no poll (#2536, #2701).
 // The tab is a fixed layout that fills its width, with no pan or zoom (#2633); only the lanes scroll.
 export const mountSystem = view => {
   const main = Object.assign(document.createElement('div'), { className: 'board' });
@@ -225,8 +225,13 @@ export const mountSystem = view => {
     }
   };
   const follow = () => {
-    const changes = new EventSource('/api/system/stream');
-    changes.addEventListener('message', event => draw(JSON.parse(event.data)));
+    const changes = new EventSource('/api/machines');
+    changes.addEventListener('message', event => {
+      const { system } = JSON.parse(event.data);
+      if (system) {
+        draw(system);
+      }
+    });
     changes.addEventListener('error', () => {
       if (changes.readyState === EventSource.CLOSED) {
         setTimeout(follow, RETRY_MS);

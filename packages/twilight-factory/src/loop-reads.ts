@@ -40,7 +40,7 @@ export interface LoopReads {
   files?: (path: string) => Promise<object | undefined>;
   // The trains and the pull requests riding them, for the review site's system tab (#1926).
   system?: () => Promise<object>;
-  // Calls `listener` after each machine's run, so the system tab's stream reads again; returns the unsubscribe (#2536).
+  // Calls `listener` after each machine's run, so `/api/machines` reads the system view again; returns the unsubscribe (#2536, #2701).
   systemChanges?: (listener: () => void) => () => void;
   // The review site's issue view starts an agent by claiming the issue, so tf's machines start it (#2105).
   start?: (number: number) => Promise<object>;

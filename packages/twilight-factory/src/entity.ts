@@ -10,7 +10,7 @@ export interface Inputs {
   timer?: number;
 }
 
-// Every listener hears each machine's run end, so the review site's system stream reads again (#2536).
+// Every listener hears each machine's run end, so `/api/machines` reads the system tab's view again (#2536, #2701).
 const ranListeners = new Set<() => void>();
 
 export const onRan = (listener: () => void) => {
