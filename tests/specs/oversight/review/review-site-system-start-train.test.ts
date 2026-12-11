@@ -90,16 +90,58 @@ const noTrain = async (page: Page, loop: Awaited<ReturnType<typeof runLoop>>, as
 };
 
 // What the tab and the loop showed, so a miss on CI says whether the click, the ask or the train went missing (#3110).
+// The deciding facts come first, on one line: a failure's message reaches its issue cut to its first lines (#3168).
 interface Marked {
   pressedHere?: boolean;
+  clicked?: string[];
 }
 const markPage = (page: Page) =>
   page.evaluate(() => {
-    (globalThis as Marked).pressedHere = true;
+    const marked = globalThis as Marked;
+    marked.pressedHere = true;
+    marked.clicked = [];
+    document.addEventListener(
+      'click',
+      event => {
+        const target = event.target as Element;
+        marked.clicked?.push(`${target.tagName.toLowerCase()}.${target.className}`);
+      },
+      true,
+    );
   });
 
-const showed = async (page: Page, loop: Awaited<ReturnType<typeof runLoop>>) => {
-  const same = await page.evaluate(() => (globalThis as Marked).pressedHere === true).catch(() => false);
+const watchAsks = (page: Page) => {
+  const asks: string[] = [];
+  page.on('response', response => {
+    if (response.url().includes('/api/train/start')) {
+      asks.push(String(response.status()));
+    }
+  });
+  page.on('requestfailed', request => {
+    if (request.url().includes('/api/train/start')) {
+      asks.push(`failed: ${request.failure()?.errorText}`);
+    }
+  });
+  return asks;
+};
+
+const showed = async (page: Page, loop: Awaited<ReturnType<typeof runLoop>>, asks: string[]) => {
+  const { same, clicked } = await page
+    .evaluate(() => ({ same: (globalThis as Marked).pressedHere === true, clicked: (globalThis as Marked).clicked ?? [] }))
+    .catch(() => ({ same: false, clicked: [] as string[] }));
+  const ask = page.locator('.ask-train');
+  const disabled = await page
+    .locator('button.start-train')
+    .isDisabled({ timeout: 1000 })
+    .catch(() => 'missing');
+  const why = await ask
+    .locator('.why')
+    .allInnerTexts()
+    .catch(() => []);
+  const said = loop
+    .output()
+    .split('\n')
+    .filter(line => line.startsWith('tf:') && !line.includes('no fixture for'));
   const queue = await page
     .locator('section.apart')
     .innerHTML({ timeout: 1000 })
@@ -108,7 +150,15 @@ const showed = async (page: Page, loop: Awaited<ReturnType<typeof runLoop>>) => 
     .sent()
     .map(request => `${request.method} ${pathOf(request)}`)
     .join('\n');
-  return `the page pressed is still loaded: ${same}\nqueue: ${queue}\nrequests:\n${sent}\nloop:\n${loop.output().slice(-4000)}`;
+  const facts = [
+    `page pressed still loaded: ${same}`,
+    `clicks: ${clicked.join(', ') || 'none'}`,
+    `asks answered: ${asks.join(', ') || 'none'}`,
+    `button disabled: ${disabled}`,
+    `why: ${why.join(' ') || 'none'}`,
+    `tf said: ${said.join(' | ') || 'nothing'}`,
+  ];
+  return `${facts.join('; ')}\nqueue: ${queue}\nrequests:\n${sent}\nloop:\n${loop.output().slice(-4000)}`;
 };
 
 /** Kevin, #2732: "We need a manual way to launch a new train." */
@@ -161,6 +211,7 @@ describe('The system tab under merge = train', () => {
     const url = await serve(checkout, loop.env);
     const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
     onTestFinished(() => page.close());
+    const asks = watchAsks(page);
     await page.goto(url);
     await page.locator('nav.pages').getByRole('link', { name: 'system', exact: true }).click();
     await page.locator('section.lane[data-branch="train"]').waitFor({ timeout: WAIT_MS });
@@ -168,12 +219,6 @@ describe('The system tab under merge = train', () => {
     const button = page.getByRole('button', { name: 'Start a train now' });
     await expect.poll(() => button.isEnabled(), { timeout: WAIT_MS }).toBe(true);
 
-    const asks: string[] = [];
-    page.on('response', response => {
-      if (new URL(response.url()).pathname === '/api/train/start') {
-        asks.push(String(response.status()));
-      }
-    });
     await page.evaluate(WATCH_POINTER);
     const boxes: string[] = [];
     const box = async () => {
@@ -193,6 +238,6 @@ describe('The system tab under merge = train', () => {
       .poll(() => opened(loop.sent()), { timeout: WAIT_MS })
       .toEqual([['train-2', 'Train 2']])
       .catch(() => undefined);
-    expect(opened(loop.sent()), `${await showed(page, loop)}\n${await noTrain(page, loop, asks, boxes)}`).toEqual([['train-2', 'Train 2']]);
+    expect(opened(loop.sent()), `${await showed(page, loop, asks)}\n${await noTrain(page, loop, asks, boxes)}`).toEqual([['train-2', 'Train 2']]);
   }, 120_000);
 });
