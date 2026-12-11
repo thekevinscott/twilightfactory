@@ -27,7 +27,7 @@ const route = (branch, base = 'main') => span('pull-card-route', [branch, '\u219
 const sizeOf = size => (size ? `<span class="pull-card-size">${lines(size)}</span>` : '');
 
 export const pullCard = ({ title, url, branch, base, size }, status) => {
-  const top = `<header>${span('pull-card-title', title)}${status ? span('pull-card-status', status) : ''}</header>`;
+  const top = `<div class="pull-card-top">${span('pull-card-title', title)}${status ? span('pull-card-status', status) : ''}</div>`;
   const where = branch ? `<p>${route(branch, base)}${sizeOf(size)}</p>` : '';
   const touched = size ? `<p>${commits(size.commits)}</p>${files(size.files)}` : '';
   const diff = link(`${url}/files`, 'View diff');
