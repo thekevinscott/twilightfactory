@@ -26,6 +26,7 @@ test('Up from the first issue rings the status, and left and right walk the stat
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-row-robot-long', log), GH_TOKEN: 'gho_mod' }, cols: COLS, cwd: gitRepo() });
   await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/#91 /));

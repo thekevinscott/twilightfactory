@@ -20,7 +20,7 @@ const merged = (run: gh.ActionsRun, known: gh.ActionsRun | undefined): gh.Action
 
 // Once its queue drains it calls onWritten, so a read of the copy, such as the system tab's train breaks, refreshes
 // without waiting for a machine to run (#2817).
-const writer = (cwd: string, onWritten: () => void) => {
+const writer = (cwd: string, onNew: (run: gh.ActionsRun) => Promise<void>, onWritten: () => void) => {
   const dir = path.join(cwd, RUNS_DIR);
   let queue = Promise.resolve();
   let pending = 0;
@@ -28,10 +28,14 @@ const writer = (cwd: string, onWritten: () => void) => {
     await mkdir(dir, { recursive: true });
     await writeFile(path.join(dir, '.gitignore'), '*\n');
     const file = path.join(dir, `${run.id}.json`);
-    const text = `${JSON.stringify(merged(run, await read(file)), null, 2)}\n`;
+    const known = await read(file);
+    const text = `${JSON.stringify(merged(run, known), null, 2)}\n`;
     const temp = `${file}.${process.pid}`;
     await writeFile(temp, text);
     await rename(temp, file);
+    if (known === undefined) {
+      await onNew(run);
+    }
   };
   return (run: gh.ActionsRun) => {
     pending += 1;
@@ -83,15 +87,16 @@ const backfill = (github: ReturnType<typeof gh.client>, repo: string, cwd: strin
 };
 
 // On the runs list's GH, which `tf test` shares. A failed read is tried again on the next poll, and a failed write on
-// the run's next change.
+// the run's next change. `onNew` runs after a run's first write.
 export const syncRuns = (
   events: Pick<gh.GH, 'on'>,
   github: ReturnType<typeof gh.client>,
   repo: string,
   cwd: string,
+  onNew: (run: gh.ActionsRun) => Promise<void> = async () => undefined,
   onWritten: () => void = () => undefined,
 ) => {
-  const write = writer(cwd, onWritten);
+  const write = writer(cwd, onNew, onWritten);
   const off = events.on('runs.run', ({ data }) => write(data));
   const offBackfill = backfill(github, repo, cwd, write);
   return () => {

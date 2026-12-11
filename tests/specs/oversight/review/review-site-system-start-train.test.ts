@@ -7,7 +7,8 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import path from 'node:path';
-import { type Browser, chromium } from 'playwright-core';
+import { setTimeout as delay } from 'node:timers/promises';
+import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 import { bodyOf, buildBranch, contains, feeder, github, listed, pathOf, repos, runLoop, type Sent, trainRun } from '../../merging/train/train-loop.ts';
 
@@ -21,26 +22,61 @@ afterAll(async () => {
   await browser?.close();
 });
 
-const serve = (cwd: string, env: Record<string, string | undefined>) => {
+const serveOnce = (cwd: string, env: Record<string, string | undefined>) => {
   const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
   onTestFinished(() => {
     child.kill('SIGKILL');
   });
-  return new Promise<string>((resolve, reject) => {
+  return new Promise<{ url: string; child: ChildProcess }>((resolve, reject) => {
     let out = '';
     child.stdout?.on('data', chunk => {
       out += String(chunk);
       if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
+        resolve({ url: out.split('\n')[0] ?? '', child });
       }
     });
     child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
   });
 };
 
+// A review server started before the loop answers prints its URL without the loop's key, and a page opened from it
+// may not write, so the click was turned away (#3140). Start one once the loop answers.
+const serve = async (cwd: string, env: Record<string, string | undefined>) => {
+  const deadline = Date.now() + WAIT_MS;
+  let { url, child } = await serveOnce(cwd, env);
+  while (!url.includes('/k/') && Date.now() < deadline) {
+    child.kill('SIGKILL');
+    await delay(250);
+    ({ url, child } = await serveOnce(cwd, env));
+  }
+  return url;
+};
+
 // The head and title of each pull request tf opened.
 const opened = (sent: Sent[]) =>
   sent.flatMap(request => (request.method === 'POST' && pathOf(request) === '/pulls' ? [[bodyOf(request).head, bodyOf(request).title]] : []));
+
+// What the tab and the loop showed, so a miss on CI says whether the click, the ask or the train went missing (#3110).
+interface Marked {
+  pressedHere?: boolean;
+}
+const markPage = (page: Page) =>
+  page.evaluate(() => {
+    (globalThis as Marked).pressedHere = true;
+  });
+
+const showed = async (page: Page, loop: Awaited<ReturnType<typeof runLoop>>) => {
+  const same = await page.evaluate(() => (globalThis as Marked).pressedHere === true).catch(() => false);
+  const queue = await page
+    .locator('section.apart')
+    .innerHTML({ timeout: 1000 })
+    .catch(() => 'no queue');
+  const sent = loop
+    .sent()
+    .map(request => `${request.method} ${pathOf(request)}`)
+    .join('\n');
+  return `the page pressed is still loaded: ${same}\nqueue: ${queue}\nrequests:\n${sent}\nloop:\n${loop.output().slice(-4000)}`;
+};
 
 /** Kevin, #2732: "We need a manual way to launch a new train." */
 describe('The system tab under merge = train', () => {
@@ -98,12 +134,17 @@ describe('The system tab under merge = train', () => {
     const button = page.getByRole('button', { name: 'Start a train now' });
     await expect.poll(() => button.isEnabled(), { timeout: WAIT_MS }).toBe(true);
 
+    await markPage(page);
     await button.hover();
     await page.mouse.down();
     fixture.listPulls([...open, { ...feeder(15, heads[15] ?? ''), conflicting: true }]);
     await page.locator('section.apart li.cell[data-pull="15"]').waitFor({ timeout: WAIT_MS });
     await page.mouse.up();
 
-    await expect.poll(() => opened(loop.sent()), { timeout: WAIT_MS }).toEqual([['train-2', 'Train 2']]);
+    await expect
+      .poll(() => opened(loop.sent()), { timeout: WAIT_MS })
+      .toEqual([['train-2', 'Train 2']])
+      .catch(() => undefined);
+    expect(opened(loop.sent()), await showed(page, loop)).toEqual([['train-2', 'Train 2']]);
   }, 120_000);
 });

@@ -8,6 +8,7 @@ import * as gh from 'twilight-gh';
 import { type IssueInput, type IssueInputs, type IssueState, issueState } from 'twilight-issue-machine';
 import { machine } from 'twilight-state-machine';
 import { syncRuns } from './actions-runs.js';
+import { backfillRun, backfillTrains } from './train-backfill.js';
 import type { Launch } from './agent-requests.js';
 import { type Config, loadConfig } from './config.js';
 import { agentTable } from './agent-table.js';
@@ -284,9 +285,11 @@ export const issueMachines = ({
     return entry;
   };
 
+  void backfillTrains(cwd).catch(() => undefined);
   const stops = [
     // Not an issue's, but it lives as long as the issue machines do, beside #2659's issues (#2688).
-    syncRuns(runs, github, repo, cwd, ran),
+    // Each new run, as every synced run did at start, gives lineage to a train build tf has no record of (#2739).
+    syncRuns(runs, github, repo, cwd, run => backfillRun(cwd, run), ran),
     // Low-priority runs give way to normal ones on the same runs reads (#2816).
     yieldRuns(runs, github, repo, cwd, onError),
     issueFiles(events, cwd, onError, { github, repo }),
