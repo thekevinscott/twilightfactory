@@ -4,7 +4,7 @@ import { loadConfig, timing } from './config.js';
 import { currentState, mainFailing } from './current-state.js';
 import { requestAgent } from './agent-requests.js';
 import { closeAgentTable } from './agent-table.js';
-import { entities, listen, ranOutside } from './entity.js';
+import { entities, listen, ran } from './entity.js';
 import { githubRepo } from './github-repo.js';
 import { issueMachines } from './issue-machines.js';
 import { boundedTick, boundedTrainTick } from './main-tick-bound.js';
@@ -117,7 +117,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     const events = new gh.GH({ github: client, repo, interval: every, onError: failed, ...(trainRunMs ? { intervals: { train_run: trainRunMs } } : {}) });
     const stopBlockers = blockerMap.keep(gh.issueBlockers(events, () => void Promise.all([machines.pane(), machines.state()])));
     const stopTrainRuns = trainRuns.keep(gh.trainActivity(events));
-    const stopFinishedRuns = finishedRuns.keep(gh.finishedTrainRuns(events, ranOutside));
+    const stopFinishedRuns = finishedRuns.keep(gh.finishedTrainRuns(events, ran));
     const issues = issueMachines({
       events,
       github: client,

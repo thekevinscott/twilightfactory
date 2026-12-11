@@ -20,8 +20,8 @@ export const onRan = (listener: () => void) => {
   };
 };
 
-// A read the system stream shows changed outside any machine's run, such as the finished train runs (#2817).
-export const ranOutside = () => {
+// A read the system tab shows changed with no machine run, such as the trains' finished runs (#2817).
+export const ran = () => {
   for (const listener of ranListeners) {
     listener();
   }
@@ -45,9 +45,7 @@ export const entity = (run: () => Promise<void>) => {
     }
     running = loop().finally(() => {
       running = undefined;
-      for (const listener of ranListeners) {
-        listener();
-      }
+      ran();
     });
     return running;
   };
