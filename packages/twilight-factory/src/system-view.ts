@@ -1,4 +1,5 @@
 import * as gh from 'twilight-gh';
+import { NEXT_AFTER_MS } from 'twilight-train-machine';
 import { branchIssue } from './agent-worktree.js';
 import { type Input, readState } from './current-state.js';
 import { fixTrainState } from './fix-train.js';
@@ -9,7 +10,7 @@ import { mainLabel, type Tone } from './main-label.js';
 import { leftOutHeads } from './train.js';
 import { lineageOf, type SystemLineage } from './system-lineage.js';
 import { trainRows } from './train-lineage.js';
-import { hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train-refs.js';
+import { git, hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train-refs.js';
 import { type Day, throughput } from './throughput.js';
 import { regularTrainPulls } from './train-suspects.js';
 import { trainAsked } from './train-ask.js';
@@ -28,6 +29,13 @@ export interface SystemCell {
   issue?: { number: number; url: string };
   culprit?: true;
   reason?: string;
+  // When the next train leaves, for one waiting for it (#2944).
+  departs?: SystemDeparture;
+}
+
+export interface SystemDeparture {
+  ends: string;
+  totalMs: number;
 }
 
 export interface SystemLane {
@@ -74,8 +82,8 @@ const stepDoing = (step: string, progress: gh.TestsProgress | undefined) => {
   if (step === 'Specs') {
     return progress ? `running specs, ${progress.done} of ${progress.total}` : 'running specs';
   }
-  if (step === 'Timing budgets') {
-    return 'running timing budgets';
+  if (step === 'Timing budgets' || step === 'Spec prose') {
+    return `running ${step.toLowerCase()}`;
   }
   return step.startsWith('Post ') || step === 'Complete job' ? 'finishing' : 'setting up';
 };
@@ -105,8 +113,35 @@ const runActivity = (found: gh.Run | null, run: keyof typeof STATES, trainRun: (
   return run === 'running' ? doing(found, trainRun(found.id)) : { runUrl: found.url };
 };
 
+const WAITING = 'waiting for the next train';
+
+// While the train tests, the next one leaves once a pull request waiting for it has waited NEXT_AFTER_MS since its
+// head was committed, as the train machine counts it (#2217, #2618).
+const departure = async (cwd: string, heads: string[]): Promise<SystemDeparture | undefined> => {
+  const committed = await Promise.all(heads.map(sha => git(cwd, 'log', '-1', '--format=%ct', sha).then(Number, () => Number.NaN)));
+  const first = Math.min(...committed.filter(Number.isFinite));
+  return Number.isFinite(first) ? { ends: new Date(first * 1000 + NEXT_AFTER_MS).toISOString(), totalMs: NEXT_AFTER_MS } : undefined;
+};
+
 // The regular train first, then the others by pull request.
 const laneOrder = ({ head, number }: gh.OpenPull) => (head === TRAIN_BRANCH ? -1 : number);
+
+const laneLineage = (...args: Parameters<typeof lineageOf>): { lineage?: SystemLineage } => {
+  const lineage = lineageOf(...args);
+  return lineage ? { lineage } : {};
+};
+
+// A fix train's left-outs show nowhere on GitHub (#2270), so the lineage records name them (#2720). The regular train's
+// body wins for a head both name.
+const leftOutReasons = (trains: gh.OpenPull[], rows: Awaited<ReturnType<typeof trainRows>>, lastBuild: string[]) =>
+  new Map<string, string>([
+    ...trains.flatMap(open =>
+      rows
+        .filter(({ sha, branch }) => sha === open.headSha && branch === open.head)
+        .flatMap(row => row.leftOut.map(left => [left.head, `left out of ${open.head}: ${left.why}`] as const)),
+    ),
+    ...lastBuild.map(head => [head, 'left out of the last build'] as const),
+  ]);
 
 export const systemView = async (
   cwd: string,
@@ -152,7 +187,7 @@ export const systemView = async (
     const number = branchIssue(pull.head) ?? details.get(pull.number)?.closes[0];
     return number ? { issue: { number, url: pull.url.replace(/\/pull\/\d+$/, `/issues/${number}`) } } : {};
   };
-  const cell = (pull: gh.OpenPull, more: Pick<SystemCell, 'culprit' | 'reason'> = {}): SystemCell => ({
+  const cell = (pull: gh.OpenPull, more: Pick<SystemCell, 'culprit' | 'reason' | 'departs'> = {}): SystemCell => ({
     number: pull.number,
     title: details.get(pull.number)?.title ?? '',
     url: pull.url,
@@ -180,7 +215,6 @@ export const systemView = async (
     for (const number of members) {
       riding.add(number);
     }
-    const lineage = lineageOf(rows, open, STATES[run]);
     lanes.push({
       branch: open.head,
       number: open.number,
@@ -188,19 +222,11 @@ export const systemView = async (
       state: STATES[run],
       ...runActivity(found, run, trainRun),
       riders: feeders.filter(({ number }) => members.includes(number)).map(pull => cell(pull, culprit ? { culprit: true } : {})),
-      ...(lineage ? { lineage } : {}),
+      ...laneLineage(rows, open, STATES[run]),
     });
   }
   const trainPull = trains.find(({ head }) => head === TRAIN_BRANCH);
-  const leftOut = new Set(leftOutHeads((trainPull && details.get(trainPull.number)?.body) ?? ''));
-  // A fix train's left-outs show nowhere on GitHub (#2270), so the lineage records name them (#2720).
-  const leftOfLane = new Map(
-    trains.flatMap(open =>
-      rows
-        .filter(({ sha, branch }) => sha === open.headSha && branch === open.head)
-        .flatMap(row => row.leftOut.map(left => [left.head, `left out of ${open.head}: ${left.why}`] as const)),
-    ),
-  );
+  const leftOut = leftOutReasons(trains, rows, leftOutHeads((trainPull && details.get(trainPull.number)?.body) ?? ''));
   const regular = new Set(
     await regularTrainPulls(
       cwd,
@@ -217,19 +243,24 @@ export const systemView = async (
     if (details.get(pull.number)?.conflicted) {
       return 'conflicts with main';
     }
-    if (leftOut.has(pull.headSha)) {
-      return 'left out of the last build';
-    }
-    const left = leftOfLane.get(pull.headSha);
+    const left = leftOut.get(pull.headSha);
     if (left) {
       return left;
     }
     if (!regular.has(pull.number)) {
       return 'held off the train';
     }
-    return 'waiting for the next train';
+    return WAITING;
   };
-  const apart = pulls.filter(pull => !(isTrain(pull) || riding.has(pull.number))).map(pull => cell(pull, { reason: reason(pull) }));
+  const queued = pulls.filter(pull => !(isTrain(pull) || riding.has(pull.number))).map(pull => ({ pull, reason: reason(pull) }));
+  const testing = lanes.some(({ branch, state }) => branch === TRAIN_BRANCH && (state === STATES.running || state === STATES.none));
+  const departs = testing
+    ? await departure(
+        cwd,
+        queued.filter(({ reason: why }) => why === WAITING).map(({ pull }) => pull.headSha),
+      )
+    : undefined;
+  const apart = queued.map(({ pull, reason: why }) => cell(pull, { reason: why, ...(departs && why === WAITING ? { departs } : {}) }));
   const [shown, week, broke] = await Promise.all([health, perDay, breaks]);
   return {
     lanes,
