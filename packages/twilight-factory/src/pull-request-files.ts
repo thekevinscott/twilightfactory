@@ -4,7 +4,8 @@ import * as gh from 'twilight-gh';
 import { SETTINGS_DIR } from './dirsql.js';
 
 // A copy of GitHub's pull requests for dirsql to index (#2694). The pull request tick learns from it which pull
-// requests closed (#3388), so a stale file delays stopping their agents until the next poll.
+// requests closed (#3388), and the pull-request and train machines are to read the open ones (#3386), so it is read
+// again as soon as GitHub's open list changes (#3403).
 export const PULL_REQUESTS_DIR = path.join(SETTINGS_DIR, 'pull-requests');
 
 const FILE = /^\d+\.json$/;
@@ -24,10 +25,23 @@ const newest = (dir: string): Date | undefined => {
 
 // Its own GH, quiet on errors: a failed read only leaves the copy stale until the next poll, and is no notice for the
 // pane. Fixture-less specs would otherwise show one on every start.
-export const pullRequestFiles = (github: ReturnType<typeof gh.client>, repo: string, cwd: string) => {
+// `interval` is how often it checks the open list; `onWritten` hears each file once it is in place, so a machine that
+// reads the copy reruns on what it now says.
+export const pullRequestFiles = (
+  github: ReturnType<typeof gh.client>,
+  repo: string,
+  cwd: string,
+  { interval, onWritten = () => undefined }: { interval?: number; onWritten?: (record: gh.PullRequestRecord) => void } = {},
+) => {
   const dir = path.join(cwd, PULL_REQUESTS_DIR);
   const from = newest(dir);
-  const events = new gh.GH({ github, repo, onError: () => undefined, ...(from ? { since: { pull_request_record: from } } : {}) });
+  const events = new gh.GH({
+    github,
+    repo,
+    onError: () => undefined,
+    ...(interval ? { interval } : {}),
+    ...(from ? { since: { pull_request_record: from } } : {}),
+  });
   // Renamed into place, so dirsql never reads half a file.
   const stop = events.on('pull_request_record.changed', ({ data }) => {
     mkdirSync(dir, { recursive: true });
@@ -35,6 +49,7 @@ export const pullRequestFiles = (github: ReturnType<typeof gh.client>, repo: str
     const temp = `${file}.${process.pid}`;
     writeFileSync(temp, `${JSON.stringify(data, null, 2)}\n`);
     renameSync(temp, file);
+    onWritten(data);
   });
   return {
     stop: () => {

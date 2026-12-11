@@ -1,0 +1,14 @@
+target = "file"
+commit = "74b6e5a1"
+file = "packages/twilight-factory/src/core.ts"
+line = 244
+column = 1
+level = 3
+comment = """
+Changed: tf reruns a pull request's machine, and the train's, each time its copy on disk of that pull request changes, on top of the reruns it already does when GitHub's list changes.
+Why: So once the machines read the copy (#3386), one of them always runs after the copy has caught up, not only before (#3403).
+Risk: No spec covers it. The spec harness restarts the loop whenever a fixture changes, so a spec can't tell a fresh copy from a fresh start. Reruns only reread inputs, so an extra one changes nothing but load.
+Check: That the copy and the machines agree on the open pull requests after #3386.
+"""
+source = "issue #3403"
+created = 2026-12-11T17:36:53Z
