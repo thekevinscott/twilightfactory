@@ -159,6 +159,20 @@ const warm = async (server: ViteDevServer) => {
   await server.waitForRequestsIdle();
 };
 
+const DIRECT = /[?&]direct$/;
+
+// Asks for the page and every module compiled above over HTTP, as a browser would, so the server's own first answers
+// aren't paid by the first load either: compiling alone left that load twice as slow as the next on CI (#2884).
+const load = async (server: ViteDevServer, base: string) => {
+  const get = (url: string, accept = '*/*') =>
+    fetch(new URL(url, base), { headers: { accept } })
+      .then(answer => answer.arrayBuffer())
+      .catch(() => undefined);
+  await get('/mod/', 'text/html');
+  const urls = [...server.environments.client.moduleGraph.urlToModuleMap.keys()];
+  await Promise.all(urls.map(url => (DIRECT.test(url) ? get(url.replace(DIRECT, ''), 'text/css') : get(url))));
+};
+
 // Prints the review site's URL: at once when a server for this checkout already answers, else once it has
 // started one, which then runs until this process ends.
 export const reviewServer = async (checkout: string) => {
@@ -195,6 +209,7 @@ export const reviewServer = async (checkout: string) => {
     port = (server.httpServer?.address() as AddressInfo | null)?.port ?? port;
     // A page that fails to compile shows its error in the browser, so the URL still prints.
     await warm(server).catch(() => undefined);
+    await load(server, server.resolvedUrls?.local[0] ?? server.resolvedUrls?.network[0] ?? url());
   }
   const key = await loopKey(repo);
   process.stdout.write(key === undefined ? `${url()}\n` : `${url()}k/${key}/\n`);

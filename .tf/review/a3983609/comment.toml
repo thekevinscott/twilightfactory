@@ -5,9 +5,9 @@ line = 197
 column = 1
 level = 3
 comment = """
-Changed: `tf review-server` now compiles the review page before it prints its URL, so the first page load is as fast as the ones after it, and pane-blocked-nesting keeps its 15 second bound on the page.
+Changed: `tf review-server` now compiles the review page and requests it and each of its files once, over HTTP, before it prints its URL, so the first page load is as fast as the ones after it, and pane-blocked-nesting keeps its 15 second bound on the page.
 Why: Specs waited on the dev server compiling files on the first request, and a busy runner ran past their bounded waits (#2884, #2869).
-Risk: The URL prints about 100 ms later, which every spec that starts a review server pays; across many specs that works against #2748's under-1-second aim. The branch for #2869 removes pane-blocked-nesting's bound; if it lands, the bound is gone again.
+Risk: The URL prints about 100 to 150 ms later, which every spec that starts a review server pays; across many specs that works against #2748's under-1-second aim. The branch for #2869 removes pane-blocked-nesting's bound; if it lands, the bound is gone again.
 Check: That #2869's branch is closed rather than merged, and that review specs' times on CI didn't grow.
 """
 source = "issue #2884"
