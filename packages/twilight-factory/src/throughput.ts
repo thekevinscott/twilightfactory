@@ -35,6 +35,18 @@ const parse = (chunk: string): Merge & { train: [string, string] | undefined } =
   };
 };
 
+// Days run midnight to midnight in the machine's own time zone, not UTC (#3206).
+export const localDay = (at: Date | number | string) => {
+  const date = new Date(at);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+};
+
+export const weekAgo = () => {
+  const date = new Date();
+  date.setDate(date.getDate() - 6);
+  return localDay(date);
+};
+
 const median = (values: number[]) => {
   if (values.length === 0) {
     return null;
@@ -46,7 +58,7 @@ const median = (values: number[]) => {
 
 // Read from the merges on origin/main alone, so it needs neither GitHub nor stored state (#1646).
 export const throughput = async (cwd: string, since: string) => {
-  const from = `${since}T00:00:00Z`;
+  const from = new Date(`${since}T00:00:00`).toISOString();
   const range = ['--first-parent', '--merges', 'origin/main'];
   // biome-ignore lint/security/noSecrets: a git log format, not a secret.
   const format = '--format=%x1e%H%x09%cI%x09%s%x09%P';
@@ -66,7 +78,7 @@ export const throughput = async (cwd: string, since: string) => {
   let previous = before ? Date.parse(before) : undefined;
   const days = new Map<string, Day & { gaps: number[] }>();
   for (const merge of merges) {
-    const day = merge.at.slice(0, 10);
+    const day = localDay(merge.at);
     const entry = days.get(day) ?? { day, merges: 0, issues: 0, lines: 0, medianGapMinutes: null, gaps: [] };
     entry.merges += 1;
     entry.issues += merge.issue ? 1 : 0;

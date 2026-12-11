@@ -215,7 +215,8 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       return (await import('./system-view.js')).systemView(cwd, github, repo, main, signedIn.github, trainRun, finishedTrainRuns, issues);
     },
     analytics: async () => {
-      const { days } = await (await import('./throughput.js')).throughput(cwd, new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10));
+      const { throughput, weekAgo } = await import('./throughput.js');
+      const { days } = await throughput(cwd, weekAgo());
       return { throughput: days };
     },
     systemChanges: onRan,
