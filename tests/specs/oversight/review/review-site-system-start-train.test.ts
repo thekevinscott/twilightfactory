@@ -72,8 +72,29 @@ const noTrain = async (page: Page, loop: Awaited<ReturnType<typeof runLoop>>, as
     `start-train answers: ${asks.join(', ') || 'none'}`,
     `button now: ${button}`,
     `GitHub writes: ${writes.join(', ') || 'none'}`,
-    `loop output, last lines:\n${loop.output().slice(-4000)}`,
   ].join('\n');
+};
+
+// What the tab and the loop showed, so a miss on CI says whether the click, the ask or the train went missing (#3110).
+interface Marked {
+  pressedHere?: boolean;
+}
+const markPage = (page: Page) =>
+  page.evaluate(() => {
+    (globalThis as Marked).pressedHere = true;
+  });
+
+const showed = async (page: Page, loop: Awaited<ReturnType<typeof runLoop>>) => {
+  const same = await page.evaluate(() => (globalThis as Marked).pressedHere === true).catch(() => false);
+  const queue = await page
+    .locator('section.apart')
+    .innerHTML({ timeout: 1000 })
+    .catch(() => 'no queue');
+  const sent = loop
+    .sent()
+    .map(request => `${request.method} ${pathOf(request)}`)
+    .join('\n');
+  return `the page pressed is still loaded: ${same}\nqueue: ${queue}\nrequests:\n${sent}\nloop:\n${loop.output().slice(-4000)}`;
 };
 
 /** Kevin, #2732: "We need a manual way to launch a new train." */
@@ -144,6 +165,7 @@ describe('The system tab under merge = train', () => {
     const box = async () => {
       boxes.push(JSON.stringify(await button.boundingBox()));
     };
+    await markPage(page);
 
     await button.hover();
     await box();
@@ -156,8 +178,7 @@ describe('The system tab under merge = train', () => {
     await expect
       .poll(() => opened(loop.sent()), { timeout: WAIT_MS })
       .toEqual([['train-2', 'Train 2']])
-      .catch(async (error: unknown) => {
-        throw new Error(`${error instanceof Error ? error.message : String(error)}\n${await noTrain(page, loop, asks, boxes)}`);
-      });
+      .catch(() => undefined);
+    expect(opened(loop.sent()), `${await showed(page, loop)}\n${await noTrain(page, loop, asks, boxes)}`).toEqual([['train-2', 'Train 2']]);
   }, 120_000);
 });

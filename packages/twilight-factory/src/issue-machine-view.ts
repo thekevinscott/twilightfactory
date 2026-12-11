@@ -1,9 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { IssueInput, IssueState } from 'twilight-issue-machine';
+import type { IssueState } from 'twilight-issue-machine';
 import { agentWorktree, issueBranch } from './agent-worktree.js';
 import { ISSUE_STATE_FILE } from './implementors/issue.js';
-import { Missing } from './missing.js';
 
 // Keyed by state, so a state the machine gains fails the typecheck until it is listed here.
 const STATES: Record<IssueState, true> = { WAIT: true, STOP_AGENT: true, CLEANUP: true, CLOSE: true, AGENT: true };
@@ -18,10 +17,7 @@ const agentPhase = async (cwd: string, number: number) => {
 
 // One issue's machine for the review site's state diagram (#2535): its state, every state it could take, the inputs
 // that decided it, and the agent it entered, by its state file.
-export const issueMachineView = async (cwd: string, number: number, held: { state: IssueState | undefined; inputs: Partial<IssueInput> } | undefined) => {
-  if (!held) {
-    throw new Missing(`no machine for issue #${number}`);
-  }
+export const issueMachineView = async (cwd: string, number: number, held: { state: string; inputs: unknown }) => {
   const phase = await agentPhase(cwd, number);
   return {
     machine: 'issue',
