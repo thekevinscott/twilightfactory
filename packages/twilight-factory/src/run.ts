@@ -12,6 +12,7 @@ import { githubRepo } from './github-repo.js';
 import { followMachines } from './machine-states.js';
 import { type IssueQuery, issueBackend } from './issue-backend.js';
 import { orMissing } from './missing.js';
+import { queueReader } from './queue.js';
 import { storeTimedOut } from './run-annotations.js';
 import { PAUSED } from './rate-limit.js';
 import { cutRelease, dispatch, report, snapshot } from './state.js';
@@ -137,6 +138,7 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       listener(line);
     }
   };
+  const readQueue = queueReader(async () => core.gitHub());
   const reads: LoopReads = {
     state: async () => snapshot(cwd, await core.heldGitHub()),
     status: async () => report(await core.gitHub()),
@@ -226,10 +228,11 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       // Four weeks of merges at their own minute, so the charts zoom out to weeks; the tables and agent starts keep their week (#3214, #3219).
       const [{ throughput, daysAgo }, { bugIssues, issueOpenings }] = await Promise.all([import('./throughput.js'), import('./issue-files.js')]);
       const filed = async () => (await import('./filed.js')).issuesFiled(cwd, `${daysAgo(27)}T00:00:00Z`);
-      const [{ days, merges, agents, bugs, tokens }, issues] = await Promise.all([
+      const [{ days, merges, agents, bugs, tokens }, queue, issues] = await Promise.all([
         Promise.all([issueOpenings(cwd).catch(() => ({})), bugIssues(cwd)]).then(([openings, found]) =>
           throughput(cwd, daysAgo(27), openings, found, daysAgo(6)),
         ),
+        readQueue(new Date(`${daysAgo(27)}T00:00:00`).toISOString()),
         filed().catch((error: unknown) => {
           onError(error);
           return [];
@@ -239,6 +242,7 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       return {
         throughput: days.filter(({ day }) => day >= daysAgo(6)),
         events: merges.map(({ at, lines, issue, leadMinutes }) => ({ at, lines, issue, leadMinutes })),
+        queue,
         agents: agents
           .map(({ target, starts, restarts, at }) => {
             const inWeek = at.filter(time => time >= week);
