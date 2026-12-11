@@ -1,0 +1,14 @@
+target = "file"
+commit = "7ad4ccb8"
+file = "tests/specs/oversight/tf-mod-status-menu.test.ts"
+line = 174
+column = 1
+level = 3
+comment = """
+Changed: Nothing in tf. This pull request goes back on a train unchanged, apart from a merge of main.
+Why: Its train failed on the loaded-runner status menu spec, which this pull request does not touch. That spec failed on main the same way before (#3280), and the whole file passed on Actions at this head (run 48820558881).
+Risk: The failure's screen was cut to its first lines, so its cause is unknown. If the menu really drops an Enter right behind the Up on a busy machine, the spec will keep failing now and then.
+Check: Whether that spec fails again on main or a train; if so it needs its own issue with the full screen from the run's log.
+"""
+source = "pr #3350"
+created = 2026-12-11T16:06:06Z
