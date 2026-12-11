@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type * as gh from 'twilight-gh';
-import { database, onRowEvents, SETTINGS_DIR } from './dirsql.js';
+import { database, onRowChange, SETTINGS_DIR } from './dirsql.js';
 
 // The open pull requests' merge states from gh's last poll, for dirsql to index (#3400).
 const FILE = path.join(SETTINGS_DIR, 'merge-states.json');
@@ -52,7 +52,7 @@ export const storedMergeStates = async (cwd: string): Promise<StoredMergeStates 
 
 // Each time the copy changes, once dirsql has indexed it, so a machine reads the new states.
 export const onMergeStates = (cwd: string, changed: () => void) =>
-  onRowEvents(database(cwd), ({ table }) => {
+  onRowChange(database(cwd), ({ table }) => {
     if (table !== null && TABLES.has(table)) {
       changed();
     }

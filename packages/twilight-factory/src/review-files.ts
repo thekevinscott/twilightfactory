@@ -3,7 +3,7 @@ import { marked } from 'marked';
 import type { DirSQL } from 'dirsql';
 import { parse } from 'smol-toml';
 import * as gh from 'twilight-gh';
-import { database, onRowEvents } from './dirsql.js';
+import { database, onRowChange } from './dirsql.js';
 import { commentHtml } from './review-comment.js';
 import { githubRepo } from './github-repo.js';
 import { signedIn } from './state.js';
@@ -132,7 +132,7 @@ const changes = (db: DirSQL) => {
   }
   const fresh: Changes = { count: 0, wakers: new Set() };
   watched.set(db, fresh);
-  onRowEvents(db, ({ table }) => {
+  onRowChange(db, ({ table }) => {
     if (table === null || !REVIEW_TABLES.has(table)) {
       return;
     }

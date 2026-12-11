@@ -68,32 +68,33 @@ export const database = (root: string) => {
   return db;
 };
 
-// The instance's one watch, shared by every reader of its tables: each watch holds a libuv pool thread, and a fourth
-// took the pool's last one and starved the loop's file reads (#1209, #3400). Never stopped: return() on dirsql's stream
-// waits for its next event, and each stopped one kept polling (#1227).
-const watchers = new Map<DirSQL, Set<(event: RowEvent) => void>>();
+type Heard = (event: RowEvent) => void;
 
-export const onRowEvents = (db: DirSQL, listener: (event: RowEvent) => void) => {
-  let listeners = watchers.get(db);
+// Every listener shares the instance's one watch, never stopped: each watch holds one of libuv's four pool threads, so a
+// few starve every file read in the loop (#1214, #3390), and a stopped stream kept polling (#1227).
+const heard = new Map<DirSQL, Set<Heard>>();
+
+export const onRowChange = (db: DirSQL, listener: Heard) => {
+  let listeners = heard.get(db);
   if (!listeners) {
-    const all = new Set<(event: RowEvent) => void>();
-    watchers.set(db, all);
+    const all = new Set<Heard>();
+    heard.set(db, all);
     listeners = all;
     void (async () => {
       for await (const event of db.watch()) {
-        for (const heard of all) {
-          heard(event);
+        for (const each of all) {
+          each(event);
         }
       }
     })().catch(() => {
-      if (watchers.get(db) === all) {
-        watchers.delete(db);
+      if (heard.get(db) === all) {
+        heard.delete(db);
       }
     });
   }
-  const all = listeners;
-  all.add(listener);
+  const mine = listeners;
+  mine.add(listener);
   return () => {
-    all.delete(listener);
+    mine.delete(listener);
   };
 };

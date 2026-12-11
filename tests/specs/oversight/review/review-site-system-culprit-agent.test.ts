@@ -10,6 +10,7 @@ import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 import { chatSession, sessionEnv } from './chat-session.ts';
+import { RECORDS_OPERATION, recordsFromDetails } from '../../../pull-request-records.ts';
 
 const WAIT_MS = 20_000;
 const REPO = 'thekevinscott/twilightfactory';
@@ -87,7 +88,8 @@ const setUp = () => {
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-culprit-agent-fixture-'));
   const repo = `repos/${REPO}`;
-  write(dir, `${repo}/pulls.json`, [pull(16, 'Break the tests', 'issue-16', failed), pull(21, 'Split of #19, half a', SPLIT, split)]);
+  const pulls = [pull(16, 'Break the tests', 'issue-16', failed), pull(21, 'Split of #19, half a', SPLIT, split)];
+  write(dir, `${repo}/pulls.json`, pulls);
   const detail = (number: number, title: string, body: string) => ({
     number,
     title,
@@ -95,14 +97,12 @@ const setUp = () => {
     mergeable: 'MERGEABLE',
     closingIssuesReferences: { nodes: [] },
   });
-  write(dir, 'graphql#PullRequestDetails.json', {
-    data: {
-      repository: {
-        pr16: detail(16, 'Break the tests', ''),
-        pr21: detail(21, 'Split of #19, half a', 'A train: main with these pull requests, split from a failed train.\n\n- #16'),
-      },
-    },
-  });
+  const details = {
+    pr16: detail(16, 'Break the tests', ''),
+    pr21: detail(21, 'Split of #19, half a', 'A train: main with these pull requests, split from a failed train.\n\n- #16'),
+  };
+  write(dir, 'graphql#PullRequestDetails.json', { data: { repository: details } });
+  write(dir, `${RECORDS_OPERATION}.json`, recordsFromDetails(REPO, pulls, details));
   write(dir, `${repo}/actions/workflows/train-tests.yml/runs?head_sha=${split}.json`, {
     total_count: 1,
     workflow_runs: [

@@ -1,0 +1,14 @@
+target = "file"
+commit = "8270062f"
+file = "packages/twilight-factory/src/dirsql.ts"
+line = 71
+column = 1
+level = 2
+comment = """
+Changed: The agent table, the review files and the system tab's copy of pull requests now share one file watch in the loop, where each used to start its own.
+Why: The system tab's new watch (#3390) would have been a third, and each watch holds one of the loop's four file-read threads (#1214).
+Risk: tf's quick delivery when an agent finishes hears of it through this shared watch. If one listener throws, the watch stops for all three, and delivery waits for the next tick.
+Check: That agents still deliver right after they finish.
+"""
+source = "pr #3444"
+created = 2026-12-11T19:28:47Z
