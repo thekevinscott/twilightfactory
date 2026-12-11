@@ -56,8 +56,8 @@ const openSystem = async () => {
   await page.route('**/api/agents', route => route.fulfill(json({ agents: [{ name: 'nightly', next: '2027-12-01T03:00:00.000Z', active: true }] })));
   await page.goto(new URL('/mod/', url).href);
   await page.locator('header.status-bar .status-row').waitFor({ timeout: WAIT_MS });
-  await page.locator('nav.pages').getByRole('link', { name: 'system', exact: true }).click();
-  await page.locator('.tab[data-tab="system"]').waitFor({ state: 'visible', timeout: WAIT_MS });
+  await page.locator('nav.pages').getByRole('link', { name: 'trains', exact: true }).click();
+  await page.locator('.tab[data-tab="trains"]').waitFor({ state: 'visible', timeout: WAIT_MS });
   return page;
 };
 
@@ -72,11 +72,11 @@ describe('The status row on the system tab', () => {
     await page.locator('header.status-bar').getByRole('button', { name: 'scheduled agents' }).click();
     const agent = page.getByRole('button', { name: /nightly/ });
     await agent.waitFor({ state: 'visible', timeout: WAIT_MS });
-    expect(await shownTab(page)).toBe('system');
+    expect(await shownTab(page)).toBe('trains');
     await agent.click();
-    expect(await shownTab(page)).toBe('system');
-    expect(new URL(page.url()).pathname).toBe('/system/');
-    expect(await page.locator('.tab[data-tab="system"]').isVisible()).toBe(true);
+    expect(await shownTab(page)).toBe('trains');
+    expect(new URL(page.url()).pathname).toBe('/trains/');
+    expect(await page.locator('.tab[data-tab="trains"]').isVisible()).toBe(true);
     expect(await page.locator('.tab[data-tab="mod"]').isVisible()).toBe(false);
   }, 60_000);
 });

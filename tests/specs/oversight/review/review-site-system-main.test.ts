@@ -43,7 +43,7 @@ test("The main card shows a failed run on main's head without trains", async () 
   const url = await serve(cwd, env);
   const page = await browser.newPage();
   onTestFinished(() => page.close());
-  await page.goto(new URL('/system/', url).href);
+  await page.goto(new URL('/trains/', url).href);
   const health = page.locator('section.main .health');
   await health.waitFor({ timeout: WAIT_MS });
   await expect.poll(() => health.textContent(), { timeout: WAIT_MS }).toBe('failing');

@@ -57,7 +57,7 @@ describe('A redraw of the system tab', () => {
     const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
     onTestFinished(() => page.close());
     await page.goto(url);
-    await page.locator('nav.pages').getByRole('link', { name: 'system', exact: true }).click();
+    await page.locator('nav.pages').getByRole('link', { name: 'trains', exact: true }).click();
     await page.locator('section.lane[data-branch="train"]').waitFor({ timeout: WAIT_MS });
     const button = page.getByRole('button', { name: 'Start a train now' });
     await expect.poll(() => button.isEnabled(), { timeout: WAIT_MS }).toBe(true);

@@ -1,6 +1,7 @@
 /**
  * The system tab draws the system and train machines as state diagrams from their READMEs, with the state each is in
- * now highlighted, and counts the open pull requests and agents in each of their states (#2534).
+ * now highlighted, and counts the open pull requests and agents in each of their states (#2534). They sit beside the
+ * throughput numbers, off the trains tab, which keeps to the trains (#3238).
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -140,21 +141,21 @@ const fixture = () => {
   return { cwd, dir };
 };
 
-const machine = (page: Page, name: string) => page.locator(`figure.machine[data-machine="${name}"]`);
+const machine = (page: Page, name: string) => page.locator(`#system figure.machine[data-machine="${name}"]`);
 
 const current = (page: Page, name: string) =>
   machine(page, name)
     .locator('.node.current')
     .evaluateAll(nodes => nodes.map(each => (each as HTMLElement).dataset.state));
 
-const count = (page: Page, kind: string, state: string) => page.locator(`.counts [data-kind="${kind}"] [data-state="${state}"] dd`).textContent();
+const count = (page: Page, kind: string, state: string) => page.locator(`#system .counts [data-kind="${kind}"] [data-state="${state}"] dd`).textContent();
 
 /**
  * Each machine is drawn with every state its README's diagram names, and the one it is in now stands out: main's head
  * already failed its run and tf filed its fixer, so the system machine stops, and the train is testing with nobody waiting long, so it waits.
  * The pull requests are counted by where they stand: on a testing train, on a failed one, or waiting with a reason.
  */
-test('The system tab draws the system and train machines with their current states and counts pull requests by state', async () => {
+test('The system tab draws the system and train machines with their current states and counts pull requests by state, and the trains tab does not', async () => {
   const { cwd, dir } = fixture();
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv(dir, log), GH_TOKEN: 'gho_review' });
@@ -181,4 +182,11 @@ test('The system tab draws the system and train machines with their current stat
   expect(await count(page, 'pull requests', 'failed')).toBe('1');
   expect(await count(page, 'pull requests', 'waiting for the next train')).toBe('1');
   expect(await count(page, 'pull requests', 'conflicts with main')).toBe('1');
+  await page.locator('#system section.card', { hasText: 'throughput' }).waitFor({ timeout: WAIT_MS });
+
+  // The trains tab keeps to its lanes, with no diagrams and no counts (#3238).
+  await page.locator('nav.pages').getByRole('link', { name: 'trains', exact: true }).click();
+  await expect.poll(() => page.locator('#trains .lane').count(), { timeout: WAIT_MS }).toBeGreaterThan(0);
+  expect(await page.locator('#trains figure.machine').count()).toBe(0);
+  expect(await page.locator('#trains .counts').count()).toBe(0);
 }, 90_000);
