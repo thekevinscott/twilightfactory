@@ -61,16 +61,32 @@ const nextDaily = (hour: number) => {
   return `${next.toISOString().slice(0, 10)} ${String(hour).padStart(2, '0')}:00 UTC`;
 };
 
-// origin/main holds two agents, qa daily at 03:00 UTC and nightly daily at 22:00 UTC.
+// The last fire of `0 H * * *` at or before now, in UTC.
+const lastDaily = (hour: number) => {
+  const now = new Date();
+  const last = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hour, 0));
+  if (last.getTime() > now.getTime()) {
+    last.setUTCDate(last.getUTCDate() - 1);
+  }
+  return last.toISOString();
+};
+
+const stateFile = (cwd: string, name: string) => path.join(cwd, '.worktrees', `agent-${name}`, '.state', 'scheduled', 'agent.json');
+
+// origin/main holds two agents, qa daily at 03:00 UTC and nightly daily at 22:00 UTC. Each ran before: its worktree
+// keeps the state file of a finished run, due at its latest fire. A new agent counts as due, so without one tf's loop,
+// which ticks scheduled agents (#1251), would start a run at a random point while the spec presses keys (#2868).
 const withAgents = () => {
   const cwd = gitRepo();
-  for (const [name, cron] of [
-    ['nightly', '0 22 * * *'],
-    ['qa', '0 3 * * *'],
+  for (const [name, hour] of [
+    ['nightly', 22],
+    ['qa', 3],
   ] as const) {
     mkdirSync(path.join(cwd, 'agents', name), { recursive: true });
-    writeFileSync(path.join(cwd, 'agents', name, 'agent.json'), JSON.stringify({ name, cron, label: name }));
+    writeFileSync(path.join(cwd, 'agents', name, 'agent.json'), JSON.stringify({ name, cron: `0 ${hour} * * *`, label: name }));
     writeFileSync(path.join(cwd, 'agents', name, 'system.md'), `# ${name}\n\n${BRIEF} (${name})\n`);
+    mkdirSync(path.dirname(stateFile(cwd, name)), { recursive: true });
+    writeFileSync(stateFile(cwd, name), `${JSON.stringify({ state: 'complete', tries: 0, due: lastDaily(hour) })}\n`);
   }
   const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, stdio: 'ignore' });
   git('add', 'agents');
@@ -140,25 +156,6 @@ test('The robot list shows an inactive agent as off', async ({ terminal }) => {
   await expectTerminal(term.getByText(new RegExp(`qa +${nextDaily(3)}`))).toBeVisible();
 }, 60_000);
 
-// The last fire of `0 H * * *` at or before now, in UTC.
-const lastDaily = (hour: number) => {
-  const now = new Date();
-  const last = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hour, 0));
-  if (last.getTime() > now.getTime()) {
-    last.setUTCDate(last.getUTCDate() - 1);
-  }
-  return last.toISOString();
-};
-
-// qa ran before: its worktree keeps the state file of a finished run, due at the fire it answered. That is its latest
-// fire, so tf's loop, which ticks scheduled agents (#1251), doesn't start a run of its own.
-const ranBefore = (cwd: string) => {
-  const file = path.join(cwd, '.worktrees', 'agent-qa', '.state', 'scheduled', 'agent.json');
-  mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, `${JSON.stringify({ state: 'complete', tries: 0, due: lastDaily(3) })}\n`);
-  return file;
-};
-
 /**
  * Run clears the `due` on qa's state file, and a state file with no `due` counts as due, so the scheduled machine starts
  * the run on tf's next tick. The mod itself sends no prompt for qa (#1253).
@@ -166,7 +163,7 @@ const ranBefore = (cwd: string) => {
 test("Down rings a scheduled agent, and Enter on it asks to run it now; Run marks it due for tf's loop and starts nothing itself", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = withAgents();
-  const stateFile = ranBefore(cwd);
+  const qaState = stateFile(cwd, 'qa');
   const term = start(terminal, cwd, log);
   await openAgents(term);
   await expectTerminal(term.getByText(/qa +\d{4}-/)).toBeVisible({ timeout: 15_000 });
@@ -192,7 +189,7 @@ test("Down rings a scheduled agent, and Enter on it asks to run it now; Run mark
   await expectTerminal(term.getByText('❯ 1. Run')).toBeVisible();
   term.write('\r');
   // A state file with no `due` counts as due, so the scheduled machine starts the run on tf's next tick.
-  await expect.poll(() => JSON.parse(readFileSync(stateFile, 'utf8')), { timeout: 15_000 }).toEqual({ state: 'complete', tries: 0 });
+  await expect.poll(() => JSON.parse(readFileSync(qaState, 'utf8')), { timeout: 15_000 }).toEqual({ state: 'complete', tries: 0 });
   await settle();
   expect(requestLog(log).some(({ body }) => body.includes(`${BRIEF} (qa)`))).toBe(false);
 }, 60_000);
