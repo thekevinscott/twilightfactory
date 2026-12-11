@@ -214,6 +214,10 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       };
       return (await import('./system-view.js')).systemView(cwd, github, repo, main, signedIn.github, trainRun, finishedTrainRuns, issues);
     },
+    failing: async since => {
+      const [{ github, repo }, { failingSpells }] = await Promise.all([core.gitHub(), import('./failing.js')]);
+      return failingSpells(await gh.mainVerdicts(github, repo, since), since);
+    },
     analytics: async () => {
       // Four weeks of merges at their own minute, so the charts zoom out to weeks; the table keeps its week (#3214).
       const day = (back: number) => new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
