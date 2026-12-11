@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { test, type TerminalFactory } from 'curtaincall/vitest';
 
 const RUNS = 'api.github.com/repos/thekevinscott/twilightfactory/actions/workflows/tests.yml/runs';
 
@@ -32,7 +32,7 @@ const fixture = (elapsed: number) => {
   return dir;
 };
 
-const statusRow = async (terminal, elapsed: number) =>
+const statusRow = async (terminal: TerminalFactory, elapsed: number) =>
   (await startTf(terminal, { fixture: fixture(elapsed), env: { GH_TOKEN: 'gho_progress' }, cols: 120 })).term;
 
 /** At 1:10 of a run whose last green one took 3:20, the row shows both, so Kevin can tell how far along it is. */

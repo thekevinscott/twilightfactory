@@ -1,15 +1,15 @@
 /** The context and tools tf gives its chat: what tf is, the repository, and read-only views of pull requests, issues and runs on `main`. */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { test, type TerminalFactory } from 'curtaincall/vitest';
 
 const session = fileURLToPath(new URL('./session.mjs', import.meta.url));
 
 // In a repo whose origin is the one the fixture answers for, not this checkout's.
-const chatIn = (terminal, cwd: string, ...tools: string[]) =>
+const chatIn = (terminal: TerminalFactory, cwd: string, ...tools: string[]) =>
   terminal(['env', '-C', cwd, 'node', session, ...tools].join(' '), { cols: 300, env: { ...proxyEnv('chat-context/repo'), GH_TOKEN: 'gho_chat' } });
 
-const chat = (terminal, ...tools: string[]) => chatIn(terminal, gitRepo(), ...tools);
+const chat = (terminal: TerminalFactory, ...tools: string[]) => chatIn(terminal, gitRepo(), ...tools);
 
 /** The chat gets tf's four read tools, so it can answer questions about the repo's state without `gh`. */
 test('It registers the tf tools', async ({ terminal }) => {
