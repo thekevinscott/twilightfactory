@@ -9,7 +9,7 @@ import { comments } from './pull-request-comments.js';
 import { mainLabel, type Tone } from './main-label.js';
 import { leftOutHeads } from './train.js';
 import { laneLineage, leftOutReasons, type SystemLineage } from './system-lineage.js';
-import { trainRows } from './train-lineage.js';
+import { trainRows, trainRunRows } from './train-lineage.js';
 import { git, hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train-refs.js';
 import { regularTrainPulls } from './train-suspects.js';
 import { trainAsked } from './train-ask.js';
@@ -219,6 +219,7 @@ export const systemView = async (
   const rode: number[] = [];
   const lanes: SystemLane[] = [];
   const rows = await trainRows(cwd).catch(() => []);
+  const syncedRuns = await trainRunRows(cwd).catch(() => []);
   let runnersFull = false;
   const laneOf = async (pull: gh.OpenPull) => {
     const ref = `refs/remotes/origin/${pull.head}`;
@@ -244,7 +245,7 @@ export const systemView = async (
       state: STATES[run],
       ...runActivity(found, run, trainRun),
       riders: feeders.filter(({ number }) => members.includes(number)).map(rider => cell(rider, culprit ? { culprit: true } : {})),
-      ...laneLineage(rows, pull, STATES[run]),
+      ...laneLineage(rows, pull, STATES[run], syncedRuns),
     });
   };
   for (const open of trains) {

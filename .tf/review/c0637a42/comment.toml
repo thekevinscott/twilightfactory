@@ -1,0 +1,11 @@
+target = "pr"
+commit = "d5dd8f5b"
+level = 0
+comment = """
+Changed: When tf starts, and for each new Actions run it copies, it writes the lineage file of any train build it has no record of, rebuilt from the copied runs and git and marked as reconstructed. A record tf writes itself when it builds a train replaces a reconstructed one.
+Why: Trains built before lineage was recorded, or while tf was down, had no lineage line (#2739).
+Risk: It adds a second writer of stored state in `.twilightfactory/trains/`. No machine reads those files, so a wrong one can only make the system tab's lineage wrong.
+Check: That reconstructed lineage on the system tab matches what happened to those trains.
+"""
+source = "issue #2739"
+created = 2026-12-11T08:19:51Z
