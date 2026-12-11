@@ -1,7 +1,7 @@
 /**
  * A failed split's card shows how its culprit's agent is doing, and opens that agent (#2870). Kevin, on a card that
  * read only "failed": "if something is failed, I'd expect to see an agent working on it, and I'd expect to be able to
- * click into that agent." Split-2819-ba read "failed" while its culprit's agent had already pushed a fix.
+ * click into that agent." Once the culprit's agent pushes a fix, the split leaves the tab instead (#2867).
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { appendFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -75,21 +75,19 @@ const pull = (number: number, title: string, ref: string, sha: string) => ({
   auto_merge: null,
 });
 
-// Pull request #16 rode split-19-a alone, a half of failed train #19, and its tests failed. `pushed` moves #16's head
-// past the one the split holds, as its agent's fix does.
-const setUp = ({ pushed = false } = {}) => {
+// Pull request #16 rode split-19-a alone, a half of failed train #19, and its tests failed.
+const setUp = () => {
   const cwd = gitRepo();
   const failed = commit(cwd, 'refs/remotes/origin/main', 'pr-16.txt');
   git(cwd, 'checkout', '-q', '--detach', 'refs/remotes/origin/main');
   git(cwd, 'merge', '-q', '--no-ff', '-m', 'Fix train: pull request #16', failed);
   const split = git(cwd, 'rev-parse', 'HEAD');
   git(cwd, 'update-ref', `refs/remotes/origin/${SPLIT}`, split);
-  const now = pushed ? commit(cwd, failed, 'fix-16.txt') : failed;
   git(cwd, 'checkout', '-q', 'main');
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-culprit-agent-fixture-'));
   const repo = `repos/${REPO}`;
-  write(dir, `${repo}/pulls.json`, [pull(16, 'Break the tests', 'issue-16', now), pull(21, 'Split of #19, half a', SPLIT, split)]);
+  write(dir, `${repo}/pulls.json`, [pull(16, 'Break the tests', 'issue-16', failed), pull(21, 'Split of #19, half a', SPLIT, split)]);
   const detail = (number: number, title: string, body: string) => ({
     number,
     title,
@@ -177,20 +175,4 @@ test("A failed split's card shows its culprit's agent, not started and then work
   await agent.click();
   await expect.poll(() => entry.getByRole('button', { name: /pr #16/ }).getAttribute('aria-expanded'), { timeout: WAIT_MS }).toBe('true');
   await expect.poll(() => entry.textContent(), { timeout: WAIT_MS }).toContain('Found why the split failed.');
-}, 90_000);
-
-/**
- * The case Kevin saw: the culprit's agent pushed a fix, so the culprit no longer rides the split, and the card says the
- * fix was pushed rather than only "failed".
- */
-test("A failed split's card says its culprit's agent pushed a fix once the culprit's head moves on", async () => {
-  const { cwd, dir } = setUp({ pushed: true });
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv(dir, log), GH_TOKEN: 'gho_review' });
-  const url = await serve(cwd, env);
-  const page = await browser.newPage();
-  onTestFinished(() => page.close());
-  await openSystem(page, url);
-
-  await expect.poll(() => card(page).locator('.agent').textContent(), { timeout: WAIT_MS }).toBe('pr #16 pushed a fix');
 }, 90_000);
