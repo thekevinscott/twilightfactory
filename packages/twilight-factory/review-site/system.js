@@ -48,7 +48,7 @@ export const systemView = ({ lanes, apart, working = [], nextTrain, main, breaks
   return shown.join('');
 };
 
-// The first read draws the tab; the loop's stream then sends each change, with no poll (#2536).
+// The first read draws the tab; the loop's one stream, `/api/machines`, then sends each change, with no poll (#2536, #2701).
 // The tab is a fixed layout that fills its width, with no pan or zoom (#2633); only the lanes scroll.
 export const mountSystem = view => {
   const main = Object.assign(document.createElement('div'), { className: 'board' });
