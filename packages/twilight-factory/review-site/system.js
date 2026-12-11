@@ -37,13 +37,18 @@ const cell = ({ number, title, url, issue, culprit, reason }) => {
 
 const cells = list => `<ul class="riders">${list.map(cell).join('')}</ul>`;
 
+// Each spec a running train has failed so far, with its first message line (#2725).
+const failure = ({ name, message }) => `<li>${span('name', name)}${message ? span('message', message) : ''}</li>`;
+
+const failureList = failures => (failures?.length > 0 ? `<ul class="failures">${failures.map(failure).join('')}</ul>` : '');
+
 // What a running train's run is doing, else how it ended (#2574).
 // It links the running job, else the run (#2724).
-const lane = ({ branch, number, url, state, doing, runUrl, riders }) => {
+const lane = ({ branch, number, url, state, doing, runUrl, failures, riders }) => {
   const shown = span('state', doing ?? state);
   const run = runUrl ? link(runUrl, shown, 'run') : `<span class="run">${shown}</span>`;
   const header = [link(url, escapeHtml(branch), 'branch'), span('pull', numbered(number)), run].join(' ');
-  const body = riders.length > 0 ? cells(riders) : empty(NO_RIDERS);
+  const body = failureList(failures) + (riders.length > 0 ? cells(riders) : empty(NO_RIDERS));
   return `<section class="lane" data-branch="${escapeHtml(branch)}" data-pull="${number}" data-state="${escapeHtml(state)}"><header>${header}</header>${body}</section>`;
 };
 
