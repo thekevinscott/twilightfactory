@@ -1,0 +1,14 @@
+target = "file"
+commit = "7f434971"
+file = "packages/gh/src/pull-request-records.ts"
+line = 1
+column = 1
+level = 3
+comment = """
+Changed: tf reads pull requests for the copy with two new GraphQL queries in packages/gh, on start and on each pull request event, listed as plain reads in tests/request-paths.ts under #2694.
+Why: gh's events carry too little of a pull request (no body, merge commit or comments) to write the file from them alone (#2694).
+Risk: These are reads off gh's event path, the kind the #1387-#1394 audit is draining. Each query keeps at most 100 comments and 30 review threads of 30 comments per pull request, and a review comment with no review event behind it waits for the next change to its pull request.
+Check: Whether this should become a gh watcher of its own instead.
+"""
+source = "issue #2694"
+created = 2026-12-10T20:00:57Z
