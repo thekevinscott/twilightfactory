@@ -1,0 +1,14 @@
+target = "file"
+commit = "b705817a"
+file = "packages/twilight-factory/mod/hooks/register.tsx"
+line = 299
+column = 1
+level = 2
+comment = """
+Changed: When a move of the pane's ring is refused, tf puts its record of the ring back only if nothing else has moved the ring since.
+Why: On main's run 48713217782 the ring sat on one row while tf acted for another: the bar kept the epic's keys on #90, and Enter on review did something else (#3038).
+Risk: The cause is inferred from the code, not seen. Neither spec failed in a dozen local runs, even with the test container's CPU capped, so this may not be the whole story.
+Check: That tf-mod-epic-expand-key and tf-mod-review-copy-link stop failing on main.
+"""
+source = "issue #3038"
+created = 2026-12-11T05:33:29Z

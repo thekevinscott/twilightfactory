@@ -1,0 +1,11 @@
+target = "pr"
+commit = "870a6360"
+level = 3
+comment = """
+Changed: Nothing in the code. The train that held only this pull request failed on the pane-scroll spec and on the review site's dispatch-through-the-loop test, and this commit only records why no fix followed.
+Why: Both passed on Actions against this branch (runs 48725813338 and 48725871631). The scroll spec is a known runner-load flake (#2434, #2712), and the 503 means the loop had not answered the review server yet, which this pull request's pane-only change cannot touch.
+Risk: If this change did make the ring lose a scroll step, it would show only under load, and the train would fail again on the same spec.
+Check: Whether tf-mod-pane-scroll fails on the next train that carries this pull request.
+"""
+source = "pr #3039"
+created = 2026-12-11T06:09:50Z

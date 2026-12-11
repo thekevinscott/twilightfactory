@@ -3,8 +3,8 @@
  * view, so the toggles offer only the table and the board (#2880). Each
  * open issue is a card in the column for where it is on its way through tf: iceboxed, waiting, an agent working, a
  * pull request open, or riding a train. Iceboxed issues get a column of their own, since the table and the mod leave
- * them out. An epic's sub-issues sit grouped under the epic's name in whichever column each is in, since several iced
- * issues are sub-issues of an epic (#2532, #2658).
+ * them out. Only issues that aren't epics show: an epic's open sub-issues are plain cards in their own columns, and the
+ * epic itself shows nowhere on the board (#2877).
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -89,7 +89,7 @@ const openBoard = async () => {
   const pane = page.locator('section.pane[aria-label="tf"] .mod-pane');
   await pane.locator('.issue-row[data-number="9"]').waitFor({ timeout: WAIT_MS });
   await pane.locator('button[data-layout="board"]').click();
-  await pane.locator('.board-card[data-card="6"]').waitFor({ timeout: WAIT_MS });
+  await pane.locator('.board-column[data-column="train"] .board-card[data-card="6"]').waitFor({ timeout: WAIT_MS });
   return pane;
 };
 
@@ -113,7 +113,7 @@ describe('The issue board in the mod tab', () => {
     const cards = (column: string) =>
       pane.locator(`.board-column[data-column="${column}"] .board-card`).evaluateAll(each => each.map(card => Number(card.getAttribute('data-card'))));
     expect(await cards('icebox')).toEqual([3, 2, 1]);
-    expect(await cards('waiting')).toEqual([9, 5]);
+    expect(await cards('waiting')).toEqual([9]);
     expect(await cards('working')).toEqual([8, 4]);
     expect(await cards('review')).toEqual([7]);
     expect(await cards('train')).toEqual([6]);
@@ -121,21 +121,17 @@ describe('The issue board in the mod tab', () => {
     expect(xs).toEqual([...xs].sort((a, b) => a - b));
   }, 60_000);
 
-  /** A sub-issue sits under its epic's name in its column, and a closed one shows nowhere. */
-  test("An epic's open sub-issues sit grouped under the epic in their columns", async () => {
+  /**
+   * The board shows only issues that aren't epics (#2877). Epic #5 is no card and no group header in any column, while
+   * its open sub-issues are plain cards, and a closed one shows nowhere.
+   */
+  test('An epic shows nowhere on the board, and its open sub-issues are plain cards', async () => {
     const pane = await openBoard();
-    const group = (column: string) => pane.locator(`.board-column[data-column="${column}"] .board-epic[data-epic="5"]`);
-    expect(await group('icebox').locator('h4').textContent()).toContain('#5 An epic');
-    expect(
-      await group('icebox')
-        .locator('.board-card')
-        .evaluateAll(each => each.map(card => card.getAttribute('data-card'))),
-    ).toEqual(['3']);
-    expect(
-      await group('working')
-        .locator('.board-card')
-        .evaluateAll(each => each.map(card => card.getAttribute('data-card'))),
-    ).toEqual(['4']);
+    expect(await pane.locator('.board-card[data-card="5"]').count()).toBe(0);
+    expect(await pane.locator('.board-epic').count()).toBe(0);
+    expect(await pane.locator('.board-column h4').count()).toBe(0);
+    expect(await pane.locator('.board-column[data-column="icebox"] > .board-card[data-card="3"]').count()).toBe(1);
+    expect(await pane.locator('.board-column[data-column="working"] > .board-card[data-card="4"]').count()).toBe(1);
     expect(await pane.locator('.board-card[data-card="10"]').count()).toBe(0);
   }, 60_000);
 });

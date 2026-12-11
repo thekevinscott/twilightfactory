@@ -140,6 +140,7 @@
           "proxyEnv",
           "proxySession",
           "startTf",
+          "runTf",
           "waitForStatus",
           "requestLog",
           "proxyRequests",
@@ -222,6 +223,7 @@
         "!packages/twilight-factory/src/review-files.ts",
         "!packages/twilight-factory/src/pi-database.ts",
         "!packages/twilight-factory/src/transcripts.ts",
+        "!packages/twilight-factory/src/train-lineage.ts",
         "!packages/twilight-factory/src/pull-request-files.ts",
         "!packages/twilight-factory/src/issue-files.ts"
       ],
