@@ -1,7 +1,7 @@
 import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import * as gh from 'twilight-gh';
-import { SETTINGS_DIR } from './dirsql.js';
+import { database, SETTINGS_DIR } from './dirsql.js';
 import type { GitHub } from './implementors/action.js';
 
 // A copy of GitHub's issues for dirsql to index (#2659). No machine reads it, so a lost or stale file changes nothing.
@@ -138,3 +138,9 @@ export const issueFiles = (events: Pick<gh.GH, 'on'>, cwd: string, onError: (err
     }
   };
 };
+
+// When each issue in the copy opened, by number, for tf throughput's issue-to-merge times (#3210).
+export const issueOpenings = async (cwd: string): Promise<Record<string, string>> =>
+  Object.fromEntries(
+    (await database(cwd).query('SELECT number, created_at FROM issues WHERE created_at IS NOT NULL')).map(row => [String(row.number), String(row.created_at)]),
+  );

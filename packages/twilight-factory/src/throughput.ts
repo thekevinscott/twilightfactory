@@ -12,6 +12,7 @@ export interface Merge {
   pullRequest: number | null;
   issue: number | null;
   lines: number;
+  leadMinutes: number | null;
 }
 
 export interface Day {
@@ -20,6 +21,7 @@ export interface Day {
   issues: number;
   lines: number;
   medianGapMinutes: number | null;
+  medianLeadMinutes: number | null;
 }
 
 const git = async (cwd: string, args: string[]) => (await promisify(execFile)('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })).stdout;
@@ -35,6 +37,7 @@ const parse = (chunk: string): Merge & { train: [string, string] | undefined; pa
     pullRequest: Number(subject.match(/^(?:Merge|Train:|Fix train:) pull request #(?<number>\d+)/)?.groups?.number) || null,
     issue: Number(subject.match(/ from (?:\S+\/)?issue-(?<number>\d+)$/)?.groups?.number) || null,
     lines: count('insertion') + count('deletion'),
+    leadMinutes: null,
     train: isTrainBranch(subject.match(/ from \S+\/(?<branch>\S+)$/)?.groups?.branch ?? '') ? (parents.split(' ') as [string, string]) : undefined,
     parents: parents.split(' '),
   };
@@ -59,8 +62,17 @@ const median = (values: number[]) => {
   return Math.round(sorted.length % 2 ? (sorted[middle] as number) : ((sorted[middle - 1] as number) + (sorted[middle] as number)) / 2);
 };
 
-// Read from the merges on origin/main alone, so it needs neither GitHub nor stored state (#1646).
-export const throughput = async (cwd: string, since: string, tokensSince = since) => {
+// Minutes from each merged issue's opening, by its number, to its landing (#3210).
+const withLeads = (merges: Merge[], opened: Record<string, string>) => {
+  for (const merge of merges) {
+    const at = merge.issue === null ? Number.NaN : Date.parse(opened[merge.issue] ?? '');
+    merge.leadMinutes = Number.isNaN(at) ? null : Math.round((Date.parse(merge.at) - at) / 60_000);
+  }
+};
+
+// Read from the merges on origin/main alone, so it needs neither GitHub nor stored state (#1646). `opened` holds when
+// each issue opened, from the loop's issue copy.
+export const throughput = async (cwd: string, since: string, opened: Record<string, string> = {}, tokensSince = since) => {
   const from = new Date(`${since}T00:00:00`).toISOString();
   const range = ['--first-parent', '--merges', 'origin/main'];
   // biome-ignore lint/security/noSecrets: a git log format, not a secret.
@@ -82,15 +94,19 @@ export const throughput = async (cwd: string, since: string, tokensSince = since
     );
     merges.push(...(landedRiders.length > 0 ? landedRiders : [merge]));
   }
+  withLeads(merges, opened);
   const before = (await git(cwd, ['log', '-1', '--format=%cI', `--until=${from}`, ...range])).trim();
   let previous = before ? Date.parse(before) : undefined;
-  const days = new Map<string, Day & { gaps: number[] }>();
+  const days = new Map<string, Day & { gaps: number[]; leads: number[] }>();
   for (const merge of merges) {
     const day = localDay(merge.at);
-    const entry = days.get(day) ?? { day, merges: 0, issues: 0, lines: 0, medianGapMinutes: null, gaps: [] };
+    const entry = days.get(day) ?? { day, merges: 0, issues: 0, lines: 0, medianGapMinutes: null, medianLeadMinutes: null, gaps: [], leads: [] };
     entry.merges += 1;
     entry.issues += merge.issue ? 1 : 0;
     entry.lines += merge.lines;
+    if (merge.leadMinutes !== null) {
+      entry.leads.push(merge.leadMinutes);
+    }
     const at = Date.parse(merge.at);
     if (previous !== undefined) {
       entry.gaps.push((at - previous) / 60_000);
@@ -99,7 +115,7 @@ export const throughput = async (cwd: string, since: string, tokensSince = since
     days.set(day, entry);
   }
   return {
-    days: [...days.values()].map(({ gaps, ...day }): Day => Object.assign(day, { medianGapMinutes: median(gaps) })),
+    days: [...days.values()].map(({ gaps, leads, ...day }): Day => Object.assign(day, { medianGapMinutes: median(gaps), medianLeadMinutes: median(leads) })),
     merges,
     tokens: await tokens(cwd, tokensSince),
   };
@@ -136,13 +152,14 @@ export const tokensTable = ({ days, agents }: { days: (Spent & { day: string })[
 export const throughputTable = (days: Day[]) => {
   const most = Math.max(1, ...days.map(day => day.merges));
   const rows = [
-    ['day', 'merges', 'issues', 'lines', 'gap', ''],
+    ['day', 'merges', 'issues', 'lines', 'gap', 'lead', ''],
     ...days.map(day => [
       day.day,
       String(day.merges),
       String(day.issues),
       String(day.lines),
       gap(day.medianGapMinutes),
+      gap(day.medianLeadMinutes),
       '#'.repeat(Math.ceil((40 * day.merges) / most)),
     ]),
   ];
