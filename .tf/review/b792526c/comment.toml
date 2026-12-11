@@ -1,0 +1,14 @@
+target = "file"
+commit = "f3bc76d1a"
+file = "packages/gh/src/run-history.ts"
+line = 1
+column = 1
+level = 3
+comment = """
+Changed: Each time tf starts, it lists the repository's failed runs and reads the jobs and logs of any that ended over an hour before it saw them and have none on disk yet.
+Why: Past failed trains need their failing tests on disk to be replayed from local data (#2913, #2564).
+Risk: The first start after this lands may spend a few thousand calls of the rate limit tf shares with its agents; it waits for the reset when it runs out. GitHub lists at most the 1,000 newest failed runs, and logs past their retention come back empty, so the oldest runs keep no failing tests.
+Check: That the first start after this merges doesn't starve agents of the rate limit.
+"""
+source = "issue #2913"
+created = 2026-12-11T01:52:25Z
