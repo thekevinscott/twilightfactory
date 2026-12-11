@@ -309,6 +309,24 @@ for (const file of process.argv.slice(1)) {
   }
 }"'''
 
+# Each annotation on a finished run's failed jobs, which tells a test failure from a timeout, a cancel or a lost runner
+# (#3394). `job` is the job's id, as in run_jobs.
+[[table]]
+name = "run_annotations"
+ddl = "CREATE TABLE run_annotations (run INTEGER, job INTEGER, name TEXT, message TEXT)"
+glob = "runs/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let run;
+  try { run = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Number.isInteger(run?.id) || !Array.isArray(run.jobs)) { continue; }
+  for (const job of run.jobs) {
+    for (const message of Array.isArray(job.annotations) ? job.annotations : []) {
+      if (typeof message === 'string') { console.log(JSON.stringify({ run: run.id, job: job.id, name: job.name, message })); }
+    }
+  }
+}"'''
+
 # A copy of every issue in the repository, open and closed, .twilightfactory/issues/<number>.json (#2659). tf fills it
 # from GitHub's issue and comment lists, then from what is newer than its newest item and from gh's events (#2693).
 # No machine reads it; the pane reads each epic's sub-issues by `parent` (#3399). `labels` is a JSON array. A file with

@@ -2,7 +2,7 @@ import { LRUCache } from 'lru-cache';
 import type { Found, PollContext } from './events.js';
 import { defineWatcher } from './events.js';
 import { commitsSince, fixPassed } from './fix.js';
-import { headSha, isGreen, isRed, listRuns, openRedIssues, picker, type Run, tested } from './runs.js';
+import { githubTimedOut, headSha, isGreen, isRed, listRuns, openRedIssues, picker, type Run, tested } from './runs.js';
 import { fixerFiled, testsDispatchFailed } from './statuses.js';
 
 // What tf's main machine reads, each the current value rather than a change.
@@ -42,7 +42,7 @@ const once = <T>(load: () => Promise<T>) => {
 
 // The reads one poll shares: the run listing, main's head and the red issues.
 const shared = ({ github, repo }: PollContext) => {
-  const listing = once(() => listRuns(github, repo).then(listed => picker(github, repo, listed)));
+  const listing = once(() => listRuns(github, repo).then(listed => picker(listed, githubTimedOut(github, repo))));
   return {
     pick: (keep: (run: Run) => boolean, title?: string) => listing().then(picked => picked(keep, title)),
     head: once(() => headSha(github, repo)),
