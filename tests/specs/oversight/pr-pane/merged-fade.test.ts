@@ -4,7 +4,7 @@
  */
 import { vi } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { test, type TerminalFactory } from 'curtaincall/vitest';
 
 type Term = Awaited<ReturnType<typeof startTf>>['term'];
 
@@ -13,7 +13,7 @@ const FADE_MS = 800;
 const HOLD_MS = 100;
 
 // #41 and #40 are open, then both close at once; #39 stays open. #41 is the newest, on the bottom row.
-const pane = async (terminal, { hold = HOLD_MS, fade = FADE_MS } = {}) => {
+const pane = async (terminal: TerminalFactory, { hold = HOLD_MS, fade = FADE_MS } = {}) => {
   const requests = await proxyRequests();
   const { term } = await startTf(terminal, {
     fixture: 'pr-pane/fading',
