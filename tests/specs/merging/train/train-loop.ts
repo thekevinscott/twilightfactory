@@ -211,13 +211,12 @@ export const github = (pulls: Listed[]) => {
       write(`issues/${number}/comments.json`, [
         { id: 700, body: 'Only flaky specs failed.\n\n<!-- tf:agent-comment -->', created_at: createdAt, user: { login: 'thekevinbot', type: 'User' } },
       ]),
-    // Run `id` failed one job, whose annotation says why.
+    // Run `id` failed one job. Its annotation, which says why, is in tf's copy of the run (#3394).
     failedJob: (id: number) => {
       write(`actions/runs/${id}/jobs.json`, {
         total_count: 1,
         jobs: [{ id: 70, name: 'test (1)', status: 'completed', conclusion: 'failure', steps: [{ name: 'Run tests', conclusion: 'failure' }] }],
       });
-      write('check-runs/70/annotations.json', [{ message: 'expected 1 to be 2' }]);
     },
     runs: (sha: string, ...runs: ReturnType<typeof trainRun>[]) =>
       write(`actions/workflows/train-tests.yml/runs?head_sha=${sha}.json`, { total_count: runs.length, workflow_runs: runs }),
