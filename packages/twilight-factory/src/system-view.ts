@@ -1,5 +1,4 @@
 import * as gh from 'twilight-gh';
-import { NEXT_AFTER_MS } from 'twilight-train-machine';
 import { agentIssues, branchIssue } from './agent-worktree.js';
 import { type Input, readState } from './current-state.js';
 import { fixTrainState } from './fix-train.js';
@@ -10,11 +9,12 @@ import { mainLabel, type Tone } from './main-label.js';
 import { leftOutHeads } from './train.js';
 import { laneLineage, leftOutReasons, type SystemLineage } from './system-lineage.js';
 import { trainRows, trainRunRows } from './train-lineage.js';
-import { git, hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train-refs.js';
+import { hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train-refs.js';
 import { regularTrainPulls } from './train-suspects.js';
 import { type Counts, type LaneRead, type SystemMachine, systemCounts, systemMachines, trainRead } from './system-machines.js';
 import { trainAsked } from './train-ask.js';
 import { runActivity } from './system-run-activity.js';
+import { departure, placeInLine, type SystemDeparture, type SystemPlace } from './system-waits.js';
 
 // The review site's system tab (#1926): each open train pull request as a lane of its riders, and every other open
 // pull request apart with why. Read with the loop's held client and git's refs as the train tick last fetched them.
@@ -32,11 +32,6 @@ export interface SystemCell {
   reason?: string;
   // When the next train leaves, for one waiting for it (#2944).
   departs?: SystemDeparture;
-}
-
-export interface SystemDeparture {
-  ends: string;
-  totalMs: number;
 }
 
 // An issue tf's agent works on with no pull request yet (#2568).
@@ -59,6 +54,8 @@ export interface SystemLane {
   runUrl?: string;
   riders: SystemCell[];
   lineage?: SystemLineage;
+  // Its place among the trains waiting for a runner, oldest run first (#3256).
+  place?: SystemPlace;
 }
 
 // For the "Start a train now" button: whether Kevin's ask waits for a train, and whether the runners hold it (#2732).
@@ -112,17 +109,6 @@ const queueReason = (pull: gh.OpenPull, conflicted: boolean, leftOut: Map<string
     return 'held off the train';
   }
   return WAITING;
-};
-
-// While the train tests, the next one leaves once a pull request waiting for it has waited NEXT_AFTER_MS since its
-// head was committed, as the train machine counts it (#2217, #2618).
-const departure = async (cwd: string, testing: boolean, heads: string[]): Promise<SystemDeparture | undefined> => {
-  if (!testing) {
-    return undefined;
-  }
-  const committed = await Promise.all(heads.map(sha => git(cwd, 'log', '-1', '--format=%ct', sha).then(Number, () => Number.NaN)));
-  const first = Math.min(...committed.filter(Number.isFinite));
-  return Number.isFinite(first) ? { ends: new Date(first * 1000 + NEXT_AFTER_MS).toISOString(), totalMs: NEXT_AFTER_MS } : undefined;
 };
 
 // The regular train first, then the others by pull request.
@@ -219,6 +205,7 @@ export const systemView = async (
   for (const open of trains) {
     await laneOf(open);
   }
+  placeInLine(lanes, ran);
   const trainPull = trains.find(({ head }) => head === TRAIN_BRANCH);
   const leftOut = leftOutReasons(trains, rows, leftOutHeads((trainPull && details.get(trainPull.number)?.body) ?? ''));
   const regular = new Set(
