@@ -1,0 +1,38 @@
+{
+  "data": {
+    "repository": {
+      "s5": {
+        "updatedAt": "2026-11-24T23:00:00Z",
+        "subIssues": {
+          "nodes": [
+            {
+              "number": 6,
+              "state": "OPEN",
+              "updatedAt": "2026-11-24T23:00:00Z"
+            },
+            {
+              "number": 10,
+              "state": "CLOSED",
+              "updatedAt": "2026-11-24T23:00:00Z"
+            }
+          ]
+        },
+        "parent": null
+      },
+      "b3": {
+        "blockedBy": {
+          "nodes": [
+            {
+              "number": 1,
+              "state": "OPEN"
+            },
+            {
+              "number": 11,
+              "state": "CLOSED"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

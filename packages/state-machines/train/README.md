@@ -4,7 +4,7 @@ With `merge = "train"` in `.twilightfactory.toml`, tf collects the open pull req
 
 Inputs:
 
-- the open pull requests into main other than the train PR, the feeders: each one's head, whether that head is in main, whether GitHub says it conflicts with main, and how long ago its head was committed (GitHub, git)
+- the open pull requests into main other than the train PR, the feeders: each one's head, whether that head is in main, whether GitHub says it conflicts with main or it waits for an older pull request that keeps conflicting (#2844), and how long ago its head was committed (GitHub, git)
 - the open pull request from `train` into main, or none (GitHub)
 - that pull request's required check on `train`'s head: pending, success, failure or cancelled (GitHub)
 - whether GitHub says the train PR conflicts with main (GitHub), and its riders: the feeder heads merged into `train` since main (git)
@@ -57,6 +57,8 @@ When the machine waits on a failed train, tf asks the fix-train decision (`packa
 
 `tf fork <N>` forks a train for one pull request, outside the machine (#2447). It starts a fix train, `fork-<N>`, titled "Fork of #<N>", built on main with only N, and opens its pull request into main with auto-merge on. From then on it is a fix train like any other: rebuilt when it conflicts with main, it names N the culprit when it fails and lands N when it passes. N counts as a suspect, so the regular train leaves it out. When N rides the regular train, that train is rebuilt on main without it, even while its run is in flight, so a train that keeps failing whole no longer holds N back.
 
+The fixer's pull request, the one from the branch of an open `red` issue, never rides the regular train or waits behind it (#2465). Each tick, before any other train work, tf forks it as `tf fork` would: a fix train `fork-<N>` built on main with only that pull request, whose pull request into main has auto-merge on. It is tested alone and lands as soon as its run passes. From then on it is a fix train like any other: it names the fixer's pull request the culprit when it fails, and once its agent pushes, the next tick forks it again. A fixer's pull request that conflicts with main waits for its agent, and one already riding a train in flight stays on it.
+
 Decisions (the train epic and #1799):
 
 - Merge each feeder's head into `train` with `--no-ff`; never squash or rebase.
@@ -66,6 +68,7 @@ Decisions (the train epic and #1799):
 - (#2330) tf starts no more train runs than the runners can take, whatever their limit in the repository. A train run that waits for a runner means they are full: until it gets one, no train is built, rebuilt, split or started, so the runs in flight finish instead of queueing. A run tf started this tick has no runner yet either, so a tick starts at most one build, rebuild or split. Fix trains come before the regular train in a tick. Naming a culprit and holding it start no run, so they go on. (Claude, #2330) A run counts as waiting while GitHub shows it queued, before any of its jobs starts; one with some jobs running and others queued counts as moving, so tf can overshoot by one run.
 - (#2732) Kevin can start the next train at once from the system tab, without the 30 minutes. The click only asks; the machine still starts the train, and the runners' room still holds it back. (Claude, #2732) The ask is kept in a file in the checkout so a restart doesn't drop it, and a failed train in flight ignores it: its riders split first.
 - (#2447) Kevin can fork one pull request off the trains with `tf fork <N>`. The regular train it rode is rebuilt without it at once, though its run is in flight: the fork exists to free a pull request from a train that is stuck.
+- (#2465) The fixer's pull request bypasses the train by definition: tf tests it on its own and lands it when its tests pass. (Claude, #2465) It still waits for a free runner (#2330), but takes the first one, ahead of fix trains and the regular train. It reuses the `fork-<N>` branch rather than a name of its own.
 - After the train PR merges, the next tick has no train PR and builds the next train from main.
 - (#2462) A train or fix train is built once, tested once, and lands when its tests pass, even if main has moved since. tf rebuilds it on main only when GitHub says it conflicts with main. Main's ruleset doesn't require branches up to date, and tf keeps it that way. This replaces "a train PR behind main is rebuilt from main" and the fix-train rebuilds on main moving (#2320). (Claude, #2462) A failed lone culprit is still retried on the newer main once its agent answered (#2231), and a held culprit still rides again once main gains a commit (#1992): those retry a failed head, they don't rebuild a green one.
 - (#1978) One test run per train head: the "Train tests" run on its pull request, which is the run tf reads.
@@ -77,6 +80,7 @@ Decisions (the train epic and #1799):
 - (#1975) A failed train with several riders is not rebuilt when one of them pushes or closes. The others still split, and the one that moved leaves its half, as a culprit's push leaves its fix train (#1805). It is rebuilt once every rider has left.
 - (#1954) A failed train with riders is not rebuilt for new feeders. It splits, or names its one rider the culprit, first; its riders leave as fix trains take them, and only then is it rebuilt with the new feeders. A new feeder rebuilds a failed train only when it has no riders.
 - (#1961) A failed head holds back only itself. A lone culprit is held off `train` on a fix-train branch at the failed head, so the waiting pull requests ride the next train without it. The hold opens no pull request and runs no tests: a failed run is never retried. It rides again once its agent pushes, or once main gains a commit: that train tests it on a newer main, not the head that failed (#1992).
+- (#2844) A pull request that keeps conflicting with main still lands. Once its agent has merged main in and GitHub says it conflicts again, newer pull requests whose own changes would conflict with its head count as conflicting too, so no train takes them before it. Only the oldest such pull request holds others back, and only while its head is under a day old, so an abandoned one can't clog the trains. (Claude, #2844) A day was picked without measuring; it matches "an issue should not last more than a day".
 - (Claude, #1799) A feeder GitHub marks as conflicting with main is not a candidate. Its own pull-request agent resolves the conflict first. With no candidates there is nothing to open a train PR with, so the machine waits.
 
 ## Package
