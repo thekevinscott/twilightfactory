@@ -64,7 +64,9 @@ const ringOn = (term: Term, text: string) =>
   });
 
 // Newest first: #60 at the top, #1 at the bottom. ctrl+x tab gives the pane the keys on the top row. Each test starts
-// there and leaves the ring back on it.
+// there and leaves the ring back on it. The ring is drawn before the pane grows a row for the command bar and draws
+// again. A key sent between the two is lost on a loaded runner, so the keys wait for the bar, the last effect of
+// ctrl+x tab (#985, #2915).
 const session = claudeSession(async terminal => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv(tallFixture(), log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
@@ -73,6 +75,7 @@ const session = claudeSession(async terminal => {
   term.write('\x18');
   term.write('\t');
   await ringOn(term, label(COUNT));
+  await expectTerminal(term.getByText('x close')).toBeVisible();
   return term;
 });
 
