@@ -237,6 +237,7 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
         filed: issues,
       };
     },
+    flakes: async since => (await import('./flakes.js')).flakes(cwd, since),
     systemChanges: onRan,
   };
   // A second loop for the repository would unlink the running one's socket and act on GitHub beside it (#1635).
