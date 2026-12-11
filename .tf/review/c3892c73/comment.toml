@@ -1,0 +1,11 @@
+target = "pr"
+commit = "c34017a59"
+level = 3
+comment = """
+Changed: Nothing in the code; this pull request merged main again after a train with only it failed.
+Why: That train failed in the analytics tab's filed-chart spec, whose page never drew its zoom buttons. The same spec failed on Actions with this pull request's change taken out (run 48842019503), so main as it stands fails it.
+Risk: This pull request rides the next train with a spec that fails without it, so that train fails again and names this pull request as the culprit until main's spec is fixed.
+Check: Whether review-site-analytics-filed passes on main; tf's fixer for main should pick it up.
+"""
+source = "pr #3241"
+created = 2026-12-11T18:00:41Z
