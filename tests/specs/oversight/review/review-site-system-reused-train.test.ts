@@ -76,6 +76,7 @@ describe('The system tab nests splits under the failed batch they came from', ()
     await page.goto(new URL('/trains/', url).href);
 
     await expect.poll(() => inside(page, 'section.family'), { timeout: WAIT_MS }).toEqual(['split-40-a', 'split-40-b']);
-    expect(await inside(page, 'section.lane[data-branch="train"]')).toEqual(['train']);
+    expect(await page.locator('.trains > section.lane[data-branch="train"]').count()).toBe(1);
+    expect(await inside(page, 'section.lane[data-branch="train"]')).toEqual([]);
   }, 120_000);
 });
