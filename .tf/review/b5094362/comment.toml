@@ -1,0 +1,14 @@
+target = "file"
+commit = "6f8cf7b63"
+file = "agents/tests-speed/system.md"
+line = 1
+column = 1
+level = 2
+comment = """
+Changed: The tests-speed agent runs again every night at 04:00 UTC and files speed issues, starting from the CI speed report.
+Why: You want an agent that keeps finding ways to make the tests faster (#2922).
+Risk: The brief's wording is mine. It tells the agent to file one issue asking for per-test timings rather than measure them some other way, and to add to the four filed issues only with new numbers. If that is too strict, it may file little until the timings exist.
+Check: That its first few nights file useful issues and not repeats of #2748, #2884, #2919 or #2921.
+"""
+source = "issue #2922"
+created = 2026-12-11T01:55:32Z

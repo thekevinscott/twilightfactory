@@ -30,13 +30,17 @@ const serve = () => {
   });
   return new Promise<string>((resolve, reject) => {
     let out = '';
+    let err = '';
+    child.stderr?.on('data', chunk => {
+      err += String(chunk);
+    });
     child.stdout?.on('data', chunk => {
       out += String(chunk);
       if (out.includes('\n')) {
         resolve(out.split('\n')[0] ?? '');
       }
     });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
+    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL: ${err}`)));
   });
 };
 

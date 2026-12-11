@@ -1,7 +1,7 @@
 // tf-worker's PreToolUse hook on Bash: tf pushes and talks to GitHub for its agents, so the agent may do neither.
 // It may not rewrite a commit already on origin/<branch> (reset, amend, rebase): tf's push would fail non-fast-forward (#1041).
 // Nor reset away a commit not on origin yet: a dead run's commits are kept for its restart to build on (#1551).
-// A commit that stages a spec, or adds one earlier in the same command, must say under Red: that the agent watched it fail (#924). The answer is trusted; nothing runs.
+// A commit that stages a spec, or adds one earlier in the same command, must say under Red: that the agent watched it fail (#924), unless it concludes a merge (#2929). The answer is trusted; nothing runs.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -144,7 +144,9 @@ if (runsGhOrPush(command) && !(qaWorktree.test(cwd) && (await onSampleRepo(comma
   const { all, values } = commitOptions(call.rest);
   const added = gitCalls.slice(0, committing).some(({ sub }) => sub === 'add');
   const message = commitMessage(dir, values);
-  if (message !== undefined && !/^\s*Red:/m.test(message) && stagedSpec(dir, all, added)) {
+  // A merge's staged specs come from the merged branch, not from this agent (#2929).
+  const merging = commitOf(dir, 'MERGE_HEAD') !== '';
+  if (message !== undefined && !merging && !/^\s*Red:/m.test(message) && stagedSpec(dir, all, added)) {
     deny(
       "You're committing a spec. Did you watch it fail on its assertion? Add a `Red:` section to the message quoting the failure. If it has no behaviour to go red, say why under `Red:`.",
     );

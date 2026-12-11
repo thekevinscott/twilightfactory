@@ -1,4 +1,5 @@
 import * as gh from 'twilight-gh';
+import { NEXT_AFTER_MS } from 'twilight-train-machine';
 import { branchIssue } from './agent-worktree.js';
 import { type Input, readState } from './current-state.js';
 import { fixTrainState } from './fix-train.js';
@@ -7,7 +8,7 @@ import { type TrainBreaks, trainBreaks } from './train-breaks.js';
 import { comments } from './pull-request-comments.js';
 import { mainLabel, type Tone } from './main-label.js';
 import { leftOutHeads } from './train.js';
-import { hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train-refs.js';
+import { git, hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train-refs.js';
 import { type Day, throughput } from './throughput.js';
 import { regularTrainPulls } from './train-suspects.js';
 import { type Counts, type SystemMachine, systemCounts, systemMachines, type TrainRead } from './system-machines.js';
@@ -27,6 +28,13 @@ export interface SystemCell {
   issue?: { number: number; url: string };
   culprit?: true;
   reason?: string;
+  // When the next train leaves, for one waiting for it (#2944).
+  departs?: SystemDeparture;
+}
+
+export interface SystemDeparture {
+  ends: string;
+  totalMs: number;
 }
 
 export interface SystemLane {
@@ -72,8 +80,8 @@ const stepDoing = (step: string, progress: gh.TestsProgress | undefined) => {
   if (step === 'Specs') {
     return progress ? `running specs, ${progress.done} of ${progress.total}` : 'running specs';
   }
-  if (step === 'Timing budgets') {
-    return 'running timing budgets';
+  if (step === 'Timing budgets' || step === 'Spec prose') {
+    return `running ${step.toLowerCase()}`;
   }
   return step.startsWith('Post ') || step === 'Complete job' ? 'finishing' : 'setting up';
 };
@@ -128,6 +136,16 @@ const trainRead = (ran: LaneRead[], feeders: gh.OpenPull[], details: Map<number,
   };
 };
 
+const WAITING = 'waiting for the next train';
+
+// While the train tests, the next one leaves once a pull request waiting for it has waited NEXT_AFTER_MS since its
+// head was committed, as the train machine counts it (#2217, #2618).
+const departure = async (cwd: string, heads: string[]): Promise<SystemDeparture | undefined> => {
+  const committed = await Promise.all(heads.map(sha => git(cwd, 'log', '-1', '--format=%ct', sha).then(Number, () => Number.NaN)));
+  const first = Math.min(...committed.filter(Number.isFinite));
+  return Number.isFinite(first) ? { ends: new Date(first * 1000 + NEXT_AFTER_MS).toISOString(), totalMs: NEXT_AFTER_MS } : undefined;
+};
+
 // The regular train first, then the others by pull request.
 const laneOrder = ({ head, number }: gh.OpenPull) => (head === TRAIN_BRANCH ? -1 : number);
 
@@ -178,7 +196,7 @@ export const systemView = async (
     const number = branchIssue(pull.head) ?? details.get(pull.number)?.closes[0];
     return number ? { issue: { number, url: pull.url.replace(/\/pull\/\d+$/, `/issues/${number}`) } } : {};
   };
-  const cell = (pull: gh.OpenPull, more: Pick<SystemCell, 'culprit' | 'reason'> = {}): SystemCell => ({
+  const cell = (pull: gh.OpenPull, more: Pick<SystemCell, 'culprit' | 'reason' | 'departs'> = {}): SystemCell => ({
     number: pull.number,
     title: details.get(pull.number)?.title ?? '',
     url: pull.url,
@@ -240,9 +258,17 @@ export const systemView = async (
     if (!regular.has(pull.number)) {
       return 'held off the train';
     }
-    return 'waiting for the next train';
+    return WAITING;
   };
-  const apart = pulls.filter(pull => !(isTrain(pull) || riding.has(pull.number))).map(pull => cell(pull, { reason: reason(pull) }));
+  const queued = pulls.filter(pull => !(isTrain(pull) || riding.has(pull.number))).map(pull => ({ pull, reason: reason(pull) }));
+  const testing = lanes.some(({ branch, state: at }) => branch === TRAIN_BRANCH && (at === STATES.running || at === STATES.none));
+  const departs = testing
+    ? await departure(
+        cwd,
+        queued.filter(({ reason: why }) => why === WAITING).map(({ pull }) => pull.headSha),
+      )
+    : undefined;
+  const apart = queued.map(({ pull, reason: why }) => cell(pull, { reason: why, ...(departs && why === WAITING ? { departs } : {}) }));
   const [{ shown, state }, week, broke] = await Promise.all([health, perDay, breaks]);
   const train = trainRead(
     ran,
