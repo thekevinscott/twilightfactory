@@ -1,0 +1,11 @@
+target = "pr"
+commit = "6ca8ea178"
+level = 2
+comment = """
+Changed: Nothing. The pane-scroll spec stays as it is on main, and this pull request holds only this note.
+Why: #2472 asks the walk to wait for a state before each key. It already does: each step waits for the issue to show and for the ring to land on it before the next key. I tried also waiting for the screen to hold still after each scroll. Every such wait took about 104 ms for a 100 ms quiet window, so the screen had already stopped changing when the ring landed. The ~55 ms stall that loses the key shows nothing on screen, so no screen state comes before it. The extra wait was a 100 ms sleep in disguise, and it pushed the test past its 20 s limit on Actions.
+Risk: The flake stays: under a half-CPU cap a `j` can still miss the 50 ms Claude Code gives the pane's key hook and go to the prompt. This is my call that no spec-side fix exists. A sleep or a retry would hide it, and #2434 rules both out.
+Check: Whether tf-mod-pane-scroll still fails on trains. If it does, the fix is in Claude Code's key deadline, outside this repo, or in a design call: allow a slower key pace in this spec, or lower its 60-row walk.
+"""
+source = "issue #2472"
+created = 2026-12-10T20:20:00Z

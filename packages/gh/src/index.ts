@@ -155,6 +155,7 @@ export const fileIssue = async (github: Octokit, repo: string, run: Run): Promis
 };
 
 export {
+  cancelRun,
   duration,
   headRun,
   isRed,

@@ -131,6 +131,7 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
     state: async () => snapshot(cwd, await core.heldGitHub()),
     status: async () => report(await core.gitHub()),
     // Sends the issue's own read when the loop holds none, so the view shows its body and comments.
+    machine: async (number: number) => (await import('./issue-machine-view.js')).issueMachineView(cwd, number, core.issueMachine(number)),
     issue: async (number: number) => orMissing(`issue #${number}`, async () => issueBackend(await core.heldGitHub('first')).show(number)),
     issues: async (query: IssueQuery) => ({ issues: await issueBackend(await core.heldGitHub('first')).list(query) }),
     prompt: async (kind: 'issue' | 'pr', number: number) => {
@@ -183,6 +184,11 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       return { number };
     },
     release: async (sha: string) => ({ message: await cutRelease(cwd, sha, async () => core.gitHub()) }),
+    startTrain: async () => {
+      await (await import('./train-ask.js')).askForTrain(cwd);
+      void core.machines.train();
+      return { asked: true };
+    },
     dispatch: async (kind: 'plain') => {
       await dispatch(cwd, kind);
       return { kind };
