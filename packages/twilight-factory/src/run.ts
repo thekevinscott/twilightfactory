@@ -220,11 +220,11 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       return (await import('./system-view.js')).systemView(cwd, github, repo, main, signedIn.github, trainRun, issues);
     },
     analytics: async () => {
-      // Four weeks of merges at their own minute, so the charts zoom out to weeks; the table keeps its week (#3214).
-      const { throughput, daysAgo } = await import('./throughput.js');
+      // Four weeks of merges at their own minute, so the charts zoom out to weeks; the tables keep their week (#3214).
+      const [{ throughput, daysAgo }, { bugIssues }] = await Promise.all([import('./throughput.js'), import('./issue-files.js')]);
       const filed = async () => (await import('./filed.js')).issuesFiled(cwd, `${daysAgo(27)}T00:00:00Z`);
-      const [{ days, merges, tokens }, issues] = await Promise.all([
-        throughput(cwd, daysAgo(27), daysAgo(6)),
+      const [{ days, merges, bugs, tokens }, issues] = await Promise.all([
+        bugIssues(cwd).then(found => throughput(cwd, daysAgo(27), found, daysAgo(6))),
         filed().catch((error: unknown) => {
           onError(error);
           return [];
@@ -233,10 +233,12 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       return {
         throughput: days.filter(({ day }) => day >= daysAgo(6)),
         events: merges.map(({ at, lines, issue }) => ({ at, lines, issue })),
+        bugs: bugs.filter(({ day }) => day >= daysAgo(6)),
         tokens,
         filed: issues,
       };
     },
+    bugIssues: async () => ({ issues: await (await import('./issue-files.js')).bugIssues(cwd) }),
     systemChanges: onRan,
   };
   // A second loop for the repository would unlink the running one's socket and act on GitHub beside it (#1635).
