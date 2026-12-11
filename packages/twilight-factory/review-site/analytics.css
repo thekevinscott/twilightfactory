@@ -31,4 +31,33 @@
     padding-inline-start: 0;
     text-align: start;
   }
+
+  /* One chart per metric; the zoom picks the bucket (#3214). */
+  .analytics .zoom {
+    display: flex;
+    gap: 0.25rem;
+    font: 0.75rem var(--mono);
+  }
+
+  .analytics .zoom button[aria-pressed="true"] {
+    font-weight: 700;
+  }
+
+  .analytics h3 {
+    margin-block: 0.5rem 0.25rem;
+    margin-inline: 0;
+    color: var(--muted);
+    font: 0.75rem var(--mono);
+  }
+
+  .analytics svg.chart {
+    display: block;
+    inline-size: 100%;
+    block-size: 4rem;
+    margin-block-end: 0.5rem;
+  }
+
+  .analytics svg.chart rect {
+    fill: var(--muted);
+  }
 }

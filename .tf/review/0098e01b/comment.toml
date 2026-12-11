@@ -1,0 +1,14 @@
+target = "file"
+commit = "2369af65a"
+file = "packages/twilight-factory/src/throughput.ts"
+line = 1
+column = 1
+level = 2
+comment = """
+Changed: tf throughput now counts the issue of a pull request an older fix train landed, whose merge names no branch. It takes it from an issue branch that still points at the merged commit, or else from a merge on that branch into `issue-N`.
+Why: Those merges counted with no issue, so 2026-12-10 showed 12 issues for 132 merges (#3208). It now shows 130.
+Risk: Both sources are guesses read from git alone. A pruned branch with no merge of main on it still counts with no issue, and a stale local issue branch could name the wrong issue.
+Check: That the issues column stays close to merges on days with old fix trains.
+"""
+source = "issue #3208"
+created = 2026-12-11T12:12:37Z
