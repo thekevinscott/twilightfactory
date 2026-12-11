@@ -1,0 +1,11 @@
+target = "pr"
+commit = "5af9eeae"
+level = 2
+comment = """
+Changed: Each record also names the failed train's pull request, and a held culprit gets its own file beside the failed build it shares a commit with. Opening a lane shows each earlier build with its pull requests, how it ended and what it became, and each pull request left out with why.
+Why: The failed train's number is gone once its branch is deleted, and the design keyed files by commit alone, which a culprit hold would overwrite (#2720).
+Risk: These are guesses made without Kevin. Why each pull request rides is shown once per lane, by where the train came from, not per pull request.
+Check: That the lane's one line and its opened chain answer "why is this pull request on this train".
+"""
+source = "issue #2720"
+created = 2026-12-10T20:51:52Z

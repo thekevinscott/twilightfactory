@@ -7,6 +7,8 @@ import { type TrainBreaks, trainBreaks } from './train-breaks.js';
 import { comments } from './pull-request-comments.js';
 import { mainLabel, type Tone } from './main-label.js';
 import { leftOutHeads } from './train.js';
+import { lineageOf, type SystemLineage } from './system-lineage.js';
+import { trainRows } from './train-lineage.js';
 import { hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train-refs.js';
 import { type Day, throughput } from './throughput.js';
 import { regularTrainPulls } from './train-suspects.js';
@@ -38,6 +40,7 @@ export interface SystemLane {
   // Its running job on GitHub Actions, else its run (#2724).
   runUrl?: string;
   riders: SystemCell[];
+  lineage?: SystemLineage;
 }
 
 // For the "Start a train now" button: whether Kevin's ask waits for a train, and whether the runners hold it (#2732).
@@ -160,6 +163,7 @@ export const systemView = async (
   const trains = pulls.filter(isTrain).toSorted((a, b) => laneOrder(a) - laneOrder(b));
   const riding = new Set<number>();
   const lanes: SystemLane[] = [];
+  const rows = await trainRows(cwd).catch(() => []);
   let runnersFull = false;
   for (const open of trains) {
     const ref = `refs/remotes/origin/${open.head}`;
@@ -176,6 +180,7 @@ export const systemView = async (
     for (const number of members) {
       riding.add(number);
     }
+    const lineage = lineageOf(rows, open, STATES[run]);
     lanes.push({
       branch: open.head,
       number: open.number,
@@ -183,10 +188,19 @@ export const systemView = async (
       state: STATES[run],
       ...runActivity(found, run, trainRun),
       riders: feeders.filter(({ number }) => members.includes(number)).map(pull => cell(pull, culprit ? { culprit: true } : {})),
+      ...(lineage ? { lineage } : {}),
     });
   }
   const trainPull = trains.find(({ head }) => head === TRAIN_BRANCH);
   const leftOut = new Set(leftOutHeads((trainPull && details.get(trainPull.number)?.body) ?? ''));
+  // A fix train's left-outs show nowhere on GitHub (#2270), so the lineage records name them (#2720).
+  const leftOfLane = new Map(
+    trains.flatMap(open =>
+      rows
+        .filter(({ sha, branch }) => sha === open.headSha && branch === open.head)
+        .flatMap(row => row.leftOut.map(left => [left.head, `left out of ${open.head}: ${left.why}`] as const)),
+    ),
+  );
   const regular = new Set(
     await regularTrainPulls(
       cwd,
@@ -205,6 +219,10 @@ export const systemView = async (
     }
     if (leftOut.has(pull.headSha)) {
       return 'left out of the last build';
+    }
+    const left = leftOfLane.get(pull.headSha);
+    if (left) {
+      return left;
     }
     if (!regular.has(pull.number)) {
       return 'held off the train';
