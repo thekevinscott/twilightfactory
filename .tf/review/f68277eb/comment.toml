@@ -1,5 +1,5 @@
 target = "pr"
-commit = "c19e566a"
+commit = "81cff704"
 level = 3
 comment = """CI now runs only the specs under `tests/`. The packages' own tests (`packages/gh`, `packages/test-proxy`, every state machine) no longer run on any train, and the optional PR test run no longer picks them (#2361).
 

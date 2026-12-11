@@ -1,5 +1,5 @@
 target = "pr"
-commit = "c19e566a"
+commit = "515a28b6"
 level = 2
 comment = "Read Kevin's 'only the fixer agent itself runs tests' as: subagents run no tests; every top-level agent still runs its one red spec, as AGENTS.md's red/green asks. Barring that too would need its own issue."
 source = "issue #1642"

@@ -1,5 +1,5 @@
 target = "commit"
-commit = "c19e566a"
+commit = "6505c838"
 level = 4
 comment = "A loop unit made before this change stays loaded without the key until it is stopped; the next tf rebuild's stale check stops it."
 source = "issue #1451"

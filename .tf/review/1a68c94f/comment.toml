@@ -1,5 +1,5 @@
 target = "file"
-commit = "c19e566a"
+commit = "d6108b76"
 file = ".lefthook/install-pre-push.sh"
 line = 1
 column = 1

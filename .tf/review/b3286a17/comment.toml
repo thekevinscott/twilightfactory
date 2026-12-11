@@ -1,5 +1,5 @@
 target = "commit"
-commit = "c19e566a"
+commit = "cb031157"
 level = 4
 comment = "The reads the issue lists (chat-context.ts, extension.ts issueDetail/closingIssues, issue-agent.ts) already call packages/gh functions on a gh client, so this spec covers only the three user commands."
 source = "issue #1451"

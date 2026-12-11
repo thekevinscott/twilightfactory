@@ -1,5 +1,5 @@
 target = "pr"
-commit = "c19e566a"
+commit = "0b254bb3"
 level = 1
 comment = """
 The QA agent may now push and run gh only where the command actually acts on the sample repo: the remote a push writes to, the repo named by `-R` or a pull request URL, or the remotes of the checkout it runs in. Mentioning "sample-repo" anywhere on the line no longer counts, and a push from a sample-repo clone no longer needs the name spelled out (#2013).

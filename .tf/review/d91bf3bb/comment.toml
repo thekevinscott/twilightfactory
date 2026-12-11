@@ -1,5 +1,5 @@
 target = "commit"
-commit = "c19e566a"
+commit = "e441e9af"
 level = 4
 comment = "Next runs show as \"YYYY-MM-DD HH:MM UTC\", as cron times are UTC."
 source = "issue #1451"

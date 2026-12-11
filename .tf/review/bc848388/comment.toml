@@ -1,5 +1,5 @@
 target = "pr"
-commit = "c19e566a"
+commit = "7232b401"
 level = 2
 comment = """
 A culprit's agent now gets the failed train run in its task even when main moved on between tf naming it and the agent starting. Before, the task read the culprit again from scratch, found the fix train out of date and left the failures out, so #2189's agent only merged main (#2211).

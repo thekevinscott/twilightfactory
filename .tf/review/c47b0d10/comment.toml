@@ -1,5 +1,5 @@
 target = "commit"
-commit = "c19e566a"
+commit = "d31d2b33"
 level = 4
 comment = "A scheduled agent's prompt carries no refused-push reason; its state file lives in agents/<name>/, which refusedSection does not read."
 source = "issue #1451"

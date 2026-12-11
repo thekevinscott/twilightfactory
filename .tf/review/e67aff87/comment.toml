@@ -1,5 +1,5 @@
 target = "file"
-commit = "c19e566a"
+commit = "fbcb0c0d"
 file = "tests/specs/claude-code/tf-mod-clear.test.ts"
 line = 26
 column = 1

@@ -1,5 +1,5 @@
 target = "pr"
-commit = "c19e566a"
+commit = "c7fd2922"
 level = 3
 comment = """
 This pull request adds one outside-in spec: tf still starts main's run with the user's token when GitHub denies the app's dispatch, the failure behind incident 2026-12-07-main-hung-on-first-go. It drives tf's screen and checks only the requests tf sends.

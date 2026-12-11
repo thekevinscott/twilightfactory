@@ -1,5 +1,5 @@
 target = "commit"
-commit = "c19e566a"
+commit = "019151e0"
 level = 4
 comment = "A scheduled agent's prompt does not carry the refused-push reason; only issue and pull request prompts read it."
 source = "issue #1451"

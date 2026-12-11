@@ -1,5 +1,5 @@
 target = "pr"
-commit = "c19e566a"
+commit = "9e054bd6"
 level = 0
 comment = """
 While a train is testing, tf now starts a second train once 3 pull requests wait behind it, or one has waited over 30 minutes since its last commit. Before, they all waited for the running train to finish (#2217).

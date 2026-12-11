@@ -1,5 +1,5 @@
 target = "pr"
-commit = "c19e566a"
+commit = "894e1112"
 level = 2
 comment = """
 Changed: tf tells which commits already had a fixer from a tf/red-issue status it sets on the commit, so a commit gets one fixer even after its issue closes. A later failed commit with no fixer gets its own at once, even if the landed fix already covers it.

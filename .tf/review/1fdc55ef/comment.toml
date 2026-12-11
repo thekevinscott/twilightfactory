@@ -1,5 +1,5 @@
 target = "commit"
-commit = "c19e566a"
+commit = "2ed8efbe"
 level = 4
 comment = "📦 and the PR-column placement picked without Kevin."
 source = "issue #1451"

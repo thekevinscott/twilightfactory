@@ -1,5 +1,5 @@
 target = "pr"
-commit = "c19e566a"
+commit = "92d849ed"
 level = 2
 comment = """
 The review site now opens an issue at `/issues/<N>`, drawn like the mod's issue view, and its start agent button asks tf's loop to start one (#2105). The loop does that by adding `claim` to the issue, so tf starts the agent the way it does for any claimed issue, rather than the browser reaching Claude Code itself.

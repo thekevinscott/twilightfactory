@@ -1,5 +1,5 @@
 target = "pr"
-commit = "c19e566a"
+commit = "2a5f3ab4"
 level = 2
 comment = """
 The files tab now loads a copy of VS Code that tf builds ahead, when it builds itself, instead of the review server bundling VS Code on demand (#2215). Locally the click to the folder tree went from about 1.8 s on a fresh server, and 0.8 s after, to about 0.5 s.

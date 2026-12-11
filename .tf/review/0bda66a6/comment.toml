@@ -1,5 +1,5 @@
 target = "commit"
-commit = "c19e566a"
+commit = "b6e1fc3a"
 level = 4
 comment = "commitsSince, fixPassed and openRedIssueBodies still read on the tick; they have no GH events yet."
 source = "issue #1451"

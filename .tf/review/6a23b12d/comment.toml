@@ -1,5 +1,5 @@
 target = "commit"
-commit = "c19e566a"
+commit = "9bc7a9e4"
 level = 4
 comment = "The reminder's wording, and that it goes only to reports for the main session, are my choices."
 source = "issue #1451"

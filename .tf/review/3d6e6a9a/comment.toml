@@ -1,5 +1,5 @@
 target = "commit"
-commit = "c19e566a"
+commit = "ed08b615"
 level = 4
 comment = "The hook skips the check while origin/main has no `.lefthook/signed-commits.sh`."
 source = "issue #1451"

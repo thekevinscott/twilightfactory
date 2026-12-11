@@ -1,5 +1,5 @@
 target = "commit"
-commit = "c19e566a"
+commit = "ae3db8b7"
 level = 4
 comment = "tf force-pushes agent-<name> at the start of each delivery, since every run starts the branch fresh from main."
 source = "issue #1451"

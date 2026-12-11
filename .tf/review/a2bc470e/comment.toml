@@ -1,5 +1,5 @@
 target = "pr"
-commit = "c19e566a"
+commit = "8491dd04"
 level = 0
 comment = """
 Changed: tf now writes a copy of each issue it hears of, with its title, body, state, labels and comments, to .twilightfactory/issues/<number>.json, and dirsql indexes those files as the issues and issue_comments tables.

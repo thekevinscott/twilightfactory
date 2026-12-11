@@ -1,5 +1,5 @@
 target = "file"
-commit = "c19e566a"
+commit = "02a1cf42"
 file = "packages/gh/src/pull-request-head-watchers.ts"
 line = 133
 column = 4

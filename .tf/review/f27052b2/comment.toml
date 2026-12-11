@@ -1,5 +1,5 @@
 target = "pr"
-commit = "c19e566a"
+commit = "52759639"
 level = 4
 comment = "Known gap: scheduled agents' PR bodies (scheduled-agents.ts) and the old Pi screen's issue and PR tools add no Model line; their commits still carry the trailer."
 source = "issue #1451"

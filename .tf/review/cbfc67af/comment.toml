@@ -1,5 +1,5 @@
 target = "commit"
-commit = "c19e566a"
+commit = "8b9e6a6f"
 level = 4
 comment = "fixture changed to fit #1251."
 source = "issue #1451"

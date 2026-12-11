@@ -1,5 +1,5 @@
 target = "commit"
-commit = "c19e566a"
+commit = "cc001215"
 level = 4
 comment = "Every listed site still calls the client; hiding it lands as #1387 and #1393 move those sites into packages/gh."
 source = "issue #1451"

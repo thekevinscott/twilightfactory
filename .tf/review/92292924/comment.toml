@@ -1,5 +1,5 @@
 target = "commit"
-commit = "c19e566a"
+commit = "f75ecbcc"
 level = 4
 comment = "agents/example/ is skipped by `\"disabled\": true` in its agent.json rather than by name, so any sample can opt out the same way."
 source = "issue #1451"

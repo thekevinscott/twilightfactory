@@ -1,5 +1,5 @@
 target = "pr"
-commit = "c19e566a"
+commit = "e60518a6"
 level = 0
 comment = "Agent machine parameter change: a `run-ci` PR's COMMENT now posts nothing and restarts its agent, like an issue's, instead of posting comment.md and resting."
 source = "issue #1663"

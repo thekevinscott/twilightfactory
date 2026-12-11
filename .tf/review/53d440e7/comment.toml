@@ -1,5 +1,5 @@
 target = "commit"
-commit = "c19e566a"
+commit = "29d80dae"
 level = 4
 comment = "Changed main's exact shape in state/json, state/progress and run/loop-gh specs to add label and tone; no assertion weakened."
 source = "issue #1451"

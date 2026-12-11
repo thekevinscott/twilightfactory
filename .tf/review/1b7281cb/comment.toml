@@ -1,5 +1,5 @@
 target = "file"
-commit = "c19e566a"
+commit = "59ec5b43"
 file = "packages/twilight-factory/mod/hooks/agents.ts"
 level = 3
 comment = """Pressing `a` or clicking start agent in an opened issue now hands the start to a small queue that the session runs for its whole life, instead of starting the agent right there. In the issue view, the `a` key itself now starts the agent rather than leaving it to the button's hotkey (#2041).

@@ -1,5 +1,5 @@
 target = "commit"
-commit = "c19e566a"
+commit = "ee1c7821"
 level = 4
 comment = "Functions scoring 1 aren't reported by Biome at threshold 1, so the total counts only functions that branch."
 source = "issue #1451"

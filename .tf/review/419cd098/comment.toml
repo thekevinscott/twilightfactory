@@ -1,5 +1,5 @@
 target = "file"
-commit = "c19e566a"
+commit = "7ab36585"
 file = ".github/scripts/main-is-green.mjs"
 line = 82
 column = 1

@@ -1,5 +1,5 @@
 target = "pr"
-commit = "c19e566a"
+commit = "c9258692"
 level = 2
 comment = """Merging main brought #2462 (trains land when green though main moved; rebuilt only on a conflict) and #2261 (a train isn't held up by main's after_pull build) into train specs this branch had already rewritten to drive `tf run` (#2370). Their new checks are ported to the loop: a green fix train behind main is left as it is, one that conflicts with main is rebuilt, main's ruleset is written with up-to-date branches off, and the runners-full spec's fix train now conflicts with main so it would otherwise be rebuilt. main's train-during-build spec, which called tf's internals, is rewritten: tf runs with an after_pull that sleeps 40 seconds, and the train must be built before that build ends.
 

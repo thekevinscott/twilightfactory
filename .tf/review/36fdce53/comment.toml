@@ -1,5 +1,5 @@
 target = "commit"
-commit = "c19e566a"
+commit = "3ac3f7f2"
 level = 4
 comment = "test changed to fit #1198. - #1274 adds STUCK to the pull-request implementor's keys."
 source = "issue #1451"

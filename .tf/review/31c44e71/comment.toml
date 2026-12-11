@@ -1,5 +1,5 @@
 target = "commit"
-commit = "c19e566a"
+commit = "63d0fc2a"
 level = 4
 comment = "deletes a worktree directory with rm instead of git; it runs only for a prunable worktree under .worktrees/ whose branch is merged or closed and fully pushed."
 source = "issue #1451"

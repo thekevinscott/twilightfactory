@@ -1,5 +1,5 @@
 target = "commit"
-commit = "c19e566a"
+commit = "65d3c3bd"
 level = 4
 comment = "`just typecheck` fails on mod/hooks/agent-requests.ts(54) before this change too; left alone."
 source = "issue #1451"

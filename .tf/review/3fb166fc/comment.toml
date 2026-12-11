@@ -1,5 +1,5 @@
 target = "pr"
-commit = "c19e566a"
+commit = "1af975fe"
 level = 0
 comment = """
 When someone comments on an issue while its agent works, and the agent finishes with commits, tf now starts the agent again to read the comment before it opens or pushes the pull request. Pull requests are unchanged: their agent's commits are still pushed first.

@@ -1,5 +1,5 @@
 target = "pr"
-commit = "c19e566a"
+commit = "98a5c126"
 level = 0
 comment = "Issue machine change: an open issue that is blocked or iceboxed now returns STOP_AGENT while its agent.json says working. The worktree stays; the agent machine restarts the stopped agent once nothing blocks the issue."
 source = "issue #1829"

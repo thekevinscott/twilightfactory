@@ -1,5 +1,5 @@
 target = "commit"
-commit = "c19e566a"
+commit = "faeba532"
 level = 4
 comment = "Assumes GitHub reports `unknown` rather than a stale state right after a base or head push; if it doesn't, a conflict waits for the next push to be seen."
 source = "issue #1451"

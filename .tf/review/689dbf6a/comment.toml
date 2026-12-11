@@ -1,5 +1,5 @@
 target = "commit"
-commit = "c19e566a"
+commit = "850f1a41"
 level = 4
 comment = "The issue's premise that both agents ran at once is wrong by their transcripts; I fixed the restart that did happen."
 source = "issue #1451"

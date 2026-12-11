@@ -1,5 +1,5 @@
 target = "commit"
-commit = "c19e566a"
+commit = "10ac34bc"
 level = 4
 comment = "specs changed to fit an issue."
 source = "issue #1451"

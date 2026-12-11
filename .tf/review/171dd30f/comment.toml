@@ -1,5 +1,5 @@
 target = "commit"
-commit = "c19e566a"
+commit = "bdb2ed23"
 level = 4
 comment = "The mark-reviewed CLI and its spec stay, for the Vite page to call once it records reviews."
 source = "issue #1451"

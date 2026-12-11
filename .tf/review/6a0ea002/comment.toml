@@ -1,5 +1,5 @@
 target = "pr"
-commit = "c19e566a"
+commit = "81d715a0"
 level = 2
 comment = """
 Nothing changed. The PR view was not stale. A comment landed on #1635 at 12:29:26Z, while its first agent ran (started 12:27:36Z), so that agent never saw it. After DELIVER opened #1637, the agent machine's "Target changed since the last run?" saw that comment as newer than the run's `seen` and started the agent again so it could read it. That is the designed path: commits deliver first, then a change on the target restarts the agent (#1548, agent README). Commenting on an issue is also how a finished agent restarts (#1164).

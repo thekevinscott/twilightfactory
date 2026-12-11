@@ -1,5 +1,5 @@
 target = "pr"
-commit = "c19e566a"
+commit = "1ce4a9cc"
 level = 4
 comment = """
 Nothing to change: tf already gives tests-flaky the trains' runs, starting with its next run (2026-12-10 06:00 UTC).

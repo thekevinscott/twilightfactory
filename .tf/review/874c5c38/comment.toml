@@ -1,5 +1,5 @@
 target = "pr"
-commit = "c19e566a"
+commit = "f1f4ca6a"
 level = 2
 comment = """
 Changed: main's card on the System tab now shows, for the last 24 hours, how many pull requests rode a train, how many were named culprits, and how many trains failed.

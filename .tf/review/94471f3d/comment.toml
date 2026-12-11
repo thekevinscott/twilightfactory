@@ -1,5 +1,5 @@
 target = "pr"
-commit = "c19e566a"
+commit = "e514c35c"
 level = 3
 comment = """
 Changed: `tf run --ticks` prints `tick: <machine> <n>` each time one of the loop's machines finishes a tick, and the train specs wait on those lines instead of sleeping or counting GitHub reads. Plain `tf run` prints none of them, but now always prints `tf: train: late tick ended` once a train tick that ran past its time limit finally finishes.

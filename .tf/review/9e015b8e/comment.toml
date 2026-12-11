@@ -1,5 +1,5 @@
 target = "pr"
-commit = "c19e566a"
+commit = "ac096b6f"
 level = 0
 comment = """
 An issue counts as blocked again only when GitHub says so, or right after its agent wrote `blocked-by.md` and tf linked the blocker. tf no longer keeps its own list of issues it has seen open to hold an issue blocked when GitHub reports it free (#2167, undoing that part of #2162).

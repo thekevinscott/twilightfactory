@@ -1,5 +1,5 @@
 target = "file"
-commit = "c19e566a"
+commit = "50595a5d"
 file = "packages/twilight-factory/src/closed-pull-requests.ts"
 line = 1
 column = 1

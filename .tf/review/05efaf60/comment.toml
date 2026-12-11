@@ -1,5 +1,5 @@
 target = "file"
-commit = "c19e566a"
+commit = "71ed6474"
 file = "packages/twilight-factory/review-site/card.js"
 line = 87
 column = 1

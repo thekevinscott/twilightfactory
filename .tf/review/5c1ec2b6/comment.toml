@@ -1,5 +1,5 @@
 target = "commit"
-commit = "c19e566a"
+commit = "27bf0f1e"
 level = 4
 comment = "local history of issue-1308 was reset before any push."
 source = "issue #1451"

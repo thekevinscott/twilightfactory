@@ -1,5 +1,5 @@
 target = "commit"
-commit = "c19e566a"
+commit = "477f5992"
 level = 4
 comment = "If this PR merges before #1251, it carries #1251's changes with it."
 source = "issue #1451"

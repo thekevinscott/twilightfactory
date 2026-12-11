@@ -1,5 +1,5 @@
 target = "commit"
-commit = "c19e566a"
+commit = "2c57e49a"
 level = 4
 comment = "Adds the `refusal` field to the agent state file and a column to the dirsql agents table."
 source = "issue #1451"
