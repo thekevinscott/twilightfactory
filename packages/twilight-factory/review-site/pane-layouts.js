@@ -1,5 +1,5 @@
 import { hideWhen } from '/html.js';
-import { boardLoading, issueBoard, mountBoardDrag, trainRiders } from '/pane-board.js';
+import { boardLoading, issueBoard, mountBoardDrag, redrawBoard, trainRiders } from '/pane-board.js';
 
 const toggle = (name, layout) => `<button type="button" data-layout="${name}" aria-pressed="${layout === name}">${name}</button>`;
 
@@ -28,7 +28,7 @@ export const mountLayouts = ({ list, put, changed, open, tell }) => {
       }
       put(list, '');
       const onTrains = riders();
-      put(board, onTrains ? issueBoard(issues, iceboxed, live, onTrains) : boardLoading());
+      redrawBoard(board, onTrains ? issueBoard(issues, iceboxed, live, onTrains) : boardLoading(), put);
       return true;
     },
     // A press on a toggle or a card; true when it was one.

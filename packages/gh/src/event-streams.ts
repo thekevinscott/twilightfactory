@@ -101,13 +101,13 @@ export const eventStreams = ({ github, repo, gh, interval, deliver }: EventStrea
   const pullRequest = async (number: number) => {
     const { owner, repo: name } = await where();
     const octokit = await client();
-    return (await asEvent(() => octokit.request('GET /repos/{owner}/{repo}/pulls/{pull_number}', { owner, repo: name, pull_number: number })))
+    return (await asEvent(() => octokit.request('GET /repos/{owner}/{repo}/pulls/{pull_number}', { owner, repo: name, pull_number: number }), 'stream'))
       .data as StreamedPullRequest;
   };
 
   const read = async (url: string) => {
     const octokit = await client();
-    return (await asEvent(() => octokit.request({ method: 'GET', url }))).data as Record<string, unknown>;
+    return (await asEvent(() => octokit.request({ method: 'GET', url }), 'stream')).data as Record<string, unknown>;
   };
 
   // A state change says only that something changed: closed, or else reopened (which also covers ready for review and
@@ -242,7 +242,10 @@ export const eventStreams = ({ github, repo, gh, interval, deliver }: EventStrea
   const refresh = async () => {
     const { owner, repo: name } = await where();
     const octokit = await client();
-    const { data } = await asEvent(() => octokit.request('GET /repos/{owner}/{repo}/pulls', { owner, repo: name, state: 'open', per_page: PER_PAGE }));
+    const { data } = await asEvent(
+      () => octokit.request('GET /repos/{owner}/{repo}/pulls', { owner, repo: name, state: 'open', per_page: PER_PAGE }),
+      'stream',
+    );
     const numbers = new Set(data.map(pull => pull.number));
     for (const number of open.keys()) {
       if (!numbers.has(number)) {
