@@ -10,24 +10,24 @@
     font: 0.9rem var(--mono);
   }
 
-  /* What `tf throughput` prints, one row per day (#2826). */
-  .analytics .throughput {
+  /* What `tf throughput` prints, one row per day (#2826), and its agent starts (#3219). */
+  .analytics :is(.throughput, .agent-starts) {
     border-collapse: collapse;
     font: 0.75rem var(--mono);
   }
 
-  .analytics .throughput th {
+  .analytics :is(.throughput, .agent-starts) th {
     color: var(--muted);
     font-weight: 400;
   }
 
-  .analytics .throughput :is(th, td) {
+  .analytics :is(.throughput, .agent-starts) :is(th, td) {
     padding-block: 0.15rem;
     padding-inline: 0.4rem;
     text-align: end;
   }
 
-  .analytics .throughput :is(th, td):first-child {
+  .analytics :is(.throughput, .agent-starts) :is(th, td):first-child {
     padding-inline-start: 0;
     text-align: start;
   }

@@ -28,7 +28,21 @@ const throughputTable = days => {
   return `<table class="throughput"><tr>${header}</tr>${days.toReversed().map(row).join('')}</table>`;
 };
 
-export const analyticsView = ({ throughput }) => `<section class="card"><h2>throughput</h2>${throughputTable(throughput)}</section>`;
+// How many times tf started each issue's and pull request's agent this week, the 20 most first (#3219).
+const NO_STARTS = 'No agent started this week.';
+
+const agentsTable = agents => {
+  if (!agents || agents.length === 0) {
+    return `<p class="empty">${NO_STARTS}</p>`;
+  }
+  const header = ['agent', 'starts', 'restarts'].map(th).join('');
+  const row = ({ target, starts, restarts }) =>
+    `<tr data-target="${escapeHtml(target)}"><td>${escapeHtml(target)}</td><td data-kind="starts">${starts}</td><td data-kind="restarts">${restarts}</td></tr>`;
+  return `<table class="agent-starts"><tr>${header}</tr>${agents.slice(0, 20).map(row).join('')}</table>`;
+};
+
+export const analyticsView = ({ throughput, agents }) =>
+  `<section class="card"><h2>throughput</h2>${throughputTable(throughput)}</section><section class="card"><h2>agent starts</h2>${agentsTable(agents)}</section>`;
 
 // The numbers move only when something merges, so a slow poll is enough.
 export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
