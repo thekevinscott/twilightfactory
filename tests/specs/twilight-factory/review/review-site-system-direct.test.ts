@@ -105,8 +105,8 @@ const watchBlank = () => {
   const seen = { blank: false };
   Object.assign(globalThis, { tfBlank: seen });
   new MutationObserver(() => {
-    const board = document.querySelector('#system .board');
-    const shown = document.querySelector('.tab[data-tab="system"]:not([hidden])');
+    const board = document.querySelector('#trains .board');
+    const shown = document.querySelector('.tab[data-tab="trains"]:not([hidden])');
     if (shown && board && board.childElementCount === 0 && (board.textContent ?? '').trim() === '') {
       seen.blank = true;
     }
@@ -116,10 +116,10 @@ const watchBlank = () => {
 /** A direct load of the system tab's URL draws it, never a blank tab (#3225). */
 describe('The system tab opened by its URL', () => {
   /**
-   * `/system`, typed with no trailing slash, says it is loading until the loop's view arrives, then draws the board with
+   * `/trains`, typed with no trailing slash, says it is loading until the loop's view arrives, then draws the board with
    * its waiting pull request. At no point is the open tab an empty board.
    */
-  test('Loading /system directly is never blank and draws the system tab', async () => {
+  test('Loading /trains directly is never blank and draws the trains tab', async () => {
     const { cwd, fixture } = setUp();
     const { log } = await proxyRequests();
     const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture([13]), log), GH_TOKEN: 'gho_review' });
@@ -127,10 +127,10 @@ describe('The system tab opened by its URL', () => {
     const page = await browser.newPage();
     onTestFinished(() => page.close());
     await page.addInitScript(watchBlank);
-    await page.goto(new URL('/system', url).href);
+    await page.goto(new URL('/trains', url).href);
 
     await page.locator(queued).waitFor({ timeout: WAIT_MS });
-    expect(await page.locator('nav[aria-label="tabs"] a[aria-current="page"]').getAttribute('data-tab')).toBe('system');
+    expect(await page.locator('nav[aria-label="tabs"] a[aria-current="page"]').getAttribute('data-tab')).toBe('trains');
     expect(await page.evaluate(() => (globalThis as unknown as { tfBlank: { blank: boolean } }).tfBlank.blank)).toBe(false);
   }, 90_000);
 
@@ -143,7 +143,7 @@ describe('The system tab opened by its URL', () => {
     const page = await browser.newPage();
     onTestFinished(() => page.close());
     await page.addInitScript(watchBlank);
-    await page.goto(new URL('/system', url).href);
+    await page.goto(new URL('/trains', url).href);
     await page.locator(queued).waitFor({ timeout: WAIT_MS });
 
     await page.reload();

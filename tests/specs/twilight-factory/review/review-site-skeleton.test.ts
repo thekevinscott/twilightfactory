@@ -49,19 +49,19 @@ const open = async () => {
 /** Each tab with slow data shows its shape at once, never a blank page. */
 describe('Skeleton placeholders while a tab loads', () => {
   /**
-   * A direct load of `/analytics/` whose read has not answered shows a throughput card with a placeholder for each of
+   * A direct load of `/system/` whose read has not answered shows a throughput card with a placeholder for each of
    * its four charts, the queue's among them (#3245), and a tokens card. Once the read answers, the placeholders give
    * way to the real cards.
    */
-  test('The analytics tab shows skeleton cards and charts until its data arrives', async () => {
+  test('The system tab shows skeleton cards and charts until its data arrives', async () => {
     const { url, page } = await open();
     const held: Route[] = [];
     await page.route('**/api/analytics', route => {
       held.push(route);
     });
-    await page.goto(new URL('/analytics/', url).href);
+    await page.goto(new URL('/system/', url).href);
 
-    const skeleton = page.locator('#analytics .skeleton');
+    const skeleton = page.locator('#system .skeleton');
     await skeleton.waitFor({ timeout: WAIT_MS });
     expect(await skeleton.getAttribute('aria-busy')).toBe('true');
     expect(await skeleton.locator('.card').count()).toBe(2);
@@ -71,20 +71,20 @@ describe('Skeleton placeholders while a tab loads', () => {
     for (const route of held.splice(0)) {
       await route.continue();
     }
-    await page.locator('#analytics section.card.tokens').waitFor({ timeout: WAIT_MS });
+    await page.locator('#system section.card.tokens').waitFor({ timeout: WAIT_MS });
     expect(await skeleton.count()).toBe(0);
   }, 90_000);
 
-  /** A direct load of `/system` whose reads have not answered shows placeholder lanes, not a blank board. */
-  test('The system tab shows skeleton lanes until its first view arrives', async () => {
+  /** A direct load of `/trains` whose reads have not answered shows placeholder lanes, not a blank board. */
+  test('The trains tab shows skeleton lanes until its first view arrives', async () => {
     const { url, page } = await open();
     const held: Route[] = [];
     await page.route(/\/api\/(?:system|machines)/, route => {
       held.push(route);
     });
-    await page.goto(new URL('/system', url).href);
+    await page.goto(new URL('/trains', url).href);
 
-    const skeleton = page.locator('#system .skeleton');
+    const skeleton = page.locator('#trains .skeleton');
     await skeleton.waitFor({ timeout: WAIT_MS });
     expect(await skeleton.getAttribute('aria-busy')).toBe('true');
     expect(await skeleton.locator('.bone').count()).toBeGreaterThan(0);

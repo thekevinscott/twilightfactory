@@ -1,5 +1,5 @@
 /**
- * The analytics tab charts the queue (#3245): how many pull requests were open, how many were opened and how many
+ * The system tab charts the queue (#3245): how many pull requests were open, how many were opened and how many
  * landed, per bucket of the zoom (#3214). Kevin compared two nights by those numbers, the queue at the start and end of a
  * window and what arrived and landed in it, so reading the chart answers whether the queue is shrinking or growing, and
  * why. tf's own train, split and fork branches are no part of the queue, so they are left out.
@@ -64,7 +64,7 @@ const pull = (number: number, head: string, opened: number, closed?: { at: numbe
 };
 
 /** One chart holds the queue: open pull requests at each bucket's end, with those opened and landed in it. */
-describe('The queue chart on the analytics tab', () => {
+describe('The queue chart on the system tab', () => {
   /**
    * Over the last three local hours one pull request was opened and stays open, two more were opened an hour later, and
    * of those one landed and one closed unmerged. A split train's pull request came and went beside them. Zoomed to hours,
@@ -91,16 +91,16 @@ describe('The queue chart on the analytics tab', () => {
     const url = await serve(cwd, env);
     const page = await browser.newPage();
     onTestFinished(() => page.close());
-    await page.goto(new URL('/analytics/', url).href);
+    await page.goto(new URL('/system/', url).href);
 
     const pad = (value: number) => String(value).padStart(2, '0');
     const local = (at: number) => {
       const date = new Date(at);
       return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
     };
-    const label = () => page.locator('#analytics figure[data-metric="queue"] canvas').getAttribute('aria-label', { timeout: WAIT_MS });
+    const label = () => page.locator('#system figure[data-metric="queue"] canvas').getAttribute('aria-label', { timeout: WAIT_MS });
 
-    await page.locator('#analytics button[data-zoom="hour"]').click({ timeout: WAIT_MS });
+    await page.locator('#system button[data-zoom="hour"]').click({ timeout: WAIT_MS });
     await expect
       .poll(label, { timeout: WAIT_MS })
       .toBe(

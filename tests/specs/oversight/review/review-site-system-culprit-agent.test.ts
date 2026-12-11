@@ -144,7 +144,7 @@ const card = (page: Page) => page.locator(`section.lane[data-branch="${SPLIT}"]`
 
 const openSystem = async (page: Page, url: string) => {
   await page.goto(url);
-  await page.locator('nav.pages').getByRole('link', { name: 'system', exact: true }).click();
+  await page.locator('nav.pages').getByRole('link', { name: 'trains', exact: true }).click();
   await card(page).waitFor({ timeout: WAIT_MS });
 };
 

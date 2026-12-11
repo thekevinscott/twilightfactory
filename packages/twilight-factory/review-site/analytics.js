@@ -1,4 +1,7 @@
 import { escapeHtml } from '/html.js';
+import { queueChart, queueFigure } from './analytics-queue.js';
+import { machinesView } from './system-machines.js';
+import { followSystem, readSystem } from './system-stream.js';
 
 // As `tf throughput` prints a gap.
 const gap = minutes => {
@@ -123,30 +126,6 @@ const label = (name, zoom, totals, starts) => {
   return `${name} per ${zoom}: ${points.length > 0 ? points.join(', ') : 'none'}`;
 };
 
-// The queue at each bucket's end, or now in the last, with the pull requests opened and landed in it (#3245).
-const queueSeries = (pulls, starts, now) => {
-  const ends = starts.map((_, index) => starts[index + 1] ?? now);
-  const times = (pulls ?? []).map(({ openedAt, closedAt, mergedAt }) => ({
-    opened: Date.parse(openedAt),
-    closed: closedAt === null ? Number.POSITIVE_INFINITY : Date.parse(closedAt),
-    landed: mergedAt === null ? null : Date.parse(mergedAt),
-  }));
-  const within = (at, index) => at !== null && at >= starts[index] && at < ends[index];
-  return {
-    open: ends.map(end => times.filter(({ opened, closed }) => opened <= end && closed > end).length),
-    opened: starts.map((_, index) => times.filter(({ opened }) => within(opened, index)).length),
-    landed: starts.map((_, index) => times.filter(({ landed }) => within(landed, index)).length),
-  };
-};
-
-const QUEUE = ['open', 'opened', 'landed'];
-
-const queueLabel = (zoom, queue, starts) => {
-  const counts = index => QUEUE.map(kind => [kind, queue[kind][index]].join(' ')).join(' ');
-  const points = starts.flatMap((start, index) => (QUEUE.every(kind => queue[kind][index] === 0) ? [] : [`${localTime(start)} ${counts(index)}`]));
-  return `queue per ${zoom}: ${points.length > 0 ? points.join('; ') : 'none'}`;
-};
-
 const series = (events, zoom, now) => {
   const starts = buckets(zoom, now);
   return { starts, metrics: METRICS.map(([name, value]) => ({ name, totals: sums(value, events ?? [], starts) })) };
@@ -154,12 +133,10 @@ const series = (events, zoom, now) => {
 
 const charts = (events, pulls, zoom, now) => {
   const { starts, metrics } = series(events, zoom, now);
-  const queue = queueSeries(pulls, starts, now);
   const buttons = ORDER.map(name => `<button type="button" data-zoom="${name}"${name === zoom ? ' aria-pressed="true"' : ''}>${name}</button>`).join('');
   const figure = ({ name, totals }) =>
     `<figure data-metric="${name}"><figcaption>${name}</figcaption><div class="plot"><canvas role="img" aria-label="${escapeHtml(label(name, zoom, totals, starts))}"></canvas></div></figure>`;
-  const queueFigure = `<figure data-metric="queue"><figcaption>open pull requests, opened and landed</figcaption><div class="plot"><canvas role="img" aria-label="${escapeHtml(queueLabel(zoom, queue, starts))}"></canvas></div></figure>`;
-  return `<div class="zoom">${buttons}</div>${queueFigure}${metrics.map(figure).join('')}`;
+  return `<div class="zoom">${buttons}</div>${queueFigure(pulls, zoom, starts, now, localTime)}${metrics.map(figure).join('')}`;
 };
 
 const onScreen = [];
@@ -179,28 +156,7 @@ const drawCharts = async (view, { events, queue: pulls }, zoom, now) => {
   const tooltip = { callbacks: { title: ([item]) => localTime(starts[item.dataIndex]) } };
   const queueCanvas = view.querySelector('figure[data-metric="queue"] canvas');
   if (queueCanvas) {
-    const queue = queueSeries(pulls, starts, now);
-    const ink = style.getPropertyValue('--ink') || 'black';
-    const landed = style.getPropertyValue('--claude') || ink;
-    onScreen.push(
-      new Chart(queueCanvas, {
-        type: 'bar',
-        data: {
-          labels: starts.map(TICKS[zoom]),
-          datasets: [
-            { type: 'line', label: 'open', data: queue.open, borderColor: ink, backgroundColor: ink, pointRadius: 0, stepped: 'after' },
-            { label: 'opened', data: queue.opened, backgroundColor: muted },
-            { label: 'landed', data: queue.landed, backgroundColor: landed },
-          ],
-        },
-        options: {
-          animation: false,
-          maintainAspectRatio: false,
-          plugins: { legend: { display: true, labels: { color: muted } }, tooltip },
-          scales,
-        },
-      }),
-    );
+    onScreen.push(queueChart(Chart, queueCanvas, { pulls, starts, now, labels: starts.map(TICKS[zoom]), style, scales, tooltip }));
   }
   for (const { name, totals } of metrics) {
     const canvas = view.querySelector(`figure[data-metric="${name}"] canvas`);
@@ -231,12 +187,18 @@ export const analyticsView = ({ throughput, events, queue, tokens }, zoom = 'hou
 const bone = kind => `<div class="bone ${kind}"></div>`;
 const SKELETON = `<div class="skeleton" aria-busy="true" aria-label="loading"><section class="card"><h2>throughput</h2>${bone('zoom')}${['queue', ...METRICS].map(() => bone('chart')).join('')}${bone('table')}</section><section class="card"><h2>tokens</h2>${bone('table')}</section></div>`;
 
-// The numbers move only when something merges, so a slow poll is enough; a zoom redraws from the last read.
+// The throughput beside the machines' diagrams and counts, which left the trains tab (#3238). The numbers move only
+// when something merges, so a slow poll is enough; a zoom redraws from the last read, and the machines follow the
+// loop's one stream (#2701).
 export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
+  let throughput = SKELETON;
+  let machines = '';
   let drawn;
   let body;
   let zoom = 'hour';
-  const show = (html, now = Date.now()) => {
+  let now = Date.now();
+  const show = () => {
+    const html = throughput + machines;
     if (html !== drawn) {
       view.innerHTML = html;
       drawn = html;
@@ -249,8 +211,9 @@ export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
     if (ZOOMS[name] && name !== zoom) {
       zoom = name;
       if (body) {
-        const now = Date.now();
-        show(analyticsView(body, zoom, now), now);
+        now = Date.now();
+        throughput = analyticsView(body, zoom, now);
+        show();
       }
     }
   };
@@ -272,13 +235,31 @@ export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
       throw new Error(read.error ?? `the analytics view answered ${answer.status}`);
     }
     body = read;
-    const now = Date.now();
-    show(analyticsView(body, zoom, now), now);
+    now = Date.now();
+    throughput = analyticsView(body, zoom, now);
   };
-  show(SKELETON);
+  show();
   const poll = () =>
     load()
-      .catch(error => show(`<p class="empty">${escapeHtml(error.message)}</p>`))
+      .catch(error => {
+        throughput = `<p class="empty">${escapeHtml(error.message)}</p>`;
+      })
+      .then(show)
       .finally(() => setTimeout(poll, pollMs));
+  let streamed = false;
+  let latest;
+  const drawMachines = system => {
+    latest = system;
+    machines = machinesView(system, () => drawMachines(latest));
+    show();
+  };
   poll();
+  // The stream may have drawn something newer while the first read was out.
+  readSystem()
+    .then(system => streamed || drawMachines(system))
+    .catch(() => undefined);
+  followSystem(system => {
+    streamed = true;
+    drawMachines(system);
+  });
 };

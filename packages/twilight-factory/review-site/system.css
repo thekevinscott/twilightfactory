@@ -1,5 +1,5 @@
 @layer review {
-  body[data-tab="system"] .pane {
+  body[data-tab="trains"] .pane {
     position: sticky;
     inset-block-start: var(--status);
     display: flex;
@@ -8,7 +8,7 @@
     block-size: calc(100vh - var(--status));
   }
 
-  body[data-tab="system"] .tab[data-tab="system"] {
+  body[data-tab="trains"] .tab[data-tab="trains"] {
     display: flex;
     flex: 1;
     flex-direction: column;
