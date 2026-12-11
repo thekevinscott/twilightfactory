@@ -1,0 +1,11 @@
+target = "pr"
+commit = "dae4965d"
+level = 3
+comment = """
+Changed: Escape, Left, Right and / in the pane now decide from what the pane last drew, so on a busy machine they reach the menu, the settings, the issue view or the search. Before, Escape on the status menu could hand the keys back to the prompt.
+Why: The status menu spec typed Up up to ten times to get past a lost key (#3369). On one starved core, Up never got lost, but Escape and Left did: their hooks read the mod's state before answering and ran out of the 50 ms Claude Code gives a key.
+Risk: I never reproduced the lost Up the #3349 fixer reported, so the spec still lets one Up land on the settings button and walks Left back from there. On a very busy runner Escape can still go on before the mod hears it at all, and nothing in the mod can catch that, so the new spec runs under the usual load and no longer fails without the fix. A key typed before the pane redraws now goes by the previous drawing.
+Check: That the status menu specs stop flaking on trains, and whether an Up from the first issue ever lands on the settings button on your screen.
+"""
+source = "issue #3369"
+created = 2026-12-11T17:26:04Z
