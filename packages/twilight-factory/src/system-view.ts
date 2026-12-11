@@ -8,9 +8,12 @@ import { type TrainBreaks, trainBreaks } from './train-breaks.js';
 import { comments } from './pull-request-comments.js';
 import { mainLabel, type Tone } from './main-label.js';
 import { leftOutHeads } from './train.js';
+import { laneLineage, leftOutReasons, type SystemLineage } from './system-lineage.js';
+import { trainRows } from './train-lineage.js';
 import { git, hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train-refs.js';
 import { regularTrainPulls } from './train-suspects.js';
 import { trainAsked } from './train-ask.js';
+import { runActivity } from './system-run-activity.js';
 
 // The review site's system tab (#1926): each open train pull request as a lane of its riders, and every other open
 // pull request apart with why. Read with the loop's held client and git's refs as the train tick last fetched them.
@@ -54,6 +57,7 @@ export interface SystemLane {
   // Its running job on GitHub Actions, else its run (#2724).
   runUrl?: string;
   riders: SystemCell[];
+  lineage?: SystemLineage;
 }
 
 // For the "Start a train now" button: whether Kevin's ask waits for a train, and whether the runners hold it (#2732).
@@ -73,67 +77,6 @@ const mainState = (github: GitHub, repo: string, main: Input | undefined): Promi
     ({ run: _run, ...state }) => mainLabel(state),
     () => undefined,
   );
-
-const minutes = (ms: number) => {
-  const whole = Math.max(0, Math.floor(ms / 60_000));
-  return whole < 60 ? `${whole}m` : `${Math.floor(whole / 60)}h${String(whole % 60).padStart(2, '0')}m`;
-};
-
-const specs = (progress: gh.TestsProgress) => {
-  const count = `running specs, ${progress.done} of ${progress.total}`;
-  return progress.failed.length > 0 ? `${count}, ${progress.failed.length} failed` : count;
-};
-
-// The step names are train-tests.yml's; any other step before them is setup.
-const stepDoing = (step: string, progress: gh.TestsProgress | undefined) => {
-  if (step === 'Specs') {
-    return progress ? specs(progress) : 'running specs';
-  }
-  if (step === 'Timing budgets' || step === 'Spec prose') {
-    return `running ${step.toLowerCase()}`;
-  }
-  return step.startsWith('Post ') || step === 'Complete job' ? 'finishing' : 'setting up';
-};
-
-// How long it has run, and about how long is left against recent green train runs (#2725); past that, elapsed alone.
-const timing = (run: gh.Run, typicalMs: number | undefined, now: number) => {
-  const started = Date.parse(run.startedAt ?? run.createdAt);
-  if (Number.isNaN(started)) {
-    return [];
-  }
-  const ran = now - started;
-  const left = typicalMs === undefined ? 0 : typicalMs - ran;
-  return left >= 60_000 ? [minutes(ran), `about ${minutes(left)} left`] : [minutes(ran)];
-};
-
-// From gh's train watch, so the tab sends no read of its own (#2595).
-const doing = (run: gh.Run, activity: gh.TrainRun | undefined): { doing: string; runUrl: string } => {
-  const { jobs = [], progress, typicalMs } = activity ?? {};
-  const job = jobs.find(({ status }) => status === 'in_progress');
-  const step = job?.steps.find(({ status }) => status === 'in_progress')?.name;
-  let now = 'running';
-  if (gh.waitingForRunner(run) || (!job && jobs.some(({ status }) => gh.waitingForRunner({ status })))) {
-    now = 'waiting for a runner';
-  } else if (step) {
-    now = stepDoing(step, progress);
-  } else if (progress) {
-    now = specs(progress);
-  }
-  return { doing: [now, ...timing(run, typicalMs, Date.now())].join(', '), runUrl: job?.url || run.url };
-};
-
-const failures = (activity: gh.TrainRun | undefined) => {
-  const { failed = [], messages = {} } = activity?.progress ?? {};
-  return failed.length > 0 ? { failures: failed.map(name => ({ name, message: messages[name] ?? '' })) } : {};
-};
-
-// A running run's step, job and failures, else the run that ended, when there is one.
-const runActivity = (found: gh.Run | null, run: keyof typeof STATES, trainRun: (runId: number) => gh.TrainRun | undefined) => {
-  if (!found) {
-    return {};
-  }
-  return run === 'running' ? { ...doing(found, trainRun(found.id)), ...failures(trainRun(found.id)) } : { runUrl: found.url };
-};
 
 const WAITING = 'waiting for the next train';
 
@@ -161,7 +104,7 @@ const workingIssues = (
     .toSorted((a, b) => a.number - b.number);
 };
 
-const queueReason = (pull: gh.OpenPull, conflicted: boolean, leftOut: Set<string>, regular: Set<number>) => {
+const queueReason = (pull: gh.OpenPull, conflicted: boolean, leftOut: Map<string, string>, regular: Set<number>) => {
   if (pull.draft) {
     return 'a draft';
   }
@@ -171,8 +114,9 @@ const queueReason = (pull: gh.OpenPull, conflicted: boolean, leftOut: Set<string
   if (conflicted) {
     return 'conflicts with main';
   }
-  if (leftOut.has(pull.headSha)) {
-    return 'left out of the last build';
+  const left = leftOut.get(pull.headSha);
+  if (left) {
+    return left;
   }
   if (!regular.has(pull.number)) {
     return 'held off the train';
@@ -237,16 +181,17 @@ export const systemView = async (
   const trains = pulls.filter(isTrain).toSorted((a, b) => laneOrder(a) - laneOrder(b));
   const rode: number[] = [];
   const lanes: SystemLane[] = [];
+  const rows = await trainRows(cwd).catch(() => []);
   let runnersFull = false;
-  for (const open of trains) {
-    const ref = `refs/remotes/origin/${open.head}`;
+  const laneOf = async (pull: gh.OpenPull) => {
+    const ref = `refs/remotes/origin/${pull.head}`;
     const members = (await hasRef(cwd, ref)) ? await membersOf(cwd, ref, feeders) : [];
-    if (closingSplit(open, members)) {
-      continue;
+    if (closingSplit(pull, members)) {
+      return;
     }
     // Comments only as the train tick last read them, so a poll sends none (#2634).
     const answers = (_: GitHub, at: string, number: number) => comments(held, at, number).catch(() => []);
-    const { input, run: found } = await fixTrainInput(cwd, github, repo, ref, members, open.headSha, undefined, false, answers).catch(() => ({
+    const { input, run: found } = await fixTrainInput(cwd, github, repo, ref, members, pull.headSha, undefined, false, answers).catch(() => ({
       input: { pulls: members, current: true, run: 'none' as const, answered: false },
       run: null,
     }));
@@ -255,17 +200,21 @@ export const systemView = async (
     runnersFull ||= found !== null && gh.waitingForRunner(found);
     rode.push(...members);
     lanes.push({
-      branch: open.head,
-      number: open.number,
-      url: open.url,
+      branch: pull.head,
+      number: pull.number,
+      url: pull.url,
       state: STATES[run],
       ...runActivity(found, run, trainRun),
-      riders: feeders.filter(({ number }) => members.includes(number)).map(pull => cell(pull, culprit ? { culprit: true } : {})),
+      riders: feeders.filter(({ number }) => members.includes(number)).map(rider => cell(rider, culprit ? { culprit: true } : {})),
+      ...laneLineage(rows, pull, STATES[run]),
     });
+  };
+  for (const open of trains) {
+    await laneOf(open);
   }
   const riding = new Set(rode);
   const trainPull = trains.find(({ head }) => head === TRAIN_BRANCH);
-  const leftOut = new Set(leftOutHeads((trainPull && details.get(trainPull.number)?.body) ?? ''));
+  const leftOut = leftOutReasons(trains, rows, leftOutHeads((trainPull && details.get(trainPull.number)?.body) ?? ''));
   const regular = new Set(
     await regularTrainPulls(
       cwd,
