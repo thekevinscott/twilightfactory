@@ -12,6 +12,7 @@ export const breaksList = breaks => {
     return '';
   }
   const rows = BREAKS.map(([kind, label]) => `<div data-kind="${kind}"><dt>${label}</dt><dd>${Number(breaks[kind])}</dd></div>`);
-  const period = `<span class="period">${escapeHtml(`last ${Number(breaks.hours)}h`)}</span>`;
+  const hours = `last ${Number(breaks.hours)}h`;
+  const period = `<span class="period">${escapeHtml(hours)}</span>`;
   return `<div class="breaks">${period}<dl>${rows.join('')}</dl></div>`;
 };
