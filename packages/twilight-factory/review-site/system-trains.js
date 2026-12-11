@@ -1,0 +1,124 @@
+import { escapeHtml } from '/html.js';
+import { link, numbered, span } from './system-html.js';
+
+// The system tab's train cards: each lane, its lineage, and the splits drawn inside the train they came from (#2941).
+
+const builtAt = at => (at ? span('built', new Date(at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })) : '');
+
+// One build of a train's chain: its branch and pull request, when it was built, how it ended and what it became.
+const build = ({ branch, number, builtAt: at, members, result, run, became }) => {
+  const parts = [branch ? span('branch', branch) : '', number ? span('pull', numbered(number)) : '', builtAt(at)];
+  parts.push(run ? link(run.url, escapeHtml(`${result}, run ${run.id}`), 'result') : span('result', result));
+  if (members.length > 0) {
+    parts.push(span('members', members.map(numbered).join(' ')));
+  }
+  if (became.length > 0) {
+    parts.push(span('became', `became ${became.join(', ')}`));
+  }
+  return `<li>${parts.filter(Boolean).join(' ')}</li>`;
+};
+
+// The open lane each recorded build is now: the last build on its branch, so an older build of a rebuilt train isn't it.
+const laneOfNode = (node, byBranch) => (node.branch && node.splits.every(({ branch }) => branch !== node.branch) ? byBranch.get(node.branch) : undefined);
+
+// What the tree says about one build: the open lane's number, state and culprit when the build is that lane's.
+const nodeFacts = (node, byBranch) => {
+  const open = laneOfNode(node, byBranch);
+  return {
+    number: open?.number ?? node.number,
+    result: node.result ?? open?.state,
+    culprit: node.culprit ?? open?.riders.find(rider => rider.culprit)?.number,
+  };
+};
+
+const dataOf = (branch, number) => [branch ? ` data-branch="${escapeHtml(branch)}"` : '', number ? ` data-pull="${number}"` : ''].join('');
+
+const spanIf = (name, text) => (text ? span(name, text) : '');
+
+// A train's whole lineage: each build, the splits under it, how each ended and its culprit (#2941).
+const treeNode = byBranch => node => {
+  const { number, result, culprit } = nodeFacts(node, byBranch);
+  const parts = [
+    spanIf('branch', node.branch),
+    spanIf('pull', number && numbered(number)),
+    spanIf('result', result),
+    node.run ? link(node.run.url, escapeHtml(`run ${node.run.id}`), 'run') : '',
+    spanIf('culprit', culprit && `culprit ${numbered(culprit)}`),
+  ];
+  const under = node.splits.length > 0 ? `<ol>${node.splits.map(treeNode(byBranch)).join('')}</ol>` : '';
+  return `<li${dataOf(node.branch, number)}>${parts.filter(Boolean).join(' ')}${under}</li>`;
+};
+
+const treeOf = (tree, byBranch) => `<ol class="tree">${treeNode(byBranch)(tree)}</ol>`;
+
+// Where a train came from, one line; opening it shows the chain from the first batch, who was left out (#2720), and
+// the whole lineage (#2941).
+const lineageOf = ({ origin, chain, leftOut, tree }, byBranch) => {
+  const leftLine = ({ number, why }) => {
+    const reason = span('why', `left out: ${why}`);
+    return `<li>${span('pull', numbered(number))} ${reason}</li>`;
+  };
+  const left = leftOut.map(leftLine).join('');
+  const rest = [
+    `<ol class="chain">${chain.map(build).join('')}</ol>`,
+    left ? `<ul class="left-out">${left}</ul>` : '',
+    tree ? treeOf(tree, byBranch) : '',
+  ].join('');
+  return `<details class="lineage"><summary>${span('origin', origin)}</summary>${rest}</details>`;
+};
+
+// What a running train's run is doing, else how it ended (#2574).
+// It links the running job, else the run (#2724). The trains split from it draw inside it (#2941).
+const lane = (byBranch, nested, ridersOf) => {
+  const draw = ({ branch, number, url, state, doing, runUrl, riders, lineage }) => {
+    const shown = span('state', doing ?? state);
+    const run = runUrl ? link(runUrl, shown, 'run') : `<span class="run">${shown}</span>`;
+    const header = [link(url, escapeHtml(branch), 'branch'), span('pull', numbered(number)), run].join(' ');
+    const body = ridersOf(riders);
+    const from = lineage ? lineageOf(lineage, byBranch) : '';
+    const inside = nested.get(number) ?? [];
+    const splits = inside.length > 0 ? `<div class="splits">${inside.map(draw).join('')}</div>` : '';
+    return `<section class="lane" data-branch="${escapeHtml(branch)}" data-pull="${number}" data-state="${escapeHtml(state)}"><header>${header}</header>${from}${body}${splits}</section>`;
+  };
+  return draw;
+};
+
+// A closed train whose splits are still open: a card of its own around them, whose header opens its lineage (#2941).
+const family = (root, members, byBranch, draw) => {
+  const { tree } = members[0].lineage;
+  const parts = [root.branch ? span('branch', root.branch) : '', root.number ? span('pull', numbered(root.number)) : '', span('result', root.result)];
+  const summary = `<summary>${parts.filter(Boolean).join(' ')}</summary>`;
+  const lineage = `<details class="lineage">${summary}${tree ? treeOf(tree, byBranch) : ''}</details>`;
+  return `<section class="family" data-pull="${root.number}">${lineage}<div class="splits">${members.map(draw).join('')}</div></section>`;
+};
+
+// The failed trains a lane was split from, oldest first, by tf's lineage records (#2720). A split's pull request opens
+// after its train's, so a lane never nests in itself.
+const splitFrom = ({ number, lineage }) => (lineage?.chain ?? []).slice(0, -1).filter(each => each.result === 'failed' && each.number && each.number < number);
+
+// Each lane drawn inside the nearest open train it was split from, else in a card for the first train it came from.
+export const trainsOf = (lanes, ridersOf) => {
+  const byBranch = new Map(lanes.map(each => [each.branch, each]));
+  const open = new Set(lanes.map(({ number }) => number));
+  const nested = new Map();
+  const families = new Map();
+  const top = [];
+  for (const one of lanes) {
+    const from = splitFrom(one);
+    const host = from.toReversed().find(each => open.has(each.number));
+    const add = (map, key, value) => map.set(key, [...(map.get(key) ?? []), value]);
+    if (host) {
+      add(nested, host.number, one);
+    } else if (from.length > 0) {
+      const [root] = from;
+      if (!families.has(root.number)) {
+        top.push({ root });
+      }
+      add(families, root.number, one);
+    } else {
+      top.push({ one });
+    }
+  }
+  const draw = lane(byBranch, nested, ridersOf);
+  return top.map(({ one, root }) => (root ? family(root, families.get(root.number), byBranch, draw) : draw(one))).join('');
+};

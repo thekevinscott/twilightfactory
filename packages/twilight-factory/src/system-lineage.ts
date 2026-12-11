@@ -14,10 +14,23 @@ export interface SystemBuild {
   became: string[];
 }
 
+// One build in a train's whole lineage, from its first build down through each rebuild and split (#2941).
+export interface SystemTrainNode {
+  branch?: string;
+  number?: number;
+  members: number[];
+  result?: string;
+  run?: { id: number; url: string };
+  // The pull request held as the culprit at this build's failed head.
+  culprit?: number;
+  splits: SystemTrainNode[];
+}
+
 export interface SystemLineage {
   origin: string;
   chain: SystemBuild[];
   leftOut: { number: number; why: string }[];
+  tree: SystemTrainNode;
 }
 
 const runUrl = (pullUrl: string, id: number) => pullUrl.replace(/\/pull\/\d+$/, `/actions/runs/${id}`);
@@ -35,6 +48,34 @@ const originOf = (first: TrainRow) => {
     return `fork of #${first.members[0] ?? ''}`;
   }
   return 'started fresh from main';
+};
+
+// Every build that came from `sha`, as recorded; a hold reuses the failed head's sha, so it names a culprit instead.
+const treeOf = (rows: TrainRow[], sha: string, url: string, seen: Set<string>): SystemTrainNode => {
+  seen.add(sha);
+  const row = rows.find(each => each.sha === sha && each.trigger !== 'hold');
+  const from = rows.filter(each => each.parentSha === sha);
+  const held = from.find(({ trigger }) => trigger === 'hold');
+  const children = from.filter(each => each.trigger !== 'hold' && !seen.has(each.sha));
+  const failed = held || children.some(({ trigger }) => trigger === 'split');
+  const rebuilt = children.some(({ trigger }) => trigger === 'rebuild');
+  const run = from.find(({ parentRun }) => parentRun !== null)?.parentRun;
+  const number = row ? row.pullRequest : (from.find(({ parentPullRequest }) => parentPullRequest !== null)?.parentPullRequest ?? null);
+  let result: string | undefined;
+  if (failed) {
+    result = 'failed';
+  } else if (rebuilt) {
+    result = 'rebuilt';
+  }
+  return {
+    ...(row ? { branch: row.branch } : {}),
+    ...(number === null ? {} : { number }),
+    members: row?.members ?? [],
+    ...(result ? { result } : {}),
+    ...(run ? { run: { id: run, url: runUrl(url, run) } } : {}),
+    ...(held?.members[0] === undefined ? {} : { culprit: held.members[0] }),
+    splits: children.map(child => treeOf(rows, child.sha, url, seen)),
+  };
 };
 
 // The lane's build and the ones it came from, read from tf's lineage records; none when tf didn't record the build.
@@ -57,6 +98,7 @@ export const lineageOf = (rows: TrainRow[], open: gh.OpenPull, state: string): S
   const chain: SystemBuild[] = [{ ...build(own, state), number: open.number }];
   let first = own;
   let child = own;
+  let top = own.sha;
   const seen = new Set([own.sha]);
   while (child.parentSha && !seen.has(child.parentSha)) {
     const { parentSha } = child;
@@ -64,6 +106,7 @@ export const lineageOf = (rows: TrainRow[], open: gh.OpenPull, state: string): S
     const result = child.trigger === 'rebuild' ? 'rebuilt' : 'failed';
     const parent = rows.find(row => row.sha === parentSha && row.trigger !== 'hold');
     if (!parent) {
+      top = parentSha;
       chain.unshift({
         ...(child.parentPullRequest === null ? {} : { number: child.parentPullRequest }),
         members: [],
@@ -73,6 +116,7 @@ export const lineageOf = (rows: TrainRow[], open: gh.OpenPull, state: string): S
       });
       break;
     }
+    top = parent.sha;
     chain.unshift(build(parent, result, child));
     if (child.trigger === 'rebuild') {
       first = parent;
@@ -83,6 +127,7 @@ export const lineageOf = (rows: TrainRow[], open: gh.OpenPull, state: string): S
     origin: originOf(first),
     chain,
     leftOut: own.leftOut.map(({ number, why }) => ({ number, why })),
+    tree: treeOf(rows, top, open.url, new Set()),
   };
 };
 

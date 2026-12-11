@@ -2,11 +2,12 @@ import { escapeHtml } from '/html.js';
 import { runCountdowns, tickCountdowns } from './countdown.js';
 import { mountPicking } from './system-drag.js';
 import { empty } from './system-html.js';
-import { cells, issueCell, lane, WAITING } from './system-lanes.js';
+import { cells, issueCell, ridersOf, WAITING } from './system-lanes.js';
 import { mainCard } from './system-main.js';
 import { animate, snapshot, still } from './system-motion.js';
 import { redraw } from './system-redraw.js';
 import { followSystem, readSystem } from './system-stream.js';
+import { trainsOf } from './system-trains.js';
 
 const NO_TRAIN = 'No train is open.';
 
@@ -30,7 +31,7 @@ const startTrain = (apart, { asked = false, runnersFull = false } = {}) => {
 
 // Columns are placed by the stylesheet: working, queued, trains, main left to right (#2210, #2568).
 export const systemView = ({ lanes, apart, working = [], nextTrain, main, breaks }) => {
-  const trains = lanes.length > 0 ? lanes.map(lane).join('') : empty(NO_TRAIN);
+  const trains = lanes.length > 0 ? trainsOf(lanes, ridersOf) : empty(NO_TRAIN);
   const queue = apart.length > 0 ? `<section class="apart" aria-label="Queued">${startTrain(apart, nextTrain)}${cells(apart)}</section>` : '';
   const shown = [`<div class="trains">${trains}</div>`, `<div class="queue">${queue}</div>`];
   if (working.length > 0) {
