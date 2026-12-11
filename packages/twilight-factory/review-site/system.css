@@ -31,7 +31,7 @@
     inset: 0;
     display: grid;
     grid-template-areas: "queued trains main";
-    grid-template-columns: auto minmax(0, 1fr) 8rem;
+    grid-template-columns: auto minmax(0, 1fr) minmax(8rem, max-content);
     grid-template-rows: minmax(0, 1fr);
     align-items: start;
     gap: 1.25rem;
@@ -161,12 +161,68 @@
     font: 0.9rem var(--mono);
   }
 
+  /* What `tf throughput` prints, one row per day (#2826). */
+  .main .throughput {
+    margin-inline: 1rem;
+    border-collapse: collapse;
+    font: 0.75rem var(--mono);
+  }
+
+  .main .throughput th {
+    color: var(--muted);
+    font-weight: 400;
+  }
+
+  .main .throughput :is(th, td) {
+    padding-block: 0.15rem;
+    padding-inline: 0.4rem;
+    text-align: end;
+  }
+
+  .main .throughput :is(th, td):first-child {
+    padding-inline-start: 0;
+    text-align: start;
+  }
+
   .main h2 {
     margin: 0;
     padding-block: 0.5rem;
     padding-inline: 1rem;
     color: var(--muted);
     font: 0.9rem var(--mono);
+  }
+
+  .main .breaks {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0;
+    padding-block: 0.75rem;
+    padding-inline: 1rem;
+    font: 0.75rem var(--mono);
+  }
+
+  .main .breaks .period {
+    color: var(--muted);
+  }
+
+  .main .breaks div {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .main .breaks dl {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0;
+  }
+
+  .main .breaks dt {
+    color: var(--muted);
+  }
+
+  .main .breaks dd {
+    margin: 0;
   }
 
   .riders {
