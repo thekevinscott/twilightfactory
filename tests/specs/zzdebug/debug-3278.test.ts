@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { type Browser, chromium } from 'playwright-core';
-import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { afterAll, beforeAll, describe, onTestFinished, test } from 'vitest';
 
 let browser: Browser;
 let workers: Worker[] = [];
@@ -88,7 +88,7 @@ describe('debug 3278', () => {
       const results = await Promise.all(Array.from({ length: 6 }, (_, j) => one(j % 2 === 0)));
       const summary = results.map(({ github, printed, pane }) => `${github ? 'gh' : 'plain'} printed ${printed} pane ${pane}`);
       const slow = results.filter(({ pane }) => pane < 0 || pane > 3000).flatMap(({ log }) => ['---'].concat(log));
-      expect([...summary, ...slow].join('\n')).toBe('');
+      throw new Error([...slow, ...summary].join('\n'));
     },
     120_000,
   );
