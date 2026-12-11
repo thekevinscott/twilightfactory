@@ -113,6 +113,65 @@ for (const file of process.argv.slice(1)) {
   console.log(JSON.stringify({ hash: path.basename(path.dirname(file)), name: path.basename(file) }));
 }"'''
 
+# Each GitHub Actions run tf hears of from gh, .tf/runs/<id>.json (#2688). `workflow` is its file's name, such as
+# `train-tests.yml`; `pull_requests` the numbers GitHub links it to, as a JSON array for json_each. `ended` is when GitHub
+# last touched a finished run, null while it runs.
+[[table]]
+name = "runs"
+ddl = "CREATE TABLE runs (id INTEGER PRIMARY KEY, workflow TEXT, name TEXT, title TEXT, event TEXT, branch TEXT, sha TEXT, status TEXT, conclusion TEXT, attempt INTEGER, pull_requests TEXT, created TEXT, started TEXT, ended TEXT, url TEXT)"
+glob = "../.tf/runs/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let run;
+  try { run = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Number.isInteger(run?.id)) { continue; }
+  const text = value => (typeof value === 'string' ? value : null);
+  console.log(JSON.stringify({
+    id: run.id, workflow: text(run.workflow), name: text(run.name), title: text(run.title), event: text(run.event),
+    branch: text(run.branch), sha: text(run.sha), status: text(run.status), conclusion: text(run.conclusion),
+    attempt: Number.isInteger(run.attempt) ? run.attempt : null,
+    pull_requests: JSON.stringify(Array.isArray(run.pullRequests) ? run.pullRequests : []),
+    created: text(run.createdAt), started: text(run.startedAt), ended: run.status === 'completed' ? text(run.updatedAt) : null, url: text(run.url),
+  }));
+}"'''
+
+# Each job of a finished run's latest attempt. A failed one has `step`, the step it failed in, and `error`, the log line
+# that says why its tests never ran, when they didn't.
+[[table]]
+name = "run_jobs"
+ddl = "CREATE TABLE run_jobs (run INTEGER, id INTEGER, name TEXT, status TEXT, conclusion TEXT, started TEXT, ended TEXT, step TEXT, error TEXT, PRIMARY KEY (run, id))"
+glob = "../.tf/runs/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let run;
+  try { run = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Number.isInteger(run?.id) || !Array.isArray(run.jobs)) { continue; }
+  const text = value => (typeof value === 'string' && value !== '' ? value : null);
+  for (const job of run.jobs) {
+    console.log(JSON.stringify({
+      run: run.id, id: job.id, name: text(job.name), status: text(job.status), conclusion: text(job.conclusion),
+      started: text(job.startedAt), ended: text(job.completedAt), step: text(job.step), error: text(job.error),
+    }));
+  }
+}"'''
+
+# Each failing test a finished run's failed jobs name in their logs, with its message, as vitest prints them.
+[[table]]
+name = "run_failures"
+ddl = "CREATE TABLE run_failures (run INTEGER, job TEXT, test TEXT, message TEXT)"
+glob = "../.tf/runs/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let run;
+  try { run = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Number.isInteger(run?.id) || !Array.isArray(run.jobs)) { continue; }
+  for (const job of run.jobs) {
+    for (const failure of Array.isArray(job.failures) ? job.failures : []) {
+      console.log(JSON.stringify({ run: run.id, job: job.name, test: failure.test, message: failure.message }));
+    }
+  }
+}"'''
+
 # A copy of each issue tf hears of from GitHub, .twilightfactory/issues/<number>.json, written from gh's events (#2659).
 # No machine reads it. `labels` is a JSON array. A file with no title holds only comments and gives no row.
 [[table]]

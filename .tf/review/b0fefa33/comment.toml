@@ -1,0 +1,14 @@
+target = "file"
+commit = "f94111df5"
+file = "packages/twilight-factory/mod/hooks/register.tsx"
+line = 63
+column = 1
+level = 3
+comment = """
+Changed: In tf's review view, copy link shows from the moment the view opens, and left and right move the ring between back and copy link.
+Why: The train failed because Enter after the link appeared no longer went back, and Right from back reached nothing (#2736).
+Risk: Before the link loads, copy link shows but does nothing. The row is now drawn in plain order instead of reversed, which an earlier change chose without a stated reason.
+Check: That Enter on back closes the review and Right then Enter on copy link copies it.
+"""
+source = "pr #2744"
+created = 2026-12-10T22:28:50Z

@@ -155,6 +155,7 @@ export const fileIssue = async (github: Octokit, repo: string, run: Run): Promis
 };
 
 export {
+  cancelRun,
   duration,
   headRun,
   isRed,
@@ -211,4 +212,4 @@ export type { Issue, IssueComment, LabeledIssue } from './issue-watchers.js';
 export type { PullRequestHead } from './pull-request-head-watchers.js';
 export type { SubIssueChange } from './sub-issues.js';
 export * from './train-rules.js';
-export { CI_WORKFLOWS, type CiActivity, type RunsValues } from './runs-watcher.js';
+export { type ActionsRun, CI_WORKFLOWS, type CiActivity, type RunsValues } from './runs-watcher.js';

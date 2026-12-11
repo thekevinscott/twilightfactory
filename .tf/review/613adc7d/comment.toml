@@ -1,0 +1,14 @@
+target = "file"
+commit = "c70979b38"
+file = "tests/specs/twilight-factory/review/review-site-system.test.ts"
+line = 1
+column = 1
+level = 3
+comment = """
+Changed: The checks that a train lane links its running job, or its run, now sit inside two existing system-tab tests instead of a test of their own.
+Why: Merging main brought gh's train watch (#2595), and with both tests the spec file went over the 300-line lint cap.
+Risk: The run-link check now rides on tests about other things (#1926, #2595), so a failure there names a different test.
+Check: Nothing, for the record.
+"""
+source = "pr #2729"
+created = 2026-12-10T21:43:06Z

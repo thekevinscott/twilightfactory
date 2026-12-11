@@ -5,11 +5,10 @@ import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
-import { afterEach, expect } from 'vitest';
+import { afterEach, expect, vi } from 'vitest';
 import { startClaude, stubBin } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -20,14 +19,6 @@ afterEach(() => {
     child.kill('SIGKILL');
   }
 });
-
-const answered = async (ready: () => boolean, tries = 150): Promise<void> => {
-  if (tries === 0 || ready()) {
-    return;
-  }
-  await sleep(100);
-  return answered(ready, tries - 1);
-};
 
 // tf's loop, which the stub systemd-run never starts, answering before a Claude Code session starts beside
 // it. `others` are the pids of sessions already open in the repository.
@@ -44,7 +35,14 @@ const startWithLoop = async (terminal: Parameters<typeof startClaude>[0], others
   };
   const loopEnv = { ...process.env, ...env, PATH: `${stubBin()}:${process.env.PATH}` };
   loops.push(spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: loopEnv, stdio: 'ignore' }));
-  await answered(() => spawnSync(cli[0], [...cli.slice(1), 'active', '--json'], { cwd, env: loopEnv }).status === 0);
+  await vi.waitFor(
+    () => {
+      if (spawnSync(cli[0], [...cli.slice(1), 'active', '--json'], { cwd, env: loopEnv }).status !== 0) {
+        throw new Error('the loop does not answer yet');
+      }
+    },
+    { timeout: 15_000 },
+  );
   const term = startClaude(terminal, { mod, env, cols: 160, cwd });
   await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 15_000 });
   return term;

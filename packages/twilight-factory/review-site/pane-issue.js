@@ -14,14 +14,14 @@ const empty = text => `<p class="empty">${escapeHtml(text)}</p>`;
 
 const refusal = text => `<p class="start-failure">${escapeHtml(text)}</p>`;
 
-const viewHtml = (detail, issues, live, failure, refused) => {
+const viewHtml = (detail, issues, live, failure, refused, machine) => {
   if (failure) {
     return empty(failure);
   }
   if (!detail) {
     return empty(LOADING);
   }
-  const view = issueView(detail, issues, live);
+  const view = issueView(detail, issues, live, machine);
   return refused ? view.replace('</nav>', `</nav>${refusal(refused)}`) : view;
 };
 
@@ -38,20 +38,28 @@ const answered = async answer => {
 export const issueSlot = ({ changed }) => {
   let opened;
   let detail;
+  let machine;
   let failure;
   let refused;
   let asked;
   const read = async number => {
-    const answer = await fetch(`/api/issue?number=${number}`)
-      .then(answered)
-      .then(
-        body => ({ body }),
-        () => ({ failed: READ_FAILED }),
-      );
+    // A loop that runs no machine for the issue answers none, and the view goes without its diagram.
+    const [answer, held] = await Promise.all([
+      fetch(`/api/issue?number=${number}`)
+        .then(answered)
+        .then(
+          body => ({ body }),
+          () => ({ failed: READ_FAILED }),
+        ),
+      fetch(`/api/machine?number=${number}`)
+        .then(answered)
+        .catch(() => undefined),
+    ]);
     if (opened !== number) {
       return;
     }
     detail = answer.body ?? detail;
+    machine = held ?? machine;
     failure = answer.body ? undefined : answer.failed;
     changed();
   };
@@ -79,6 +87,7 @@ export const issueSlot = ({ changed }) => {
     open: number => {
       opened = number;
       detail = undefined;
+      machine = undefined;
       failure = undefined;
       refused = undefined;
       asked = undefined;
@@ -94,7 +103,7 @@ export const issueSlot = ({ changed }) => {
       // The mod's spawn runs after the loop accepts a start, so its refusal arrives later, on the issue's row (#2395).
       const spawnRefused = rowsOf(issues).find(({ number }) => number === opened)?.refusal;
       const shownRefusal = refused ?? (spawnRefused ? startFailed(opened, spawnRefused.kind) : undefined);
-      put(`<hr class="rule" /><div class="issue-view">${viewHtml(detail, issues, live, failure, shownRefusal)}</div>`);
+      put(`<hr class="rule" /><div class="issue-view">${viewHtml(detail, issues, live, failure, shownRefusal, machine)}</div>`);
       const button = list.querySelector('[data-start]');
       if (button && asked && button.textContent !== asked) {
         button.disabled = true;

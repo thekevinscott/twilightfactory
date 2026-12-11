@@ -208,10 +208,8 @@ program
 program
   .command('run')
   .description("run tf's loop with no screen, printing what it does")
-  .action(async () => {
-    const { run } = await import('./run.js');
-    run(process.cwd());
-  });
+  .option('--ticks', 'also print tick: <machine> <n> each time a machine finishes a tick')
+  .action(async ({ ticks }: { ticks?: boolean }) => (await import('./run.js')).run(process.cwd(), { ticks }));
 
 // The mod starts tf's loop when Claude Code opens (#545).
 // Installed in local scope, read in place from its folder, so a session resumed outside tf keeps it (#872).
