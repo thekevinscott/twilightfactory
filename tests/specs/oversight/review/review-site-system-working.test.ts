@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { RECORDS_OPERATION, recordsFromDetails } from '../../../pull-request-records.ts';
 
 const WAIT_MS = 20_000;
 const REPO = 'thekevinscott/twilightfactory';
@@ -88,22 +89,22 @@ const setUp = () => {
     const repo = `repos/${REPO}`;
     write(dir, `${repo}/issues.json`, [issue(30, 'Show working issues')]);
     write(dir, `${repo}/issues/30/comments.json`, []);
-    write(dir, `${repo}/pulls.json`, opened ? [pull(31, 'Show working issues', 'issue-30', head)] : []);
-    write(dir, 'graphql#PullRequestDetails.json', {
-      data: {
-        repository: opened
-          ? {
-              pr31: {
-                number: 31,
-                title: 'Show working issues',
-                body: 'Fixes #30',
-                mergeable: 'MERGEABLE',
-                closingIssuesReferences: { nodes: [{ number: 30 }] },
-              },
-            }
-          : {},
-      },
-    });
+    const pulls = opened ? [pull(31, 'Show working issues', 'issue-30', head)] : [];
+    write(dir, `${repo}/pulls.json`, pulls);
+    const details = opened
+      ? {
+          pr31: {
+            number: 31,
+            title: 'Show working issues',
+            body: 'Fixes #30',
+            mergeable: 'MERGEABLE',
+            closingIssuesReferences: { nodes: [{ number: 30 }] },
+          },
+        }
+      : {};
+    write(dir, 'graphql#PullRequestDetails.json', { data: { repository: details } });
+    // The system tab reads them, and the issue, from tf's store, which these reads fill (#3390).
+    write(dir, `${RECORDS_OPERATION}.json`, recordsFromDetails(REPO, pulls, details));
     return dir;
   };
   return { cwd, fixture };

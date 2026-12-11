@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { RECORDS_OPERATION, recordsFromDetails } from '../../../pull-request-records.ts';
 
 const WAIT_MS = 20_000;
 const REPO = 'thekevinscott/twilightfactory';
@@ -111,10 +112,11 @@ const setUp = () => {
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-place-in-line-fixture-'));
   const repo = `repos/${REPO}`;
-  write(dir, `${repo}/pulls.json`, [
+  const pulls = [
     ...Object.entries(riders).map(([number, sha]) => pull(Number(number), `Rider ${number}`, `issue-${number}`, sha)),
     ...Object.entries(trains).map(([branch, { number, sha }]) => pull(number, `Train ${branch}`, branch, sha)),
-  ]);
+  ];
+  write(dir, `${repo}/pulls.json`, pulls);
   const details = Object.fromEntries([
     ...Object.keys(riders).map(number => [
       `pr${number}`,
@@ -132,6 +134,8 @@ const setUp = () => {
     ]),
   ]);
   write(dir, 'graphql#PullRequestDetails.json', { data: { repository: details } });
+  // The system tab reads them from tf's store, which this query fills (#3390).
+  write(dir, `${RECORDS_OPERATION}.json`, recordsFromDetails(REPO, pulls, details));
   const runs: [keyof typeof trains, string, number][] = [
     ['train', 'queued', 5],
     ['split-30-a', 'queued', 10],
