@@ -111,7 +111,7 @@ test('The review chat takes a message from the keyed link, a reload, a bookmark 
         await sleep(500);
         return session.sent().includes('After a restart.');
       },
-      { timeout: 30_000, intervals: [1000] },
+      { timeout: 30_000 },
     )
     .toBe(true);
 }, 90_000);

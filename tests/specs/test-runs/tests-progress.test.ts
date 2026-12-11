@@ -93,7 +93,7 @@ describe('The tests job reports its progress as a check run (#1025)', () => {
     const poster = createPoster({
       env,
       fetch,
-      log: line => {
+      log: (line: string) => {
         lines.push(line);
       },
       now: () => 0,
