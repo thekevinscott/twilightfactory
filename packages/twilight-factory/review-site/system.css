@@ -58,9 +58,28 @@
     overflow: hidden;
   }
 
-  /* Queued circles float in one column with no card around them (#2573). */
-  .apart {
+  /* Queued circles float in one column with no card around them (#2573), under the button that starts a train (#2732). */
+  .queue {
+    display: flex;
     grid-area: queued;
+    flex-direction: column;
+    gap: 1rem;
+    max-inline-size: 9rem;
+  }
+
+  .ask-train button {
+    font: 0.8rem var(--mono);
+  }
+
+  .ask-train button:disabled {
+    cursor: default;
+    opacity: 0.4;
+  }
+
+  .ask-train .why {
+    margin-block: 0.4rem 0;
+    color: var(--muted);
+    font-size: 0.75rem;
   }
 
   /* A goal line the queue and trains move toward (#2628): green while main passes or tests run, red otherwise (#2630). */

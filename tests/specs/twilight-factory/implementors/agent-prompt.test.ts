@@ -6,21 +6,12 @@ import { type ChildProcess, execFile, spawn, spawnSync } from 'node:child_proces
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, test } from 'vitest';
 import { stubBin } from '../../../claude-code.ts';
 
 const FIXTURE = 'agent-prompt';
 const slow = { TF_WATCH_MS: '600000', TF_REFRESH_MS: '600000', TF_POLL_MS: '600000' };
-
-const answered = async (ready: () => boolean, tries = 150): Promise<void> => {
-  if (tries === 0 || ready()) {
-    return;
-  }
-  await sleep(100);
-  return answered(ready, tries - 1);
-};
 
 const started: ChildProcess[] = [];
 afterEach(() => {
@@ -43,7 +34,8 @@ const prompt = async (kind: 'issue' | 'pr', number: number) => {
   };
   started.push(spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...shared, ...proxyEnv(FIXTURE, loopLog) }, stdio: 'ignore' }));
   const env = { ...shared, ...proxyEnv(FIXTURE, commandLog) };
-  await answered(() => spawnSync(cli[0], [...cli.slice(1), 'active', '--json'], { cwd, env }).status === 0);
+  // biome-ignore lint/suspicious/noMisplacedAssertion: called only from inside tests.
+  await expect.poll(() => spawnSync(cli[0], [...cli.slice(1), 'active', '--json'], { cwd, env }).status, { timeout: 15_000, interval: 50 }).toBe(0);
   const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'prompt', kind, String(number)], { cwd, env, encoding: 'utf8' });
   return stdout;
 };

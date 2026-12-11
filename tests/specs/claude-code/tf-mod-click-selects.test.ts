@@ -1,5 +1,4 @@
 /** A click on an issue row selects it without opening it (#873). */
-import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -18,10 +17,9 @@ const holdsFocus = (term: Term, text: string) => () => {
 };
 
 // A plain left click, press then release, on the first cell of `text`.
-const click = async (term: Term, text: string) => {
+const click = (term: Term, text: string) => {
   const [{ row, col }] = term.getByText(text).cells;
   term.write(`\x1b[<0;${col + 1};${row + 1}M`);
-  await sleep(150);
   term.write(`\x1b[<0;${col + 1};${row + 1}m`);
 };
 
@@ -40,12 +38,14 @@ test('A click on an issue row moves the ring to it and stays on the list', async
   term.write('\t');
   await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
   await clickable(seenAt);
-  await click(term, '#90 A plain issue');
+  click(term, '#90 A plain issue');
   await expect.poll(holdsFocus(term, '#90 A plain issue')).toBe(true);
-  // An opened issue loads its detail first; give it the time it takes to draw.
-  await sleep(2000);
+  // An opened issue would take the list off the pane, so Up and back on the list's rows show the click opened nothing.
+  term.write('\x1b[A');
+  await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
+  term.write('\x1b[B');
+  await expect.poll(holdsFocus(term, '#90 A plain issue')).toBe(true);
   expect(term.getByText('Esc back').cells).toEqual([]);
-  expect(holdsFocus(term, '#90 A plain issue')()).toBe(true);
   term.write('\r');
   await expectTerminal(term.getByText('Esc back')).toBeVisible({ timeout: 15_000 });
 });
