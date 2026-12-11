@@ -1,0 +1,14 @@
+target = "file"
+commit = "eca4c614"
+file = "packages/twilight-factory/src/machine-states.ts"
+line = 1
+column = 1
+level = 0
+comment = """
+Changed: tf's loop now keeps each machine's last decision, its state and inputs, in memory and streams them on /api/machines.
+Why: The live state-diagram view needs the whole system's state on connect and after each change (#2533).
+Risk: It touches the no-stored-state rule. Nothing reads it to decide and a restart refills it on the first ticks, but a machine that stops ticking leaves its last entry showing until its issue closes or its pull request leaves the open list.
+Check: That holding this in memory for display is fine, and that the view shows no stale agents or scheduled agents over a long run.
+"""
+source = "issue #2533"
+created = 2026-12-10T19:56:55Z

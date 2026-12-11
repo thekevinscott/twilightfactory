@@ -1,7 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import * as gh from 'twilight-gh';
-import { timing } from './config.js';
+import type * as gh from 'twilight-gh';
 
 // Every Actions run gh hears of, one file each for dirsql's runs tables (#2688). Derived from GitHub, so ignored by git.
 export const RUNS_DIR = path.join('.tf', 'runs');
@@ -35,28 +34,9 @@ const writer = (cwd: string) => {
   };
 };
 
-// A GH of its own, polled at tf's slow interval, whose failures stay quiet: the copy is for queries, and nothing in tf
-// waits on it. A failed read is tried again on the next poll, and a failed write on the run's next change. `also` listens
-// on the same GH, so its runs events cost no second read of the runs list (#2816).
-export const syncRuns = (github: ReturnType<typeof gh.client>, repo: string, cwd: string, also?: (events: gh.GH) => () => void) => {
-  let stop: (() => void) | undefined;
-  let stopped = false;
-  void timing(cwd).then(({ poll }) => {
-    if (stopped) {
-      return;
-    }
-    const events = new gh.GH({ github, repo, interval: poll, onError: () => undefined });
-    const write = writer(cwd);
-    const off = events.on('runs.run', ({ data }) => write(data));
-    const offAlso = also?.(events);
-    stop = () => {
-      off();
-      offAlso?.();
-      void events.stop();
-    };
-  });
-  return () => {
-    stopped = true;
-    stop?.();
-  };
+// On the runs list's GH, which `tf test` shares. A failed read is tried again on the next poll, and a failed write on
+// the run's next change.
+export const syncRuns = (events: Pick<gh.GH, 'on'>, cwd: string) => {
+  const write = writer(cwd);
+  return events.on('runs.run', ({ data }) => write(data));
 };
