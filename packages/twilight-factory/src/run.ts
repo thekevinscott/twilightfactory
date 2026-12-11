@@ -199,8 +199,8 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       return () => noticeListeners.delete(listener);
     },
     system: async () => {
-      const [{ github, repo, main, trainRun, finishedTrainRuns }, { github: held }] = await Promise.all([core.heldGitHub('first'), core.heldGitHub()]);
-      return (await import('./system-view.js')).systemView(cwd, github, repo, main, held, trainRun, finishedTrainRuns);
+      const [{ github, repo, main, trainRun }, { github: held }] = await Promise.all([core.heldGitHub('first'), core.heldGitHub()]);
+      return (await import('./system-view.js')).systemView(cwd, github, repo, main, held, trainRun);
     },
     systemChanges: onRan,
   };
