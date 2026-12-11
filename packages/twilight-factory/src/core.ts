@@ -276,7 +276,19 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
             onError,
             conflicts,
             closed,
-            { hub, watch: every, poll, refresh, github: clientFor(token) },
+            {
+              hub,
+              watch: every,
+              poll,
+              refresh,
+              github: clientFor(token),
+              // The machines that read the open pull requests rerun once the copy holds what GitHub's list changed to.
+              // A closed one reruns them all, folded into one run (#3403).
+              onRecord: record => {
+                void pullRequest(record.state === 'open' ? record.number : undefined);
+                void train();
+              },
+            },
             number => void pullRequest(number),
             comment => addComment(pullRequestComments, comment),
             facts,

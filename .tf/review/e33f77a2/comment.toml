@@ -1,0 +1,11 @@
+target = "pr"
+commit = "86515dac6"
+level = 0
+comment = """
+Changed: tf now reads a failed job's annotations, and whether a cancelled run hit its job timeout, from its local copy of the runs instead of asking GitHub. Only the main watch still asks GitHub about timeouts, as part of gh's own reads.
+Why: #3394 moves job annotations into the local copy, under #3273.
+Risk: It adds the annotations to the copy of the runs tf keeps on disk, a new table in it. Runs copied before this change have no annotations, and screens that never open the copy (the Pi tools and `tf release` run outside the loop) now show a timed-out run as cancelled. A culprit or fixer started before gh copies a just-ended run gets its failed jobs without annotations.
+Check: That a fixer issue or culprit task still shows its failed jobs' annotations after a real failure.
+"""
+source = "issue #3394"
+created = 2026-12-11T17:38:55Z

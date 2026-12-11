@@ -1,0 +1,14 @@
+target = "file"
+commit = "74b6e5a1"
+file = "packages/gh/src/pull-request-records.ts"
+line = 1
+column = 1
+level = 2
+comment = """
+Changed: tf checks GitHub's open pull request list every few seconds for its copy on disk, and reads the pull requests again as soon as that list changes. With no change it still reads them every 5 minutes.
+Why: The pull-request and train machines are to decide from the copy (#3386), and a copy up to 5 minutes old would miss new pull requests or act on closed ones (#3403).
+Risk: The open list read shares its cache with the one tf already polls, so an unchanged list costs nothing, but each change now costs one GraphQL query. Changes the open list doesn't show, such as a comment on a closed pull request, still wait up to 5 minutes.
+Check: That GraphQL rate limit use stays flat once #3386 lands.
+"""
+source = "issue #3403"
+created = 2026-12-11T17:36:53Z
