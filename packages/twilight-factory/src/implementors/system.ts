@@ -2,6 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { Implementor } from 'twilight-state-machine';
 import * as gh from 'twilight-gh';
 import type { SystemState } from 'twilight-system-machine';
+import type { commitStatuses } from '../commit-statuses.js';
 import { failedJobsSection } from '../failed-jobs.js';
 import type { Action, GitHub } from './action.js';
 
@@ -18,6 +19,8 @@ export interface SystemContext {
   skipped?: (reason: string) => void;
   // Resolves once main's run input lists a run newer than lastRun, so the loop's rerun right after a GO sees it (#1887).
   listed?: () => Promise<void>;
+  // tf's store of main's commit statuses, where the GO and the fixer read tf's marks (#3396).
+  statuses: ReturnType<typeof commitStatuses>;
   // Milliseconds an action may take before it fails, so a request that never answers can't hold the machine (#1680).
   deadline?: number;
 }
@@ -27,24 +30,27 @@ const DEADLINE = 120_000;
 // The fixer's issue names the full commit, which its agent's worktree starts from (#2464).
 const fixerTitle = (run: gh.Run) => `main fails at ${run.headSha.slice(0, 7)}`;
 
-// GitHub's issue lists lag a new issue by seconds, so the open list and the commit's mark are read again right before filing.
-const fileFixer = async ({ github, repo, failed: run }: SystemContext) => {
+// GitHub's issue lists lag a new issue by seconds, so the open list and the commit's mark in tf's store are read again right before filing.
+const fileFixer = async ({ github, repo, failed: run, statuses }: SystemContext) => {
   if (!run) {
     return;
   }
   const open = await gh.openRedIssueBodies(github, repo);
-  if (open.length > 0 || (await gh.fixerFiled(github, repo, run.headSha).catch(() => false))) {
+  if (open.length > 0 || (await statuses.fixerFiled(run.headSha).catch(() => false))) {
     return;
   }
   const failedJobs = await failedJobsSection(github, repo, run.id);
   const body = [`${gh.WORKFLOW} run ${run.id} on main failed at ${run.headSha}: ${run.url}`, `Conclusion: ${run.conclusion}`, ...failedJobs].join('\n\n');
   const issue = await gh.createIssue(github, repo, { title: fixerTitle(run), body, labels: [gh.RED_LABEL, 'claim'] });
-  await gh.markRedIssue(github, repo, run.headSha, run.id, issue).catch(() => undefined);
+  await gh
+    .markRedIssue(github, repo, run.headSha, run.id, issue)
+    .then(status => statuses.put(run.headSha, [status]))
+    .catch(() => undefined);
 };
 
 const actions = (context: SystemContext): Implementor<SystemState, Action> => ({
   GO: async () => {
-    const earlier = await gh.dispatchOnce(context.github, context.dispatcher, context.repo, context.head, 'plain');
+    const earlier = await gh.dispatchOnce(context.github, context.dispatcher, context.repo, context.head, 'plain', context.statuses);
     if (earlier) {
       context.skipped?.(`${gh.WORKFLOW} was dispatched on ${context.head.slice(0, 7)} at ${earlier.toISOString()}; waiting for GitHub to list its run`);
       return;
