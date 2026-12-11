@@ -3,9 +3,10 @@
  */
 import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Browser, chromium, type Page } from 'playwright-core';
@@ -25,8 +26,10 @@ let server: Server | undefined;
 let site: string;
 
 // vitepress serve reads only the configured outDir, so the build goes there (gitignored).
+// Empty test and package trees leave out the per-spec internals pages, which the crawl skips and which made the build slow (#3049).
 beforeAll(async () => {
-  execFileSync(vitepress, ['build'], { cwd: docs, stdio: 'pipe' });
+  const empty = mkdtempSync(path.join(tmpdir(), 'tf-docs-empty-'));
+  execFileSync(vitepress, ['build'], { cwd: docs, stdio: 'pipe', env: { ...process.env, TF_DOCS_TESTS: empty, TF_DOCS_PACKAGES: empty } });
   // In process on port 0, since `vitepress serve` prints the port it was given, not the one it got (#2511).
   const { serve } = (await import(path.join(docs, 'node_modules/vitepress/dist/node/index.js'))) as { serve: (options: object) => Promise<{ server: Server }> };
   ({ server } = await serve({ root: docs, port: 0 }));

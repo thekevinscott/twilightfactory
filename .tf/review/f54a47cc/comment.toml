@@ -1,0 +1,14 @@
+target = "file"
+commit = "1f3cd06a"
+file = "packages/twilight-factory/mod/hooks/register.tsx"
+line = 55
+column = 1
+level = 3
+comment = """
+Changed: A list taller than the pane now draws only as many rows as the pane holds, so the command bar shows under it, and the pane-scroll spec waits for that bar before it sends keys.
+Why: The list was sized to the terminal, not the pane, so on a tall list it overflowed the pane, which scrolled itself under the keys and hid the bar; keys sent then could be lost and fail trains for innocent pull requests (#2915).
+Risk: The lost key itself was never caught in the act; it is read from the failure on the first j and from the overflow seen locally. If keys are lost for another reason too, the spec can still fail a train.
+Check: That pane-scroll stops failing trains, and that a long issue list shows its bar on the pane's last row.
+"""
+source = "issue #2915"
+created = 2026-12-11T01:53:10Z
