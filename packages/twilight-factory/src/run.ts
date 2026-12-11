@@ -215,12 +215,21 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       return (await import('./system-view.js')).systemView(cwd, github, repo, main, signedIn.github, trainRun, finishedTrainRuns, issues);
     },
     analytics: async () => {
-      // Four weeks of merges at their own minute, so the charts zoom out to weeks; the table keeps its week (#3214).
+      // Four weeks of merges at their own minute, so the charts zoom out to weeks; the table and agent starts keep their week (#3214, #3219).
       const day = (back: number) => new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
-      const { days, merges } = await (await import('./throughput.js')).throughput(cwd, day(27));
+      const { days, merges, agents } = await (await import('./throughput.js')).throughput(cwd, day(27));
+      const week = `${day(6)}T00:00:00.000Z`;
       return {
         throughput: days.filter(({ day: date }) => date >= day(6)),
         events: merges.map(({ at, lines, issue }) => ({ at, lines, issue })),
+        agents: agents
+          .map(({ target, starts, restarts, at }) => {
+            const inWeek = at.filter(time => time >= week);
+            const firstInWeek = starts > restarts && at[0] !== undefined && at[0] >= week;
+            return { target, starts: inWeek.length, restarts: inWeek.length - (firstInWeek ? 1 : 0), at: inWeek };
+          })
+          .filter(({ starts }) => starts > 0)
+          .sort((a, b) => b.starts - a.starts || a.target.localeCompare(b.target, 'en', { numeric: true })),
       };
     },
     systemChanges: onRan,
