@@ -1,0 +1,14 @@
+target = "file"
+commit = "ee458221"
+file = "tests/budget/system-tab.test.ts"
+line = 178
+column = 1
+level = 2
+comment = """
+Changed: The system tab cost budget now starts measuring only once the tab shows both trains, not at its first answer.
+Why: The tab reads pull requests from tf's copy (#3390), which fills after the loop first answers, so each train's first run read fell inside the measured polls.
+Risk: The limit itself is unchanged, but a first read of a train's run is no longer counted. A tab whose very first look is costly would not show here.
+Check: Nothing, for the record.
+"""
+source = "pr #3444"
+created = 2026-12-11T19:28:53Z

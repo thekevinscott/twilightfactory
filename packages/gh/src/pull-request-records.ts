@@ -23,6 +23,9 @@ export interface PullRequestRecord {
   base: string;
   headSha: string;
   state: 'open' | 'closed' | 'merged';
+  draft: boolean;
+  // As GitHub last computed it when the record was read; main moving on doesn't update a pull request (#3390).
+  mergeable: 'mergeable' | 'conflicting' | 'unknown';
   createdAt: string;
   updatedAt: string;
   mergedAt: string | null;
@@ -54,6 +57,8 @@ interface RecordNode {
   baseRefName: string;
   headRefOid: string;
   state: 'OPEN' | 'CLOSED' | 'MERGED';
+  isDraft?: boolean;
+  mergeable?: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN';
   createdAt: string;
   updatedAt: string;
   mergedAt: string | null;
@@ -70,7 +75,7 @@ interface RecordsPage {
 
 // Connections past these sizes are cut short: GitHub prices a query by them.
 const fields = `
-  number title body url author { login } headRefName baseRefName headRefOid state createdAt updatedAt mergedAt
+  number title body url author { login } headRefName baseRefName headRefOid state isDraft mergeable createdAt updatedAt mergedAt
   mergeCommit { oid }
   closingIssuesReferences(first: 20) { nodes { number } }
   comments(first: 100) { nodes { databaseId author { login } body url createdAt } }
@@ -116,6 +121,8 @@ const toRecord = (node: RecordNode): PullRequestRecord => ({
   base: node.baseRefName,
   headSha: node.headRefOid,
   state: node.state.toLowerCase() as PullRequestRecord['state'],
+  draft: node.isDraft === true,
+  mergeable: (node.mergeable?.toLowerCase() ?? 'unknown') as PullRequestRecord['mergeable'],
   createdAt: node.createdAt,
   updatedAt: node.updatedAt,
   mergedAt: node.mergedAt,
