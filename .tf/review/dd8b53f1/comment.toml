@@ -1,0 +1,11 @@
+target = "pr"
+commit = "4b5b3a9b9"
+level = 3
+comment = """
+Changed: Nothing in this pull request; it rides the next train again on the newer main.
+Why: Its lone train failed two browser specs. The pane spec passed on a rerun (run 48845890250). The analytics filed-chart spec failed again, but the analytics tab never reads the train-suspects code this pull request changes.
+Risk: If the analytics spec also fails on main, this pull request's next train fails again and it is named culprit for a failure it did not cause.
+Check: That review-site-analytics-filed.test.ts passes on main, or that tf's failing-main fixer picks it up.
+"""
+source = "pr #2825"
+created = 2026-12-11T18:22:20Z

@@ -6,6 +6,7 @@ import { requestAgent } from './agent-requests.js';
 import { closeAgentTable } from './agent-table.js';
 import { entities, listen } from './entity.js';
 import { githubRepo } from './github-repo.js';
+import { issueFiles, onStoredSubIssues } from './issue-files.js';
 import { issueMachines } from './issue-machines.js';
 import { boundedTick, boundedTrainTick } from './main-tick-bound.js';
 import { pullRequestEvents } from './pull-request-events.js';
@@ -74,7 +75,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       .then(async loaded => {
         // Before the state: a GO draws it and then waits for its run, which held the warning back past the draw.
         screen.warn(loaded.warning);
-        return currentState(token, await inputsFor(token, repo), skipped, draw);
+        return currentState(token, await inputsFor(token, repo), skipped, draw, cwd);
       })
       .then(draw, (error: unknown) => screen.state(gh.isRateLimit(error) ? pausedLine(error) : `error: ${message(error)}`))
       .then(() => afterState?.(clientFor(token), repo));
@@ -100,7 +101,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   const trainRun = (runId: number) => trainRuns.get()?.of(runId);
   const runIssues = async (every: number, refresh: number, poll: number): Promise<void> => {
     const found = await signedIn().catch(() => undefined);
-    if (stopped || !agentRequests) {
+    if (stopped) {
       return;
     }
     if (!found) {
@@ -113,6 +114,15 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     const client = clientFor(token);
     const trainRunMs = Number(process.env.TF_TRAIN_RUN_MS);
     const events = new gh.GH({ github: client, repo, interval: every, onError: failed, ...(trainRunMs ? { intervals: { train_run: trainRunMs } } : {}) });
+    // With no agents, as under Pi, no issue machine runs, but the pane still reads epics' sub-issues from the copy (#3399).
+    if (!agentRequests) {
+      const stopFiles = issueFiles(events, cwd, failed, { github: client, repo });
+      stopIssues = () => {
+        stopFiles();
+        void events.stop();
+      };
+      return;
+    }
     const stopBlockers = blockerMap.keep(gh.issueBlockers(events, () => void Promise.all([machines.pane(), machines.state()])));
     const stopTrainRuns = trainRuns.keep(gh.trainActivity(events));
     const issues = issueMachines({
@@ -159,7 +169,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       {
         main: boundedTick(runMain, seconds => screen.state(`error: main's tick did not finish in ${seconds}s`)),
         pane: whenSignedIn((token, repo) =>
-          paneIssues(clientFor(token), repo, blockers).then(
+          paneIssues(clientFor(token), repo, cwd, blockers).then(
             screen.issues,
             unlessRateLimit(error => screen.fail(message(error))),
           ),
@@ -244,6 +254,8 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           listen(hub, { watch: every, timer: refresh }, () => void scheduled()),
           // Only gh events, no timer (#1391). Main's GH reruns it on main's changes.
           listen(hub, { endpoints: [gh.openIssuesEndpoint, gh.openPullsEndpoint, gh.recentCommentsEndpoint], watch: every }, () => void state()),
+          // Epics' sub-issues come from tf's copy of the issues, which fills after the open list (#3399).
+          onStoredSubIssues(cwd, () => void Promise.all([issues(), state()])),
         ];
         void runIssues(every, refresh, poll);
         void copyReleases();
@@ -264,7 +276,19 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
             onError,
             conflicts,
             closed,
-            { hub, watch: every, poll, github: clientFor(token) },
+            {
+              hub,
+              watch: every,
+              poll,
+              refresh,
+              github: clientFor(token),
+              // The machines that read the open pull requests rerun once the copy holds what GitHub's list changed to.
+              // A closed one reruns them all, folded into one run (#3403).
+              onRecord: record => {
+                void pullRequest(record.state === 'open' ? record.number : undefined);
+                void train();
+              },
+            },
             number => void pullRequest(number),
             comment => addComment(pullRequestComments, comment),
             facts,

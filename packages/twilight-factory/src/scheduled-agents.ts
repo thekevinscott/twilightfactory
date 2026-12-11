@@ -5,8 +5,10 @@ import { latestFire, nextFire, type ScheduledState, type ScheduledStateFile, sch
 import type { Launch } from './agent-requests.js';
 import { agentWorktree, ensureWorktree, scheduledBranch } from './agent-worktree.js';
 import { database } from './dirsql.js';
+import { storeTimedOut } from './run-annotations.js';
 import { type GitHub, git, pushed } from './implementors/action.js';
 import { type AgentTarget, agentStep } from './implementors/agent.js';
+import { storedJobLogs } from './job-logs.js';
 import type { Input } from './current-state.js';
 import { decided } from './machine-states.js';
 import { writeMergedBrief } from './merged-brief.js';
@@ -121,17 +123,19 @@ const running = async (context: ScheduledContext, dir: string, branch: string, s
 };
 
 // runs.json lists the runs, newest first; <id>/jobs.json each run's jobs, and <id>/<job id>.log each job's log.
-const fetchRuns = async ({ github, repo }: ScheduledContext, dir: string, { runs: count = 0, workflow, trains }: ScheduledAgent) => {
+const fetchRuns = async ({ github, repo, cwd }: ScheduledContext, dir: string, { runs: count = 0, workflow, trains }: ScheduledAgent) => {
+  const log = storedJobLogs(cwd, github, repo);
   const root = path.join(dir, RUNS_DIR);
   await rm(root, { recursive: true, force: true });
   await mkdir(root, { recursive: true });
-  const runs = trains ? await gh.trainRuns(github, repo, count, workflow) : await gh.recentRuns(github, repo, count, workflow);
+  const timedOut = storeTimedOut(cwd);
+  const runs = trains ? await gh.trainRuns(github, repo, count, workflow, timedOut) : await gh.recentRuns(github, repo, count, workflow, timedOut);
   for (const run of runs) {
     const jobs = await gh.runJobs(github, repo, run.id);
     await mkdir(path.join(root, String(run.id)), { recursive: true });
     await writeFile(path.join(root, String(run.id), 'jobs.json'), `${JSON.stringify(jobs, null, 2)}\n`);
     for (const job of jobs) {
-      await writeFile(path.join(root, String(run.id), `${job.id}.log`), await gh.jobLog(github, repo, job.id).catch(() => ''));
+      await writeFile(path.join(root, String(run.id), `${job.id}.log`), await log(job.id).catch(() => ''));
     }
   }
   await writeFile(path.join(root, 'runs.json'), `${JSON.stringify(runs, null, 2)}\n`);

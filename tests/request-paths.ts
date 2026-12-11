@@ -3,10 +3,8 @@ import type { Refuse } from 'test-proxy';
 // The plain reads tf makes today, by route or GraphQL query, with the audit issues whose call sites make them
 // (#1387-#1394). Each audit fix drops its number, an entry with none left goes, and the list ends empty.
 export const plainReads: Record<string, number[]> = {
-  'GET /repos/{owner}/{repo}/actions/jobs/{job_id}/logs': [1392],
   'GET /repos/{owner}/{repo}/actions/runs/{run_id}/jobs': [1390, 1391, 1392],
   'GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}/runs': [1387, 1389, 1390, 1391, 1392],
-  'GET /repos/{owner}/{repo}/check-runs/{check_run_id}/annotations': [1390, 1391, 1392],
   'GET /repos/{owner}/{repo}/commits/{ref}': [1387],
   'GET /repos/{owner}/{repo}/commits/{ref}/check-runs': [1387, 1391],
   'GET /repos/{owner}/{repo}/commits/{ref}/statuses': [1390],
@@ -15,14 +13,12 @@ export const plainReads: Record<string, number[]> = {
   'GET /repos/{owner}/{repo}/issues/comments': [1391],
   'GET /repos/{owner}/{repo}/issues/{issue_number}': [1391, 1392],
   'GET /repos/{owner}/{repo}/issues/{issue_number}/comments': [1387, 1389, 1391, 1392],
-  'GET /repos/{owner}/{repo}/issues/{issue_number}/sub_issues': [1391],
   'GET /repos/{owner}/{repo}/pulls': [1387, 1389, 1390, 1391],
   'GET /repos/{owner}/{repo}/pulls/{pull_number}': [1387, 1390, 1392],
   'GET /repos/{owner}/{repo}/pulls/{pull_number}/files': [1391],
   'GET /repos/{owner}/{repo}/rulesets': [1390],
   'GET /repos/{owner}/{repo}/rulesets/{ruleset_id}': [1390],
   'query ClosingIssues': [1391],
-  'query Conflicts': [1387],
   'query FixPullRequests': [1389],
   'query IssuePullRequestMap': [1389],
   'query IssuePullRequests': [1391, 1392],
