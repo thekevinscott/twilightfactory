@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
-import { claudeSession, startClaude } from '../../claude-code.ts';
+import { burnCore, claudeSession, startClaude } from '../../claude-code.ts';
 import { pressUntil } from '../../press-until.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -206,9 +206,12 @@ test('Escape and Left reach the status row menu on a heavily loaded runner', asy
     env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' },
     cols: 160,
     cwd: gitRepo(),
-    loaded: 16,
+    loaded: true,
   });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 30_000 });
+  // 16 busy loops in all, added once the pane is drawn: with all of them from the start, an Actions runner took over
+  // 30 s to draw it.
+  burnCore(13);
   term.write('\x18');
   term.write('\t');
   await until(holdsFocus(term, '#91 Open and in review'), 15_000);
