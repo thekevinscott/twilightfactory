@@ -132,29 +132,29 @@ const streamNotices = (notices: NonNullable<LoopReads['notices']>, req: Incoming
   res.write(`retry: ${STREAM_RETRY_MS}\n\n`);
 };
 
-// Server-sent events, each the whole system: every machine with its state and the inputs it decided from (#2533).
-const streamMachines = (machines: NonNullable<LoopReads['machines']>, req: IncomingMessage, res: ServerResponse) => {
+// Server-sent events, each the whole system: every machine with its state and the inputs it decided from (#2533), and
+// the system tab's view beside them, so the review site has one live stream (#2701). The view is read again after each
+// machine's run; runs during a read fold into one more read after it, and a failed read keeps the last view.
+const streamMachines = (reads: LoopReads, req: IncomingMessage, res: ServerResponse) => {
   res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
   res.flushHeaders();
-  const stop = machines(all => res.write(`data: ${JSON.stringify({ machines: all })}\n\n`));
-  req.on('close', stop);
-};
-
-// How soon a page reconnects once the loop that served it exits.
-const RETRY_MS = 1000;
-
-// Server-sent events: the system view now, then again whenever it changed after a machine's run (#2536).
-// Runs during a read fold into one more read after it. A failed read keeps the page's last view.
-const streamSystem = (
-  system: NonNullable<LoopReads['system']>,
-  changes: NonNullable<LoopReads['systemChanges']>,
-  req: IncomingMessage,
-  res: ServerResponse,
-) => {
+  let machines: object[] = [];
+  let system: object | undefined;
   let sent: string | undefined;
+  const send = () => {
+    const body = JSON.stringify(system === undefined ? { machines } : { machines, system });
+    if (body !== sent && !res.writableEnded) {
+      sent = body;
+      res.write(`data: ${body}\n\n`);
+    }
+  };
   let reading = false;
   let again = false;
-  const send = async () => {
+  const readSystem = async () => {
+    const view = reads.system;
+    if (!view) {
+      return;
+    }
     if (reading) {
       again = true;
       return;
@@ -162,19 +162,24 @@ const streamSystem = (
     reading = true;
     do {
       again = false;
-      const body = await system().then(JSON.stringify, () => undefined);
-      if (body !== undefined && body !== sent && !res.writableEnded) {
-        sent = body;
-        res.write(`data: ${body}\n\n`);
-      }
+      system = (await view().catch(() => undefined)) ?? system;
+      send();
     } while (again);
     reading = false;
   };
-  const stop = changes(() => void send());
-  req.on('close', stop);
-  res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
-  res.write(`retry: ${RETRY_MS}\n\n`);
-  void send();
+  const stops = [
+    reads.machines?.(all => {
+      machines = all;
+      send();
+    }),
+    reads.systemChanges?.(() => void readSystem()),
+  ];
+  req.on('close', () => {
+    for (const stop of stops) {
+      stop?.();
+    }
+  });
+  void readSystem();
 };
 
 // The review site's routes with a path in them. False when the URL is none of them.
@@ -187,11 +192,7 @@ export const answerReviewSite = async (reads: LoopReads | undefined, req: Incomi
     return true;
   }
   if (top === 'machines' && rest.length === 0 && reads?.machines && method === 'GET') {
-    streamMachines(reads.machines, req, res);
-    return true;
-  }
-  if (top === 'system' && hash === 'stream' && rest.length === 1 && reads?.system && reads.systemChanges && method === 'GET') {
-    streamSystem(reads.system, reads.systemChanges, req, res);
+    streamMachines(reads, req, res);
     return true;
   }
   if (top === 'reviews' && reads?.reviews && rest.length === 2) {

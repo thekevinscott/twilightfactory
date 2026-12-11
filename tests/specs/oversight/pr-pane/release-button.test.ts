@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, vi } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { test, type TerminalFactory } from 'curtaincall/vitest';
 
 type Term = Awaited<ReturnType<typeof startTf>>['term'];
 
@@ -23,7 +23,7 @@ const cellAt = (term: Term, text: string | RegExp) => {
   return cell === undefined ? undefined : { ...cell, ...term._getCharAt(cell.row, cell.col) };
 };
 
-const pane = async (terminal, fixture: string) => {
+const pane = async (terminal: TerminalFactory, fixture: string) => {
   const requests = await proxyRequests();
   const { term } = await startTf(terminal, {
     fixture: `pr-pane/${fixture}`,

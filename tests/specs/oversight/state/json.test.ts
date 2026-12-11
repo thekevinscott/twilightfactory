@@ -15,7 +15,7 @@ test('It prints the main state and the open issues as JSON', async () => {
   const { repo, main, issues } = await state('pr-pane/recent');
   expect(repo).toBe('thekevinscott/twilightfactory');
   expect(main).toEqual({ state: 'STOP', running: 'plain', label: 'tests running (plain)', tone: 'green' });
-  expect(issues.map(issue => issue.number)).toEqual([91, 90]);
+  expect(issues.map((issue: { number: number }) => issue.number)).toEqual([91, 90]);
 });
 
 /** In tf's screen the same fixture dispatches a run. Reading the state must change nothing, so the log holds no write. */
