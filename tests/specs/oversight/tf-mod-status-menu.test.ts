@@ -26,6 +26,18 @@ const ringsStatus = (term: ReturnType<typeof startClaude>) => () => {
   return first !== undefined && [first, ...rest].filter(({ row }) => row === first.row).every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
+// Only the settings button at the status row's right end is ringed. Read by cell, since ⚙ is two cells wide.
+const ringsSettings = (term: ReturnType<typeof startClaude>) => () =>
+  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the screen's size.
+  Array.from({ length: term._rows }, (_, row) =>
+    // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
+    Array.from({ length: term._cols }, (__, col) => term._getCharAt(row, col))
+      .filter(cell => cell.reverse)
+      .map(cell => cell.data)
+      .join('')
+      .trim(),
+  ).some(text => text === '⚙');
+
 const until = (check: () => boolean, timeout?: number) =>
   vi.waitFor(
     () => {
@@ -41,13 +53,15 @@ const settle = () =>
     setTimeout(resolve, 300);
   });
 
-// ctrl+x tab rings the first issue; Up rings the status, and Enter on that opens its menu.
+// ctrl+x tab rings the first issue; Up rings the status, and Enter on that opens its menu. On a loaded runner the mod
+// can miss the Up, and Claude Code's own move rings ⚙ instead, where Up stays put; Left walks back to the status (#3349).
 const openMenu = async (term: ReturnType<typeof startClaude>) => {
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
   await until(holdsFocus(term, '#91 Open and in review'));
-  await pressUntil(term, '\x1b[A', ringsStatus(term));
+  await pressUntil(term, '\x1b[A', () => ringsStatus(term)() || ringsSettings(term)(), { timeout: 15_000 });
+  await pressUntil(term, '\x1b[D', ringsStatus(term), { timeout: 15_000 });
   term.write('\r');
   await expectTerminal(term.getByText('trigger plain run')).toBeVisible();
 };
