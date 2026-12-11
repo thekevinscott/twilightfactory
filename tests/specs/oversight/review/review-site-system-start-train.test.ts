@@ -210,6 +210,7 @@ describe('The system tab under merge = train', () => {
     const loop = await runLoop(checkout, fixture.dir, { runtime });
     const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
     onTestFinished(() => page.close());
+    const asks = watchAsks(page);
     await page.goto(url);
     await page.locator('nav.pages').getByRole('link', { name: 'system', exact: true }).click();
     await page.locator('section.lane[data-branch="train"]').waitFor({ timeout: WAIT_MS });
@@ -222,7 +223,7 @@ describe('The system tab under merge = train', () => {
       .poll(() => opened(loop.sent()), { timeout: WAIT_MS })
       .toEqual([['train-2', 'Train 2']])
       .catch(() => undefined);
-    expect(opened(loop.sent()), await showed(page, loop)).toEqual([['train-2', 'Train 2']]);
+    expect(opened(loop.sent()), await showed(page, loop, asks)).toEqual([['train-2', 'Train 2']]);
   }, 120_000);
 
   /**
