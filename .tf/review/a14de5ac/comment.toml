@@ -1,0 +1,11 @@
+target = "pr"
+commit = "c6586aa9d"
+level = 3
+comment = """
+Changed: Nothing in the code; this pull request merged main again after a second train with only it failed.
+Why: That train failed in tests/specs/oversight/pane-blocked-nesting.test.ts, where the browser's mod page never asked for its pane within 15 seconds (run 48808348117). The change only restarts a review server when tf's own build changes, and no spec rewrites the build other specs run, so those servers never restart. The pane spec, tf-mod-epics and this pull request's spec passed together with tf test (run 48813763181).
+Risk: Two trains in a row failed on a browser copy of the pane with this pull request alone in them. If the cause is in this change after all, it rides the next train and fails it again.
+Check: Whether pane-blocked-nesting or tf-mod-epics fail on trains without this pull request.
+"""
+source = "pr #3241"
+created = 2026-12-11T15:30:18Z

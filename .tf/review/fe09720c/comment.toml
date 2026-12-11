@@ -1,0 +1,14 @@
+target = "file"
+commit = "b17235c8"
+file = "packages/twilight-factory/src/review-server.ts"
+line = 182
+column = 1
+level = 2
+comment = """
+Changed: When tf is rebuilt, a running review server restarts itself on the new build, in the same process and at the same URL, within a few seconds.
+Why: A server left on an old build broke the mod and System tabs once the page code needed something only the new build sets (#3221).
+Risk: It counts any change to tf's built code as a new build, as the loop's own reload does, so unrelated rebuilds restart it too and an open page reconnects. A server started before this change has no such watch and still needs one manual restart.
+Check: That the review site keeps working after a pull on the machine that runs it.
+"""
+source = "issue #3221"
+created = 2026-12-11T12:21:27Z
