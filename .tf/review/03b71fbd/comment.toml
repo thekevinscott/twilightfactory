@@ -1,0 +1,11 @@
+target = "pr"
+commit = "1f3cd06a"
+level = 4
+comment = """
+Changed: Nothing. tf already keeps each run's failed tests and their messages beside the runs, in .tf/runs/<id>.json, and dirsql's run_failures table (run, job, test, message) reads them.
+Why: #2910 asks for that sync, but #2688 shipped it: gh reads a run's jobs and logs once, when it sees the run end, and tests/specs/oversight/actions-runs/actions-runs.test.ts checks both the table and the single read.
+Risk: Two gaps for replaying past trains (#2564). A run that ended over an hour before tf first saw it gets no failures read, so trains from before #2688 or from a long tf outage have none. A restart within an hour of a run ending reads its jobs once more. Each job keeps at most 10 failing tests, each message cut to 6 lines.
+Check: That the failed trains #2564 replays fall after #2688 landed; if older ones are needed, that is a separate backfill issue.
+"""
+source = "issue #2910"
+created = 2026-12-11T01:47:33Z
