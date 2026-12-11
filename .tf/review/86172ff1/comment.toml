@@ -1,0 +1,11 @@
+target = "pr"
+commit = "0e6451598"
+level = 3
+comment = """
+Changed: Nothing in this pull request's code. It rides the next train after a merge of main.
+Why: Its one-rider train (run 48825897723) failed only the status-menu spec's loaded-runner test, which the pull request doesn't touch: it changes no mod or pane code. The spec file passed on Actions at this head (run 48832190232).
+Risk: This is the second train of this pull request that failed on that spec. If the bug counts somehow slow the pane, it will be blamed here again.
+Check: Whether the status-menu loaded-runner test keeps failing other trains; earlier flags say it fails on main under load too.
+"""
+source = "pr #3229"
+created = 2026-12-11T17:07:07Z
