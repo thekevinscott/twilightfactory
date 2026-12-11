@@ -161,29 +161,6 @@
     font: 0.9rem var(--mono);
   }
 
-  /* What `tf throughput` prints, one row per day (#2826). */
-  .main .throughput {
-    margin-inline: 1rem;
-    border-collapse: collapse;
-    font: 0.75rem var(--mono);
-  }
-
-  .main .throughput th {
-    color: var(--muted);
-    font-weight: 400;
-  }
-
-  .main .throughput :is(th, td) {
-    padding-block: 0.15rem;
-    padding-inline: 0.4rem;
-    text-align: end;
-  }
-
-  .main .throughput :is(th, td):first-child {
-    padding-inline-start: 0;
-    text-align: start;
-  }
-
   .main h2 {
     margin: 0;
     padding-block: 0.5rem;
