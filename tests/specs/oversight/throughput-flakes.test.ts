@@ -57,7 +57,7 @@ const land = (cwd: string, branch: string, number: number, riders: [number, stri
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
 };
 
-// A failed train run as tf's copy of every run holds it, .tf/runs/<id>.json (#2688), with its one failed job naming each
+// A failed train run as tf's copy of every run holds it, .twilightfactory/runs/<id>.json (#2688), with its one failed job naming each
 // failing test as vitest's summary does.
 const failedRun = (id: number, sha: string, branch: string, minute: number, tests: string[]) => ({
   id,
@@ -117,7 +117,7 @@ const flakyRepo = () => {
     [7, fixed],
   ]);
 
-  const runs = path.join(cwd, '.tf', 'runs');
+  const runs = path.join(cwd, '.twilightfactory', 'runs');
   mkdirSync(runs, { recursive: true });
   for (const run of [
     failedRun(101, both, 'train', 10, [RENDERS, SAVES]),
