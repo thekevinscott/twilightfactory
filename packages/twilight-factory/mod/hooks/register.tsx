@@ -28,7 +28,7 @@ import { isSpare, offInBackground } from './session';
 import { relayAgain, relayChat } from './session-chat';
 import type { Arrow } from './table';
 import { isSettingInput, settingsMove } from './settings';
-import { STATUS_KEYS, statusRow, toggleMenu } from './status-row';
+import { STATUS_KEYS, menuEscape, statusRow, toggleMenu } from './status-row';
 import { withPremise, workerGuard } from './worker-guard';
 import type { Fading, Opened, Running, Snapshot } from '../types';
 
@@ -96,6 +96,8 @@ export const register: Register = on => {
   let reread: (() => Promise<void>) | undefined;
 
   upKey(on);
+  // Outermost, so no other Escape hook's reads run before it (#3190).
+  menuEscape(on, () => drawn.some(key => (MENU as readonly string[]).includes(key)));
   backKeys(on);
   popoverKeys(on);
   searchKeys(on);
