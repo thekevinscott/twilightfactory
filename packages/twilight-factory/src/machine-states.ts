@@ -1,6 +1,6 @@
 // Each machine's last decision, for the live view of tf's system (#2533). Only shown: no machine reads it, and a
 // restart refills it on the first ticks.
-export type MachineKind = 'system' | 'train' | 'issue' | 'pull-request' | 'agent' | 'scheduled';
+export type MachineKind = 'system' | 'train' | 'fix-train' | 'issue' | 'pull-request' | 'agent' | 'scheduled';
 
 export interface MachineEntry {
   machine: MachineKind;
