@@ -174,6 +174,8 @@ export {
   runKind,
   tested,
   isTrainBranch,
+  isLowPriority,
+  LOW_PRIORITY,
   waitingForRunner,
   WORKFLOW,
 } from './runs.js';
@@ -215,4 +217,4 @@ export type { PullRequestHead } from './pull-request-head-watchers.js';
 export type { SubIssueChange } from './sub-issues.js';
 export * from './train-rules.js';
 export type { PullRequestRecord, PullRequestRecordComment } from './pull-request-records.js';
-export { type ActionsRun, CI_WORKFLOWS, type CiActivity, type RunsValues } from './runs-watcher.js';
+export { type ActionsRun, CI_WORKFLOWS, type CiActivity, type LowPriorityRun, type RunsValues } from './runs-watcher.js';
