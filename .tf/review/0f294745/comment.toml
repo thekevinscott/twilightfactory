@@ -1,0 +1,14 @@
+target = "file"
+commit = "25c877279"
+file = "tests/budget/first-paint.test.ts"
+line = 26
+column = 1
+level = 3
+comment = """
+Changed: The first-paint budget's review server now takes any free port instead of a random one between 45000 and 50000.
+Why: In this pull request's train run the server exited before printing its URL; a taken port is the likely cause, since that range sits inside the runner's ephemeral ports.
+Risk: The cause is a guess from the log, which kept no server output. If it was something else, the budget can still fail the same way.
+Check: That the system tab's first-paint budget passes on the next trains.
+"""
+source = "pr #2711"
+created = 2026-12-11T02:08:57Z
