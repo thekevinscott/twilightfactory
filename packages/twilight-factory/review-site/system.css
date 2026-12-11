@@ -25,13 +25,13 @@
     overflow: hidden;
   }
 
-  /* Queued on the left, main pinned to the right edge; only the lanes between them scroll (#2633). */
+  /* Working and queued on the left, main pinned to the right edge; only the lanes between them scroll (#2633). */
   .system .board {
     position: absolute;
     inset: 0;
     display: grid;
-    grid-template-areas: "queued trains main";
-    grid-template-columns: auto minmax(0, 1fr) minmax(8rem, max-content);
+    grid-template-areas: "working queued trains main";
+    grid-template-columns: auto auto minmax(0, 1fr) minmax(8rem, max-content);
     grid-template-rows: minmax(0, 1fr);
     align-items: start;
     gap: 1.25rem;
@@ -56,6 +56,11 @@
     border: 1px solid var(--rule);
     border-radius: 6px;
     overflow: hidden;
+  }
+
+  /* Working circles float in one column with no card around them (#2568). */
+  .working {
+    grid-area: working;
   }
 
   /* Queued circles float two to a row with no card around them (#2573, #2882), under the button that starts a train (#2732). */
@@ -212,6 +217,12 @@
     list-style: none;
   }
 
+  .working .riders {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    padding: 0;
+  }
+
   /* Two to a row, inside the queue's width (#2882). */
   .apart .riders {
     display: grid;
@@ -284,6 +295,7 @@
   }
 
   /* Queued work drifts like bubbles; `translate` leaves `transform` free for the moves. */
+  .working .cell,
   .apart .cell {
     animation: drift 7s ease-in-out var(--drift, 0s) infinite;
   }
@@ -310,6 +322,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .working .cell,
     .apart .cell,
     .lane[data-state="testing"] .state {
       animation: none;
