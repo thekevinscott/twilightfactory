@@ -199,8 +199,13 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       return () => noticeListeners.delete(listener);
     },
     system: async () => {
-      const [{ github, repo, main, trainRun, finishedTrainRuns }, { github: held }] = await Promise.all([core.heldGitHub('first'), core.heldGitHub()]);
-      return (await import('./system-view.js')).systemView(cwd, github, repo, main, held, trainRun, finishedTrainRuns);
+      const [{ github, repo, main, trainRun, finishedTrainRuns }, signedIn] = await Promise.all([core.heldGitHub('first'), core.heldGitHub()]);
+      // Open issues by the status tf's pane shows them in, from the same held read (#2534).
+      const issues = async () => {
+        const { issues: listed } = await snapshot(cwd, signedIn);
+        return listed.filter(({ state }) => state === 'open').map(({ status }) => status);
+      };
+      return (await import('./system-view.js')).systemView(cwd, github, repo, main, signedIn.github, trainRun, finishedTrainRuns, issues);
     },
     systemChanges: onRan,
   };

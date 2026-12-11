@@ -11,6 +11,7 @@ import { leftOutHeads } from './train.js';
 import { git, hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train-refs.js';
 import { type Day, throughput } from './throughput.js';
 import { regularTrainPulls } from './train-suspects.js';
+import { type Counts, type SystemMachine, systemCounts, systemMachines, type TrainRead } from './system-machines.js';
 import { trainAsked } from './train-ask.js';
 
 // The review site's system tab (#1926): each open train pull request as a lane of its riders, and every other open
@@ -59,11 +60,11 @@ export interface SystemMain {
   tone?: Tone;
 }
 
-// Main's state as the pane shows it (#2408); a failed read leaves the card without one.
-const mainState = (github: GitHub, repo: string, main: Input | undefined): Promise<SystemMain | undefined> =>
+// Main's state as the pane shows it (#2408), and the system machine's; a failed read leaves the card without one.
+const mainState = (github: GitHub, repo: string, main: Input | undefined): Promise<{ shown?: SystemMain; state?: string }> =>
   readState(github, repo, main).then(
-    ({ run: _run, ...state }) => mainLabel(state),
-    () => undefined,
+    ({ run: _run, ...state }) => ({ shown: mainLabel(state), state: state.state }),
+    () => ({}),
   );
 
 const elapsed = (since: string | undefined, now: number) => {
@@ -110,6 +111,31 @@ const runActivity = (found: gh.Run | null, run: keyof typeof STATES, trainRun: (
   return run === 'running' ? doing(found, trainRun(found.id)) : { runUrl: found.url };
 };
 
+interface LaneRead {
+  open: gh.OpenPull;
+  run: keyof typeof STATES;
+  found: gh.Run | null;
+  members: number[];
+}
+
+// What the train machine reads, from the lanes as the tab read them (#2534).
+const trainRead = (ran: LaneRead[], feeders: gh.OpenPull[], details: Map<number, { conflicted: boolean; body: string }>): TrainRead => {
+  const conflicting = (number: number) => details.get(number)?.conflicted ?? false;
+  const regular = ran.find(({ open }) => open.head === TRAIN_BRANCH);
+  const train = regular && {
+    pull: regular.open,
+    run: regular.run,
+    conflicting: conflicting(regular.open.number),
+    riders: feeders.filter(({ number }) => regular.members.includes(number)).map(({ headSha }) => headSha),
+    leftOut: leftOutHeads(details.get(regular.open.number)?.body ?? ''),
+  };
+  return {
+    feeders: feeders.map(pull => ({ pull, conflicting: conflicting(pull.number) })),
+    ...(train ? { train } : {}),
+    runnersFull: ran.some(({ found }) => found !== null && gh.waitingForRunner(found)),
+  };
+};
+
 const WAITING = 'waiting for the next train';
 
 // While the train tests, the next one leaves once a pull request waiting for it has waited NEXT_AFTER_MS since its
@@ -131,12 +157,15 @@ export const systemView = async (
   held: GitHub = github,
   trainRun: (runId: number) => gh.TrainRun | undefined = () => undefined,
   finishedTrainRuns: () => gh.FinishedTrainRun[] | undefined = () => undefined,
+  issues: () => Promise<string[]> = async () => [],
 ): Promise<{
   lanes: SystemLane[];
   apart: SystemCell[];
   nextTrain: SystemNextTrain;
   main?: SystemMain;
   throughput?: Day[];
+  machines: SystemMachine[];
+  counts: Counts;
   breaks?: TrainBreaks;
 }> => {
   const health = mainState(github, repo, main);
@@ -178,6 +207,7 @@ export const systemView = async (
   const trains = pulls.filter(isTrain).toSorted((a, b) => laneOrder(a) - laneOrder(b));
   const riding = new Set<number>();
   const lanes: SystemLane[] = [];
+  const ran: LaneRead[] = [];
   let runnersFull = false;
   for (const open of trains) {
     const ref = `refs/remotes/origin/${open.head}`;
@@ -194,6 +224,7 @@ export const systemView = async (
     for (const number of members) {
       riding.add(number);
     }
+    ran.push({ open, run, found, members });
     lanes.push({
       branch: open.head,
       number: open.number,
@@ -230,7 +261,7 @@ export const systemView = async (
     return WAITING;
   };
   const queued = pulls.filter(pull => !(isTrain(pull) || riding.has(pull.number))).map(pull => ({ pull, reason: reason(pull) }));
-  const testing = lanes.some(({ branch, state }) => branch === TRAIN_BRANCH && (state === STATES.running || state === STATES.none));
+  const testing = lanes.some(({ branch, state: at }) => branch === TRAIN_BRANCH && (at === STATES.running || at === STATES.none));
   const departs = testing
     ? await departure(
         cwd,
@@ -238,13 +269,22 @@ export const systemView = async (
       )
     : undefined;
   const apart = queued.map(({ pull, reason: why }) => cell(pull, { reason: why, ...(departs && why === WAITING ? { departs } : {}) }));
-  const [shown, week, broke] = await Promise.all([health, perDay, breaks]);
+  const [{ shown, state }, week, broke] = await Promise.all([health, perDay, breaks]);
+  const train = trainRead(
+    ran,
+    feeders.filter(({ number }) => regular.has(number)),
+    details,
+  );
+  const placed = [...lanes.flatMap(({ state: at, riders }) => riders.map(() => at)), ...apart.map(({ reason: why = '' }) => why)];
+  const [machines, counts] = await Promise.all([systemMachines(cwd, state, train), systemCounts(cwd, placed, issues)]);
   return {
     lanes,
     apart,
     nextTrain: { asked: await trainAsked(cwd), runnersFull },
     ...(shown ? { main: shown } : {}),
     ...(week ? { throughput: week } : {}),
+    machines,
+    counts,
     ...(broke ? { breaks: broke } : {}),
   };
 };
