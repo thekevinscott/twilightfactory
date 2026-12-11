@@ -134,6 +134,43 @@ const streamMachines = (machines: NonNullable<LoopReads['machines']>, req: Incom
   req.on('close', stop);
 };
 
+// How soon a page reconnects once the loop that served it exits.
+const RETRY_MS = 1000;
+
+// Server-sent events: the system view now, then again whenever it changed after a machine's run (#2536).
+// Runs during a read fold into one more read after it. A failed read keeps the page's last view.
+const streamSystem = (
+  system: NonNullable<LoopReads['system']>,
+  changes: NonNullable<LoopReads['systemChanges']>,
+  req: IncomingMessage,
+  res: ServerResponse,
+) => {
+  let sent: string | undefined;
+  let reading = false;
+  let again = false;
+  const send = async () => {
+    if (reading) {
+      again = true;
+      return;
+    }
+    reading = true;
+    do {
+      again = false;
+      const body = await system().then(JSON.stringify, () => undefined);
+      if (body !== undefined && body !== sent && !res.writableEnded) {
+        sent = body;
+        res.write(`data: ${body}\n\n`);
+      }
+    } while (again);
+    reading = false;
+  };
+  const stop = changes(() => void send());
+  req.on('close', stop);
+  res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
+  res.write(`retry: ${RETRY_MS}\n\n`);
+  void send();
+};
+
 // The review site's routes with a path in them. False when the URL is none of them.
 export const answerReviewSite = async (reads: LoopReads | undefined, req: IncomingMessage, res: ServerResponse, url: URL) => {
   const [top, ...rest] = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
@@ -145,6 +182,10 @@ export const answerReviewSite = async (reads: LoopReads | undefined, req: Incomi
   }
   if (top === 'machines' && rest.length === 0 && reads?.machines && method === 'GET') {
     streamMachines(reads.machines, req, res);
+    return true;
+  }
+  if (top === 'system' && hash === 'stream' && rest.length === 1 && reads?.system && reads.systemChanges && method === 'GET') {
+    streamSystem(reads.system, reads.systemChanges, req, res);
     return true;
   }
   if (top === 'reviews' && reads?.reviews && rest.length === 2) {
