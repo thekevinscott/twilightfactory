@@ -69,7 +69,7 @@ test('tf throughput times each issue from its opening to its merge on main', asy
         { pullRequest: 8, issue: null, leadMinutes: null },
       ],
     });
-  expect(await throughputIn(cwd, env, '--since', '2026-01-03')).toMatch(/^2026-01-03\s+2\s+1\s+2\s+1h00m\s+48h00m\b/m);
+  expect(await throughputIn(cwd, env, '--since', '2026-01-03')).toMatch(/^2026-01-03\s+2\s+1\s+2\s+1h00m\s+0\s+0\s+0\s+-\s+48h00m\b/m);
 }, 40_000);
 
 /** Without `--json`, each day prints as one aligned row, with the gap in minutes. */
