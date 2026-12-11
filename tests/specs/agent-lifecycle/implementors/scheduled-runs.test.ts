@@ -123,6 +123,32 @@ describe('runs of tests.yml on main', () => {
     expect(readFileSync(path.join(worktree(cwd, 'tests-speed'), '.state/runs/7/70.log'), 'utf8')).toContain('tf start-up in ms:');
   }, 60_000);
 
+  /**
+   * Job logs come from tf's local store, `.twilightfactory/job-logs/<job id>.log`, not from GitHub (#3393, #3273). A log
+   * already in the store reaches the agent with no read of it, and one read from GitHub lands in the store.
+   */
+  test("A new run's job logs come from tf's store, and a log read from GitHub lands there", async () => {
+    const { log } = await proxyRequests();
+    const cwd = repoWith({ 'tests-speed': SPEED });
+    const store = path.join(cwd, '.twilightfactory', 'job-logs');
+    mkdirSync(store, { recursive: true });
+    writeFileSync(path.join(store, '70.log'), 'tf start-up in ms: first status 111, ready 222');
+    const second = { ...RUN, id: 8 };
+    const github = fixture({
+      [`${TESTS_RUNS}.json`]: listing([second, RUN]),
+      [`${API}/actions/runs/7/jobs.json`]: { total_count: 1, jobs: [JOB] },
+      [`${API}/actions/runs/8/jobs.json`]: { total_count: 1, jobs: [{ ...JOB, id: 80 }] },
+      [`${API}/actions/jobs/70/logs.json`]: 'tf start-up in ms: first status 300, ready 450',
+      [`${API}/actions/jobs/80/logs.json`]: 'tf start-up in ms: first status 333, ready 444',
+    });
+    loop(cwd, github, log, 3000);
+    await expect.poll(() => stateOf(cwd, 'tests-speed'), poll).toMatchObject({ state: 'not-started' });
+    expect(readFileSync(path.join(worktree(cwd, 'tests-speed'), '.state/runs/7/70.log'), 'utf8')).toBe('tf start-up in ms: first status 111, ready 222');
+    expect(requestLog(log).filter(({ url }) => new URL(url).pathname.endsWith('/actions/jobs/70/logs'))).toEqual([]);
+    expect(readFileSync(path.join(worktree(cwd, 'tests-speed'), '.state/runs/8/80.log'), 'utf8')).toBe('tf start-up in ms: first status 333, ready 444');
+    expect(readFileSync(path.join(store, '80.log'), 'utf8')).toBe('tf start-up in ms: first status 333, ready 444');
+  }, 60_000);
+
   /** With no runs on main, runs.json is an empty list and the run still starts (#1564). An empty history is not an error. */
   test('A new run of an agent that asks for runs starts when main has none', async () => {
     const { log } = await proxyRequests();
