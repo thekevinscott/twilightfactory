@@ -1,8 +1,12 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import * as gh from 'twilight-gh';
-import { branchIssue } from './agent-worktree.js';
+import { processAlive } from './agent-requests.js';
+import { agentWorktree, branchIssue } from './agent-worktree.js';
 import { type Input, readState } from './current-state.js';
 import { fixTrainState } from './fix-train.js';
 import { fixTrainInput } from './fix-train-input.js';
+import { PULL_REQUEST_STATE_FILE } from './implementors/pull-request.js';
 import { comments } from './pull-request-comments.js';
 import { mainLabel, type Tone } from './main-label.js';
 import { leftOutHeads } from './train.js';
@@ -27,6 +31,12 @@ export interface SystemCell {
   reason?: string;
 }
 
+// A failed train's culprit's agent, named as the mod names it, and how it is doing (#2870).
+export interface SystemAgent {
+  name: string;
+  status: 'not started' | 'working' | 'pushing a fix' | 'answered' | 'pushed a fix';
+}
+
 export interface SystemLane {
   branch: string;
   number: number;
@@ -37,6 +47,7 @@ export interface SystemLane {
   // Its running job on GitHub Actions, else its run (#2724).
   runUrl?: string;
   riders: SystemCell[];
+  agent?: SystemAgent;
 }
 
 // For the "Start a train now" button: whether Kevin's ask waits for a train, and whether the runners hold it (#2732).
@@ -101,6 +112,39 @@ const runActivity = (found: gh.Run | null, run: keyof typeof STATES, trainRun: (
   return run === 'running' ? doing(found, trainRun(found.id)) : { runUrl: found.url };
 };
 
+// From the agent machine's state file in the pull request's worktree. Its push deletes the file and moves the head
+// off the train, which the caller sees.
+const agentStatus = async (cwd: string, branch: string): Promise<SystemAgent['status']> => {
+  const file = path.join(await agentWorktree(cwd, branch), PULL_REQUEST_STATE_FILE);
+  const state = await readFile(file, 'utf8').then(
+    text => JSON.parse(text) as { state?: string; pid?: number; finished?: boolean },
+    () => undefined,
+  );
+  if (state?.state === 'working' && processAlive(state.pid)) {
+    return 'working';
+  }
+  if (state?.state === 'complete') {
+    return state.finished ? 'answered' : 'pushing a fix';
+  }
+  return 'not started';
+};
+
+// A fix train's body lists the pull requests its build merged (#2721), so a culprit that pushed is still known.
+const builtMembers = (body: string | undefined) => [...(body ?? '').matchAll(/^- #(?<number>\d+)\s*$/gm)].map(({ groups }) => Number(groups?.number));
+
+const culpritAgent = async (cwd: string, members: number[], body: string | undefined, pulls: gh.OpenPull[]): Promise<SystemAgent | undefined> => {
+  const [only, ...others] = members;
+  if (only !== undefined && others.length === 0) {
+    const pull = pulls.find(({ number }) => number === only);
+    return pull && { name: `pr #${only}`, status: await agentStatus(cwd, pull.head) };
+  }
+  const named = builtMembers(body);
+  const [held] = named;
+  if (members.length === 0 && named.length === 1 && pulls.some(({ number }) => number === held)) {
+    return { name: `pr #${held}`, status: 'pushed a fix' };
+  }
+};
+
 // The regular train first, then the others by pull request.
 const laneOrder = ({ head, number }: gh.OpenPull) => (head === TRAIN_BRANCH ? -1 : number);
 
@@ -160,6 +204,7 @@ export const systemView = async (
     }));
     const { run } = input;
     const culprit = members.length === 1 && fixTrainState(input) === 'CULPRIT';
+    const agent = run === 'failed' ? await culpritAgent(cwd, members, details.get(open.number)?.body, feeders) : undefined;
     runnersFull ||= found !== null && gh.waitingForRunner(found);
     for (const number of members) {
       riding.add(number);
@@ -171,6 +216,7 @@ export const systemView = async (
       state: STATES[run],
       ...runActivity(found, run, trainRun),
       riders: feeders.filter(({ number }) => members.includes(number)).map(pull => cell(pull, culprit ? { culprit: true } : {})),
+      ...(agent ? { agent } : {}),
     });
   }
   const trainPull = trains.find(({ head }) => head === TRAIN_BRANCH);

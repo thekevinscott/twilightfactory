@@ -37,14 +37,27 @@ const cell = ({ number, title, url, issue, culprit, reason }) => {
 
 const cells = list => `<ul class="riders">${list.map(cell).join('')}</ul>`;
 
+// A failed train's culprit's agent and how it is doing; a working one opens in the chat (#2870).
+const agentLine = agent => {
+  if (!agent) {
+    return '';
+  }
+  const text = `${agent.name} ${agent.status}`;
+  const inner =
+    agent.status === 'working'
+      ? `<button type="button" class="open-agent" data-agent="${escapeHtml(agent.name)}">${escapeHtml(text)}</button>`
+      : escapeHtml(text);
+  return `<p class="agent" data-agent-status="${escapeHtml(agent.status)}">${inner}</p>`;
+};
+
 // What a running train's run is doing, else how it ended (#2574).
 // It links the running job, else the run (#2724).
-const lane = ({ branch, number, url, state, doing, runUrl, riders }) => {
+const lane = ({ branch, number, url, state, doing, runUrl, riders, agent }) => {
   const shown = span('state', doing ?? state);
   const run = runUrl ? link(runUrl, shown, 'run') : `<span class="run">${shown}</span>`;
   const header = [link(url, escapeHtml(branch), 'branch'), span('pull', numbered(number)), run].join(' ');
   const body = riders.length > 0 ? cells(riders) : empty(NO_RIDERS);
-  return `<section class="lane" data-branch="${escapeHtml(branch)}" data-pull="${number}" data-state="${escapeHtml(state)}"><header>${header}</header>${body}</section>`;
+  return `<section class="lane" data-branch="${escapeHtml(branch)}" data-pull="${number}" data-state="${escapeHtml(state)}"><header>${header}</header>${agentLine(agent)}${body}</section>`;
 };
 
 // As `tf throughput` prints a gap.
@@ -237,6 +250,11 @@ export const mountSystem = (view, { pollMs = 3000 } = {}) => {
     }
   };
   main.addEventListener('click', async event => {
+    const agent = event.target.closest('button[data-agent]');
+    if (agent) {
+      globalThis.dispatchEvent(new CustomEvent('tf:agent', { detail: agent.dataset.agent }));
+      return;
+    }
     const button = event.target.closest('button.start-train');
     if (!button || button.disabled) {
       return;
