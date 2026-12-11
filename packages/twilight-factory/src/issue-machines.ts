@@ -288,7 +288,7 @@ export const issueMachines = ({
 
   const stops = [
     // Not an issue's, but it lives as long as the issue machines do, beside #2659's issues (#2688).
-    syncRuns(runs, cwd),
+    syncRuns(runs, github, repo, cwd),
     // Low-priority runs give way to normal ones on the same runs reads (#2816).
     yieldRuns(runs, github, repo, cwd, onError),
     issueFiles(events, cwd, onError, { github, repo }),
