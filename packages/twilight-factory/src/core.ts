@@ -6,6 +6,7 @@ import { requestAgent } from './agent-requests.js';
 import { closeAgentTable } from './agent-table.js';
 import { entities, listen } from './entity.js';
 import { githubRepo } from './github-repo.js';
+import { onStoredSubIssues } from './issue-files.js';
 import { issueMachines } from './issue-machines.js';
 import { boundedTick, boundedTrainTick } from './main-tick-bound.js';
 import { pullRequestEvents } from './pull-request-events.js';
@@ -158,7 +159,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       {
         main: boundedTick(runMain, seconds => screen.state(`error: main's tick did not finish in ${seconds}s`)),
         pane: whenSignedIn((token, repo) =>
-          paneIssues(clientFor(token), repo, blockers).then(
+          paneIssues(clientFor(token), repo, cwd, blockers).then(
             screen.issues,
             unlessRateLimit(error => screen.fail(message(error))),
           ),
@@ -230,6 +231,8 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           listen(hub, { watch: every, timer: refresh }, () => void scheduled()),
           // Only gh events, no timer (#1391). Main's GH reruns it on main's changes.
           listen(hub, { endpoints: [gh.openIssuesEndpoint, gh.openPullsEndpoint, gh.recentCommentsEndpoint], watch: every }, () => void state()),
+          // Epics' sub-issues come from tf's copy of the issues, which fills after the open list (#3399).
+          onStoredSubIssues(cwd, () => void Promise.all([issues(), state()])),
         ];
         void runIssues(every, refresh, poll);
         stopListening = () => {

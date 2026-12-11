@@ -144,7 +144,7 @@ export const snapshot = async (cwd: string, { github, repo, main, blockers }: Si
   try {
     const [state, lists, { marks, closers, refusals }, due, notes, behind] = await Promise.all([
       readState(github, repo, main).then(({ run, ...read }) => withProgress(github, repo, run, read)),
-      openIssues(github, repo, blockers).catch((error: unknown) => ({ error: message(error) })),
+      openIssues(github, repo, cwd, blockers).catch((error: unknown) => ({ error: message(error) })),
       issueMarks(github, repo, cwd),
       release(github, repo, main, trains),
       tfNotes(github, repo).catch(() => []),
