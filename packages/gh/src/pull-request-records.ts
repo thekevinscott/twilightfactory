@@ -182,25 +182,40 @@ const FULL_MS = 5 * 60_000;
 
 // Poll only. The pull-request and train machines read the open ones, so each poll reads the open list, and reads the
 // records the moment it changes; a GraphQL page costs rate limit, so an unchanged list reads them only every FULL_MS
-// (#3403). The first poll reads every pull request unless `GHOptions.since` says where a caller left off.
+// (#3403). A failed read waits the same, so it isn't retried at the poll's pace. The first poll reads every pull request
+// unless `GHOptions.since` says where a caller left off.
 export const pullRequestRecordWatcher = () => {
+  let fresh = true;
   let list: string | undefined;
-  let readAt: Date | null = null;
+  let from: Date | null = null;
+  let triedAt: number | null = null;
   return defineWatcher({
     types: ['pull_request_record.changed'],
     poll: async (context): Promise<Found<PullRequestRecord>[]> => {
-      if (context.since === null) {
+      // Null after the first poll only when GH dropped the watch, so it starts over.
+      if (fresh || context.since === null) {
+        fresh = false;
         list = undefined;
-        readAt = null;
+        from = context.since;
+        triedAt = null;
       }
       const open = await openList(context);
-      if (open !== undefined && open === list && readAt !== null && Date.now() - readAt.getTime() < FULL_MS) {
+      if (triedAt !== null && Date.now() - triedAt < FULL_MS && (open === undefined || open === list)) {
         return [];
       }
       const started = new Date();
-      const nodes = await updatedSince(context.github, context.repo, readAt ?? context.since);
       list = open;
-      readAt = started;
+      triedAt = started.getTime();
+      let nodes: RecordNode[];
+      try {
+        nodes = await updatedSince(context.github, context.repo, from);
+      } catch (error) {
+        if (isRateLimit(error)) {
+          throw error;
+        }
+        return [];
+      }
+      from = started;
       return nodes.toReversed().map(node => ({
         type: 'pull_request_record.changed',
         key: `${node.number}@${node.updatedAt}`,
