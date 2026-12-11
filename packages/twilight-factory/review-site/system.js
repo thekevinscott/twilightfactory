@@ -73,11 +73,27 @@ const throughputTable = days => {
   return `<table class="throughput"><tr>${header}</tr>${days.toReversed().map(row).join('')}</table>`;
 };
 
+// How often pull requests broke trains over the last day (#2817).
+const BREAKS = [
+  ['rode', 'rode'],
+  ['culprits', 'culprits'],
+  ['failed', 'trains failed'],
+];
+
+const breaksList = breaks => {
+  if (!breaks) {
+    return '';
+  }
+  const rows = BREAKS.map(([kind, label]) => `<div data-kind="${kind}"><dt>${label}</dt><dd>${Number(breaks[kind])}</dd></div>`);
+  const period = span('period', `last ${Number(breaks.hours)}h`);
+  return `<div class="breaks">${period}<dl>${rows.join('')}</dl></div>`;
+};
+
 // Main's state as tf's pane shows it (#2408); under trains that is always passing (#1924).
-const mainCard = (main, days) => {
+const mainCard = (main, days, breaks) => {
   const health = main ? `<p>${span('health', main.label)}</p>` : '';
   const tone = main?.tone ? ` data-tone="${escapeHtml(main.tone)}"` : '';
-  return `<section class="main"${tone}><h2>main</h2>${health}${throughputTable(days)}</section>`;
+  return `<section class="main"${tone}><h2>main</h2>${health}${throughputTable(days)}${breaksList(breaks)}</section>`;
 };
 
 // The system view's reason for a pull request no train holds yet.
@@ -99,14 +115,14 @@ const startTrain = (apart, { asked = false, runnersFull = false } = {}) => {
 };
 
 // Columns are placed by the stylesheet: queued, trains, main left to right (#2210).
-export const systemView = ({ lanes, apart, nextTrain, main, throughput }) => {
+export const systemView = ({ lanes, apart, nextTrain, main, throughput, breaks }) => {
   const trains = lanes.length > 0 ? lanes.map(lane).join('') : empty(NO_TRAIN);
   const queue = [startTrain(apart, nextTrain)];
   if (apart.length > 0) {
     queue.push(`<section class="apart" aria-label="Queued">${cells(apart)}</section>`);
   }
   const shown = [`<div class="trains">${trains}</div>`, `<div class="queue">${queue.join('')}</div>`];
-  shown.push(mainCard(main, throughput));
+  shown.push(mainCard(main, throughput, breaks));
   return shown.join('');
 };
 
