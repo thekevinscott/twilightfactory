@@ -3,6 +3,7 @@ import { runCountdowns, tickCountdowns } from './countdown.js';
 import { mountPicking } from './system-drag.js';
 import { empty } from './system-html.js';
 import { cells, issueCell, lane, WAITING } from './system-lanes.js';
+import { machinesView } from './system-machines.js';
 import { mainCard } from './system-main.js';
 import { animate, snapshot, still } from './system-motion.js';
 import { followSystem, readSystem } from './system-stream.js';
@@ -37,8 +38,9 @@ const startTrain = (apart, { asked = false, runnersFull = false } = {}) => {
 };
 
 // Columns are placed by the stylesheet: working, queued, trains, main left to right (#2210, #2568).
-export const systemView = ({ lanes, apart, working = [], nextTrain, main, breaks }) => {
-  const trains = lanes.length > 0 ? lanes.map(lane).join('') : empty(NO_TRAIN);
+// The machines' diagrams sit below the lanes and scroll with them (#2534).
+export const systemView = ({ lanes, apart, working = [], nextTrain, main, breaks, machines, counts }) => {
+  const trains = (lanes.length > 0 ? lanes.map(lane).join('') : empty(NO_TRAIN)) + machinesView({ machines, counts });
   const queue = apart.length > 0 ? `<section class="apart" aria-label="Queued">${startTrain(apart, nextTrain)}${cells(apart)}</section>` : '';
   const shown = [`<div class="trains">${trains}</div>`, `<div class="queue">${queue}</div>`];
   if (working.length > 0) {
