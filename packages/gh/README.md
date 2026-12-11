@@ -146,6 +146,7 @@ Shaped like the webhooks of the same name, so a consumer never knows they come f
 - A run is low priority when its title, from the workflow's `run-name:`, starts with `[low]` (`isLowPriority`); every other run is normal (#2816).
 - A workflow whose newest run on main is older than the repository's 100 newest runs has none in `runs.newest`.
 - `runs.run` fires once per run whose listing changed, oldest first, as `ActionsRun`: workflow file, branch, commit, event, status, conclusion, attempt, pull requests and times. A run seen to end carries `jobs`, each failed one with its step and its failing tests or the error that stopped its tests, from one jobs read and one log read per failed job. A run that ended over an hour before the watcher first saw it gets no jobs read, so a restart doesn't read them for the whole list. tf writes each into the checkout for dirsql, and reads the jobs of a finished run it has none for on disk (#2688, #2707).
+- `jobLog` reads one job's log as a store fill, not a plain read. tf keeps every log it reads in `.twilightfactory/job-logs/<job id>.log`, and every reader of a log takes it from there: `failedJobs`, `failedRunLogs` and `runJobDetails` take a log reader, which tf points at that store (#3393).
 
 ## Endpoint cache
 
