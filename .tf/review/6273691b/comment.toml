@@ -1,0 +1,14 @@
+target = "file"
+commit = "da492e839"
+file = "tests/specs/oversight/review/review-site-pane-tabs.test.ts"
+line = 67
+column = 3
+level = 2
+comment = """
+Changed: Two specs that list the pane's tabs now expect analytics after system.
+Why: #2866 adds an Analytics tab, so the old list of four tabs no longer holds.
+Risk: It edits existing specs to fit an issue. The tab's place at the end of the row was picked without you.
+Check: That analytics belongs last in the row.
+"""
+source = "pr #2875"
+created = 2026-12-11T04:32:54Z

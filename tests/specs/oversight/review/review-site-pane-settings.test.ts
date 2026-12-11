@@ -82,7 +82,7 @@ test("The mod pane's settings and scheduled views open from its status row and a
   onTestFinished(() => page.close());
   await page.goto(url);
 
-  expect(await page.locator('nav.pages a').allInnerTexts()).toEqual(['mod', 'review', 'files', 'system']);
+  expect(await page.locator('nav.pages a').allInnerTexts()).toEqual(['mod', 'review', 'files', 'system', 'analytics']);
   await page.locator('nav.pages').getByRole('link', { name: 'mod', exact: true }).click();
   const pane = page.locator('section.pane[aria-label="tf"] .mod-pane');
   const status = page.locator('header.status-bar .status-row');

@@ -300,14 +300,19 @@ export const register: Register = on => {
     ringedWhileRendering = false;
     return barStale();
   };
+  let focuses = 0;
   on('ui.focus', { component: 'Pane', requestId: PANE }, async ($, e, next) => {
     const was = session.ringed;
     const ringing = cellOf(e.element);
+    focuses += 1;
+    const [focus, keyMoves] = [focuses, session.keyMoves];
     session.ringed = ringing;
     ringMoved(ringing);
     const focused = await next(e);
-    // A move denied or abandoned left the ring where it was, as the engine's own move for a key that went on under load (#2946).
-    if (focused.deny !== undefined && session.ringed === ringing) {
+    // A move denied or abandoned left the ring where it was, as the engine's own move for a key that went on under load
+    // (#2946). Only while no later move or key has since moved it: `was` is stale then, and putting it back left the
+    // ring's record behind the ring on screen (#3038).
+    if (focused.deny !== undefined && session.ringed === ringing && focus === focuses && keyMoves === session.keyMoves) {
       session.ringed = was;
     }
     if (rendering > 0) {
