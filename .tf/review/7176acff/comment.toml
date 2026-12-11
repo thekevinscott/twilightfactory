@@ -1,0 +1,11 @@
+target = "pr"
+commit = "65ccb479"
+level = 2
+comment = """
+Changed: The review site's page now offers 19 WebMCP tools: reads for each tab, page moves (switch tab, open an issue, show a flag) and every button's write, from starting a train to releasing.
+Why: Kevin wants an agent he chats with to drive the site for him (#3248).
+Risk: The tool names, descriptions and the set itself were picked without Kevin. The run-agent tool skips the "Run now?" confirm the robot view asks, so an agent can start a scheduled agent, release, or change a setting with no dialog in between, beyond whatever the browser's WebMCP asks.
+Check: That the set and the lack of a confirm on writes are what you want.
+"""
+source = "issue #3248"
+created = 2026-12-11T12:32:46Z
