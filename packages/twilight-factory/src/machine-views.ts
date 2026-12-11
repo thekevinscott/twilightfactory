@@ -1,13 +1,10 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import type { AgentState } from 'twilight-agent-machine';
-import type { IssueInput, IssueState } from 'twilight-issue-machine';
 import type { PullRequestState } from 'twilight-pull-request-machine';
-import { ISSUE_STATE_FILE } from './implementors/issue.js';
-import { PULL_REQUEST_STATE_FILE } from './implementors/pull-request.js';
 import { issueMachineView } from './issue-machine-view.js';
 import { mermaidLines } from './machine-diagrams.js';
-import { agentKey, heldMachine, pullRequestKey } from './machine-held.js';
+import { type MachineKind, machineState } from './machine-states.js';
 import { Missing } from './missing.js';
 
 const PACKAGES = { issue: 'twilight-issue-machine', 'pull-request': 'twilight-pull-request-machine', agent: 'twilight-agent-machine' } as const;
@@ -30,32 +27,31 @@ const diagramOf = async (kind: keyof typeof PACKAGES) => {
   return lines.length > 0 ? lines.join('\n') : undefined;
 };
 
-const held = (key: string, what: string) => {
-  const found = heldMachine(key);
+// From the one record the /api/machines stream sends, so a diagram and the live view agree (#2706).
+const held = (machine: MachineKind, id: string | number, what: string) => {
+  const found = machineState(machine, id);
   if (!found) {
     throw new Missing(`no machine for ${what}`);
   }
-  return found;
+  return { state: found.state, inputs: found.input };
 };
-
-type IssueHeld = (number: number) => { state: IssueState | undefined; inputs: Partial<IssueInput> } | undefined;
 
 // One machine for the review site's state diagrams: an issue's by default, or the pull request's or agent's the query
 // names (#2535, #2705).
-export const machineView = async (cwd: string, query: URLSearchParams, issueHeld: IssueHeld) => {
+export const machineView = async (cwd: string, query: URLSearchParams) => {
   const kind = query.get('kind') ?? 'issue';
   const number = Number(query.get('number'));
   if (kind === 'issue') {
-    return { ...(await issueMachineView(cwd, number, issueHeld(number))), diagram: await diagramOf('issue') };
+    return { ...(await issueMachineView(cwd, number, held('issue', number, `issue #${number}`))), diagram: await diagramOf('issue') };
   }
   if (kind === 'pull-request') {
-    const { state, inputs } = held(pullRequestKey(number), `pull request #${number}`);
+    const { state, inputs } = held('pull-request', number, `pull request #${number}`);
     return { machine: kind, number, state, states: Object.keys(PULL_REQUEST_STATES), inputs, diagram: await diagramOf(kind) };
   }
   if (kind === 'agent') {
     const pull = query.get('of') === 'pull-request';
     const name = `${pull ? 'pr' : 'issue'} #${number}`;
-    const { state, inputs } = held(agentKey(pull ? PULL_REQUEST_STATE_FILE : ISSUE_STATE_FILE, number), `agent ${name}`);
+    const { state, inputs } = held('agent', name, `agent ${name}`);
     return { machine: kind, name, number, state, states: Object.keys(AGENT_STATES), inputs, diagram: await diagramOf(kind) };
   }
   throw new Missing(`no ${kind} machine`);
