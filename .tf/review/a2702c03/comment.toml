@@ -1,0 +1,14 @@
+target = "file"
+commit = "0d5ebf01"
+file = "packages/twilight-factory/src/review-server.ts"
+line = 138
+column = 1
+level = 3
+comment = """
+Changed: A review server asked for any free port now tries again, up to five times, when that port is taken before it can bind it.
+Why: The train for this pull request failed when a chat spec's review server lost its port to another spec running in parallel. Vite picks a free port, lets it go and binds it again, so another process can take it in between.
+Risk: It fixes a flake outside this pull request's own change, in the train that named this pull request. Five tries were picked without Kevin.
+Check: Nothing, for the record.
+"""
+source = "pr #3229"
+created = 2026-12-11T16:14:39Z
