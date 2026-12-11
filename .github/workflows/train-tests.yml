@@ -52,3 +52,9 @@ jobs:
         env:
           SUITE: budget
         run: tests/docker/run.sh replay
+      # Spec-prose, from the docs package, so a spec without its doc comment fails the train (#2476).
+      - name: Spec prose
+        if: ${{ !cancelled() }}
+        env:
+          SUITE: prose
+        run: tests/docker/run.sh replay

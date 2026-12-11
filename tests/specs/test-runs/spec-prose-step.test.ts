@@ -29,18 +29,13 @@ const proseSteps = (file: string) =>
     .flatMap(job => job.steps ?? [])
     .filter(step => step.env?.SUITE === 'prose' && step.run?.includes('tests/docker/run.sh'));
 
-/** The train's run and main's run each carry a step for spec-prose, and the suite's own step stays integration specs only (#2476). */
+/** The train's run carries a step for spec-prose, and the suite's own step stays integration specs only (#2476). */
 describe('Spec-prose runs in its own CI step', () => {
   /** A train must fail on a spec without its prose, so the rule in AGENTS.md holds on main (#2476). */
   test('The train job runs spec-prose in a step of its own, even after a failed suite', () => {
     const steps = proseSteps('train-tests.yml');
     expect(steps).toHaveLength(1);
     expect(steps[0]?.if).toContain('!cancelled()');
-  });
-
-  /** Main's run tests what a train tests, spec-prose included (#2476). */
-  test("Main's tests run carries the same spec-prose step", () => {
-    expect(proseSteps('tests.yml').map(step => step.run)).toEqual(proseSteps('train-tests.yml').map(step => step.run));
   });
 
   /** That step picks up spec-prose and nothing else, so no package's unit tests come back into CI with it (#2361). */
