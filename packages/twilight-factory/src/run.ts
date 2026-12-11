@@ -201,6 +201,10 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       const [{ github, repo, main, trainRun }, { github: held }] = await Promise.all([core.heldGitHub('first'), core.heldGitHub()]);
       return (await import('./system-view.js')).systemView(cwd, github, repo, main, held, trainRun);
     },
+    analytics: async () => {
+      const { days } = await (await import('./throughput.js')).throughput(cwd, new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10));
+      return { throughput: days };
+    },
   };
   // A second loop for the repository would unlink the running one's socket and act on GitHub beside it (#1635).
   const serving = githubRepo(cwd).then(async repo => {

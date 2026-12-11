@@ -40,6 +40,8 @@ export interface LoopReads {
   files?: (path: string) => Promise<object | undefined>;
   // The trains and the pull requests riding them, for the review site's system tab (#1926).
   system?: () => Promise<object>;
+  // What `tf throughput` prints for its default week, for the review site's analytics tab (#2826, #2866).
+  analytics?: () => Promise<object>;
   // The review site's issue view starts an agent by claiming the issue, so tf's machines start it (#2105).
   start?: (number: number) => Promise<object>;
   // The review site's pane closes an issue and the pull requests it names, as the mod's x does (#2104).
