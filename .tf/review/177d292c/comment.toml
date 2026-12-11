@@ -1,0 +1,14 @@
+target = "file"
+commit = "d511fb69"
+file = "packages/twilight-factory/src/review-server.ts"
+line = 78
+column = 1
+level = 1
+comment = """
+Changed: tf review-server now works out the review site's write key itself, from the secret tf keeps in its config folder, instead of asking tf's loop for it. Its address always carries the key, even when the loop isn't up yet.
+Why: A review server started before the loop printed an address without the key, and every write from that page, such as Start a train now, got 403 (#3147, #3104, #3110).
+Risk: It touches who can get the key (#2148). It is still only the user who owns the secret file, same as before, but now a second process reads that file. The loop's /key answer stays, since a spec uses it.
+Check: That pages opened from the review server's address can write, and that the key isn't readable by other users.
+"""
+source = "issue #3147"
+created = 2026-12-11T10:02:34Z

@@ -20,7 +20,7 @@ import { heldBranches, heldCulprits, holdCulprit, releaseHeld } from './held-cul
 import { fetchRefs, git, hasRef, isAncestor, isFeeder, isTrain, lines, MAIN, membersOf, TRAIN, TRAIN_BRANCH, TRAIN_CHECK } from './train-refs.js';
 import { kindOf, type Origin, recordTrain } from './train-lineage.js';
 import { regularTrainPulls } from './train-suspects.js';
-import { decided } from './machine-states.js';
+import { decided, forgetAll } from './machine-states.js';
 import { askedPulls, dropTrainAsk, trainAsked } from './train-ask.js';
 import { heldPulls } from './train-holder.js';
 
@@ -171,6 +171,7 @@ const tickFixTrain = async (
   }
   const { input } = await fixTrainInput(cwd, github, repo, ref, pulls, open.headSha, headRun, conflicting.has(open.number));
   const state = fixTrainState({ ...input, runnersFull });
+  decided('fix-train', open.head, state, { pullRequest: open.number, ...input, runnersFull });
   if (state !== 'REBUILD' && state !== 'SPLIT') {
     return false;
   }
@@ -270,6 +271,8 @@ export const trainTick = async ({
   const forked = await forkFixers(context, open, listed, conflicting, runnersFull);
   runnersFull ||= forked.size > 0;
   // Also before the build: a fix train its culprit's push emptied is deleted here, so that culprit rides this tick's train (#2051).
+  const openFixTrains = new Set(fixTrains.map(({ head }) => head));
+  forgetAll('fix-train', branch => openFixTrains.has(branch));
   for (const pull of fixTrains) {
     const started = await tickFixTrain(context, pull, listed, runs.get(pull.number) ?? null, runnersFull, conflicting);
     runnersFull ||= started;
@@ -462,9 +465,11 @@ const unloadFailedTrain = async (
   const onBoard = boarded.map(({ number }) => number);
   const [only] = boarded;
   const parent = { branch: failed.head, number: failed.number, headSha: failed.headSha };
-  if (boarded.length === 1 && only !== undefined) {
+  // A rider that pushed or closed since the run is no longer on board, but the run tested it, so the one left isn't the
+  // culprit: it splits off alone (#3135).
+  if (boarded.length === 1 && only !== undefined && onTrain.length === 1) {
     await holdCulprit(cwd, { number: only.number, head: only.headSha }, parent, run);
-  } else if (onBoard.length > 1 && !runnersFull) {
+  } else if (onBoard.length > 0 && onTrain.length > 1 && !runnersFull) {
     await splitFailedTrain(cwd, github, repo, parent, onBoard, branchesOf(listed), onFixTrainError, run);
   }
 };
