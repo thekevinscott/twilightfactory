@@ -125,9 +125,6 @@ const departure = async (cwd: string, testing: boolean, heads: string[]): Promis
   return Number.isFinite(first) ? { ends: new Date(first * 1000 + NEXT_AFTER_MS).toISOString(), totalMs: NEXT_AFTER_MS } : undefined;
 };
 
-// Before gh's watch has read the runs, the first ask starts it, and main's card goes without the counts.
-const breaksOf = (cwd: string, finished: gh.FinishedTrainRun[] | undefined) => (finished ? trainBreaks(cwd, finished).catch(() => undefined) : undefined);
-
 // The regular train first, then the others by pull request.
 const laneOrder = ({ head, number }: gh.OpenPull) => (head === TRAIN_BRANCH ? -1 : number);
 
@@ -138,7 +135,6 @@ export const systemView = async (
   main?: Input,
   held: GitHub = github,
   trainRun: (runId: number) => gh.TrainRun | undefined = () => undefined,
-  finishedTrainRuns: () => gh.FinishedTrainRun[] | undefined = () => undefined,
   issueStates: () => Promise<string[]> = async () => [],
 ): Promise<{
   lanes: SystemLane[];
@@ -156,7 +152,7 @@ export const systemView = async (
     const agents = await agentIssues(cwd);
     return { agents, open: agents.length > 0 ? await gh.openIssues(held, repo) : [] };
   })().catch(() => ({ agents: [], open: [] }));
-  const breaks = breaksOf(cwd, finishedTrainRuns());
+  const breaks = trainBreaks(cwd).catch(() => undefined);
   const listed = await gh.openPulls(github, repo);
   // In GitHub's order, as tf's state read asks, so the held client answers it.
   const details = new Map(
