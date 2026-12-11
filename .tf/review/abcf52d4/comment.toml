@@ -1,0 +1,14 @@
+target = "file"
+commit = "74a3295cb"
+file = "biome.jsonc"
+line = 226
+column = 1
+level = 3
+comment = """
+Changed: The new agent-starts reader may open dirsql outside tf's loop, like the transcript follower already does.
+Why: It reads Claude Code's transcript folder once, not a checkout, so the one-instance-per-checkout rule (#1474) doesn't apply to it (#3219).
+Risk: It adds an exception to a lint rule. If the rule's reason grows beyond checkouts, this file would need to ask the loop instead.
+Check: nothing, for the record.
+"""
+source = "issue #3219"
+created = 2026-12-11T12:17:55Z
