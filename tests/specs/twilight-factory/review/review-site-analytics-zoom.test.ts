@@ -2,6 +2,8 @@
  * The system tab charts each throughput metric from its events at their own minute, and the chart zooms: zoomed in it
  * shows one bar per minute, zoomed out it sums them into hours, days and weeks, in the machine's local time (#3214).
  * Kevin wanted the graphs closer to real time than a bar per day, so the bucket follows the zoom and is never fixed.
+ * They are the tab's one set of charts, drawn by a chart library on a canvas rather than as hand-drawn SVG (#3259, #3207),
+ * and each canvas names the buckets that hold something, so a reader without the picture gets the same numbers.
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -55,7 +57,7 @@ describe('Zoomable throughput charts on the system tab', () => {
   /**
    * Two pull requests merged a minute apart in the last local hour. Zoomed in to minutes, the merges chart has a bar of
    * one at each of their minutes and the lines chart their own lines. Zoomed out to hours, both fall in one bar that
-   * starts at that local hour, holding their sum.
+   * starts at that local hour, holding their sum. Each chart is drawn on its canvas, and no hand-drawn SVG chart is left.
    */
   test('Zoomed in a bar per minute holds each merge; zoomed out to hours one bar sums them', async () => {
     const cwd = gitRepo();
@@ -72,27 +74,30 @@ describe('Zoomable throughput charts on the system tab', () => {
     onTestFinished(() => page.close());
     await page.goto(new URL('/system/', url).href);
 
-    const bars = (metric: string) =>
-      page
-        .locator(`#system svg.chart[data-metric="${metric}"] rect[data-start]`)
-        .evaluateAll(rects =>
-          rects.map(rect => [Number((rect as SVGElement).dataset.start), Number((rect as SVGElement).dataset.value)]).filter(([, value]) => value !== 0),
-        );
+    const pad = (value: number) => String(value).padStart(2, '0');
+    const local = (at: number) => {
+      const date = new Date(at);
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    };
+    const label = (metric: string) => page.locator(`#system figure[data-metric="${metric}"] canvas`).getAttribute('aria-label', { timeout: WAIT_MS });
+    const drawn = () =>
+      page.locator('#system figure[data-metric] canvas').evaluateAll(canvases =>
+        canvases.map(canvas => {
+          const { width, height } = canvas as HTMLCanvasElement;
+          const pixels = (canvas as HTMLCanvasElement).getContext('2d')?.getImageData(0, 0, width, height).data ?? [];
+          return width > 0 && [...pixels].some(value => value !== 0);
+        }),
+      );
 
     await page.locator('#system button[data-zoom="minute"]').click({ timeout: WAIT_MS });
-    await expect
-      .poll(() => bars('merges'), { timeout: WAIT_MS })
-      .toEqual([
-        [first, 1],
-        [second, 1],
-      ]);
-    expect(await bars('lines')).toEqual([
-      [first, 10],
-      [second, 4],
-    ]);
+    await expect.poll(() => label('merges'), { timeout: WAIT_MS }).toBe(`merges per minute: ${local(first)} 1, ${local(second)} 1`);
+    expect(await label('lines')).toBe(`lines per minute: ${local(first)} 10, ${local(second)} 4`);
+    await expect.poll(drawn, { timeout: WAIT_MS }).toEqual([true, true, true]);
 
     await page.locator('#system button[data-zoom="hour"]').click();
-    await expect.poll(() => bars('merges'), { timeout: WAIT_MS }).toEqual([[hour.getTime() - 60 * MINUTE, 2]]);
-    expect(await bars('lines')).toEqual([[hour.getTime() - 60 * MINUTE, 14]]);
+    await expect.poll(() => label('merges'), { timeout: WAIT_MS }).toBe(`merges per hour: ${local(hour.getTime() - 60 * MINUTE)} 2`);
+    expect(await label('lines')).toBe(`lines per hour: ${local(hour.getTime() - 60 * MINUTE)} 14`);
+    await expect.poll(drawn, { timeout: WAIT_MS }).toEqual([true, true, true]);
+    expect(await page.locator('#system svg').count()).toBe(0);
   }, 90_000);
 });
