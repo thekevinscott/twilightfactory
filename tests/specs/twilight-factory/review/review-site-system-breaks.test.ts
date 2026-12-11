@@ -126,7 +126,7 @@ describe('How often pull requests break trains, on the system tab', () => {
     const browser = await chromium.launch();
     onTestFinished(() => browser.close());
     const page = await browser.newPage();
-    await page.goto(new URL('/system/', url).href);
+    await page.goto(new URL('/trains/', url).href);
     await page.locator('section.main').waitFor({ timeout: WAIT_MS });
     expect(await page.locator('section.main').textContent()).toBe('');
   }, 90_000);

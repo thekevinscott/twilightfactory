@@ -1,5 +1,5 @@
 /**
- * The analytics tab charts each throughput metric from its events at their own minute, and the chart zooms: zoomed in it
+ * The system tab charts each throughput metric from its events at their own minute, and the chart zooms: zoomed in it
  * shows one bar per minute, zoomed out it sums them into hours, days and weeks, in the machine's local time (#3214).
  * Kevin wanted the graphs closer to real time than a bar per day, so the bucket follows the zoom and is never fixed.
  */
@@ -51,7 +51,7 @@ const merged = (cwd: string, branch: string, pullRequest: number, lines: number,
 };
 
 /** Each metric's chart zooms from minutes out to weeks, summing its events into the bucket the zoom shows. */
-describe('Zoomable throughput charts on the analytics tab', () => {
+describe('Zoomable throughput charts on the system tab', () => {
   /**
    * Two pull requests merged a minute apart in the last local hour. Zoomed in to minutes, the merges chart has a bar of
    * one at each of their minutes and the lines chart their own lines. Zoomed out to hours, both fall in one bar that
@@ -70,16 +70,16 @@ describe('Zoomable throughput charts on the analytics tab', () => {
     const url = await serve(cwd, env);
     const page = await browser.newPage();
     onTestFinished(() => page.close());
-    await page.goto(new URL('/analytics/', url).href);
+    await page.goto(new URL('/system/', url).href);
 
     const bars = (metric: string) =>
       page
-        .locator(`#analytics svg.chart[data-metric="${metric}"] rect[data-start]`)
+        .locator(`#system svg.chart[data-metric="${metric}"] rect[data-start]`)
         .evaluateAll(rects =>
           rects.map(rect => [Number((rect as SVGElement).dataset.start), Number((rect as SVGElement).dataset.value)]).filter(([, value]) => value !== 0),
         );
 
-    await page.locator('#analytics button[data-zoom="minute"]').click({ timeout: WAIT_MS });
+    await page.locator('#system button[data-zoom="minute"]').click({ timeout: WAIT_MS });
     await expect
       .poll(() => bars('merges'), { timeout: WAIT_MS })
       .toEqual([
@@ -91,7 +91,7 @@ describe('Zoomable throughput charts on the analytics tab', () => {
       [second, 4],
     ]);
 
-    await page.locator('#analytics button[data-zoom="hour"]').click();
+    await page.locator('#system button[data-zoom="hour"]').click();
     await expect.poll(() => bars('merges'), { timeout: WAIT_MS }).toEqual([[hour.getTime() - 60 * MINUTE, 2]]);
     expect(await bars('lines')).toEqual([[hour.getTime() - 60 * MINUTE, 14]]);
   }, 90_000);

@@ -99,9 +99,9 @@ test(`The chat shows its first turn within ${BUDGET_MS}ms of the page loading`, 
 test(`The system tab draws its first train within ${BUDGET_MS}ms of the click`, { timeout: 120_000 }, async () => {
   const url = await serve();
   const page = await stubbedPage();
-  await watch(page, '#system .lane');
+  await watch(page, '#trains .lane');
   await page.goto(url);
-  const tab = page.getByRole('link', { name: 'system' });
+  const tab = page.getByRole('link', { name: 'trains' });
   await tab.waitFor();
   await page.evaluate(() => {
     document.addEventListener('click', () => Object.assign(globalThis, { clicked: performance.now() }), { capture: true, once: true });

@@ -1,4 +1,6 @@
 import { escapeHtml } from '/html.js';
+import { machinesView } from './system-machines.js';
+import { followSystem, readSystem } from './system-stream.js';
 
 // As `tf throughput` prints a gap.
 const gap = minutes => {
@@ -114,12 +116,17 @@ const charts = (events, zoom, now) => {
 export const analyticsView = ({ throughput, events, tokens }, zoom = 'hour', now = Date.now()) =>
   `<section class="card"><h2>throughput</h2>${charts(events, zoom, now)}${throughputTable(throughput)}</section>${tokensCard(tokens)}`;
 
-// The numbers move only when something merges, so a slow poll is enough; a zoom redraws from the last read.
+// The throughput beside the machines' diagrams and counts, which left the trains tab (#3238). The numbers move only
+// when something merges, so a slow poll is enough; a zoom redraws from the last read, and the machines follow the
+// loop's one stream (#2701).
 export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
+  let throughput = '';
+  let machines = '';
   let drawn;
   let body;
   let zoom = 'hour';
-  const show = html => {
+  const show = () => {
+    const html = throughput + machines;
     if (html !== drawn) {
       view.innerHTML = html;
       drawn = html;
@@ -129,7 +136,8 @@ export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
     if (ZOOMS[name] && name !== zoom) {
       zoom = name;
       if (body) {
-        show(analyticsView(body, zoom));
+        throughput = analyticsView(body, zoom);
+        show();
       }
     }
   };
@@ -151,11 +159,29 @@ export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
       throw new Error(read.error ?? `the analytics view answered ${answer.status}`);
     }
     body = read;
-    show(analyticsView(body, zoom));
+    throughput = analyticsView(body, zoom);
   };
   const poll = () =>
     load()
-      .catch(error => show(`<p class="empty">${escapeHtml(error.message)}</p>`))
+      .catch(error => {
+        throughput = `<p class="empty">${escapeHtml(error.message)}</p>`;
+      })
+      .then(show)
       .finally(() => setTimeout(poll, pollMs));
+  let streamed = false;
+  let latest;
+  const drawMachines = system => {
+    latest = system;
+    machines = machinesView(system, () => drawMachines(latest));
+    show();
+  };
   poll();
+  // The stream may have drawn something newer while the first read was out.
+  readSystem()
+    .then(system => streamed || drawMachines(system))
+    .catch(() => undefined);
+  followSystem(system => {
+    streamed = true;
+    drawMachines(system);
+  });
 };
