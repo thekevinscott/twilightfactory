@@ -1,0 +1,14 @@
+target = "file"
+commit = "d2d7d77a9"
+file = "tests/specs/oversight/review-server-restart.test.ts"
+line = 57
+column = 1
+level = 2
+comment = """
+Changed: The review-server restart spec now waits for pull request #91 and main's "tests running" row to show before it presses keys in the pane.
+Why: It pressed Ctrl-X and Tab as soon as the header drew, which can come before the rows load, so the selection never reached #91 (#3293). Its sibling review specs got this wait in #3108; this spec landed later without it.
+Risk: An existing spec changed. No assertion was removed or loosened; only waits before the first key were added. The race was not reproduced locally.
+Check: That the spec stops failing on trains.
+"""
+source = "issue #3293"
+created = 2026-12-11T13:30:23Z
