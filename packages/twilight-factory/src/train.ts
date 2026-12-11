@@ -376,11 +376,12 @@ const forkFixers = async (context: Context, open: gh.OpenPull | undefined, liste
       fixers.map(({ number, headSha }) => ({ number, head: headSha })),
     ),
   );
-  for (const { number, headSha } of fixers) {
+  for (const fixer of fixers) {
+    const { number, headSha } = fixer;
     if (!free.has(number) || riding.has(headSha) || (await isAncestor(cwd, headSha, MAIN))) {
       continue;
     }
-    if (await startFixTrain(cwd, github, repo, forkBranch(number), [number], onFixTrainError)) {
+    if (await startFixTrain(cwd, github, repo, forkBranch(number), [number], branchesOf([fixer]), onFixTrainError)) {
       forked.add(number);
       return forked;
     }
