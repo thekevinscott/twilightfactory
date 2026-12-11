@@ -8,7 +8,7 @@ const gap = minutes => {
   return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, '0')}m`;
 };
 
-const KINDS = ['merges', 'issues', 'lines', 'gap'];
+const KINDS = ['merges', 'issues', 'lines', 'gap', 'wait'];
 
 const th = text => `<th>${text}</th>`;
 
@@ -21,7 +21,7 @@ const throughputTable = days => {
   }
   const header = ['day', ...KINDS].map(th).join('');
   const row = day => {
-    const values = [day.merges, day.issues, day.lines, gap(day.medianGapMinutes)];
+    const values = [day.merges, day.issues, day.lines, gap(day.medianGapMinutes), gap(day.medianWaitMinutes)];
     const counts = KINDS.map((kind, index) => `<td data-kind="${kind}">${escapeHtml(String(values[index]))}</td>`).join('');
     return `<tr data-day="${escapeHtml(day.day)}"><td>${escapeHtml(day.day.slice(5))}</td>${counts}</tr>`;
   };
