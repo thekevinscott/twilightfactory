@@ -11,13 +11,13 @@ import { expect, test } from 'vitest';
 import { buildBranch, commit, contains, feeder, git, github, pushPull, repo, repos, runLoop, trainRun } from './train-loop.ts';
 
 /**
- * #12 pushes after its fix train of #12, #15 and #18 failed, so the split leaves train-fix-12 at its failed head, and
- * GitHub refuses the pull requests of train-fix-15 and train-fix-18. #20, in no fix train, must still ride a regular
- * train, and tf reports that a fix train has no pull request.
+ * #12 pushes after its fix train split-40-a of #12, #15 and #18 failed, so the split goes to split-40-aa and
+ * split-40-ab, and GitHub refuses both their pull requests. #20, in no fix train, must still ride a regular train, and
+ * tf reports that a fix train has no pull request.
  */
 test('Under merge = train, a split whose fix trains get no pull request still lets the regular train build', async () => {
   const { origin, author, checkout, heads } = repos([12, 15, 18, 20]);
-  const failed = buildBranch(author, 'train-fix-12', [12, 15, 18], heads);
+  const failed = buildBranch(author, 'split-40-a', [12, 15, 18], heads);
   git(author, 'checkout', '-q', 'issue-12');
   const pushed = commit(author, 'pull-12-again.txt');
   pushPull(author, 12, pushed);
@@ -27,7 +27,7 @@ test('Under merge = train, a split whose fix trains get no pull request still le
     feeder(15, heads[15] ?? ''),
     feeder(18, heads[18] ?? ''),
     feeder(20, heads[20] ?? ''),
-    { number: 40, ref: 'train-fix-12', sha: failed, autoMerge: true },
+    { number: 41, ref: 'split-40-a', sha: failed, autoMerge: true },
   ]);
   fixture.runs(failed, trainRun(7, failed, 'failure'));
   fixture.failedJob(7);

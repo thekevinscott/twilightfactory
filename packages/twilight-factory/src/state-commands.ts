@@ -1,4 +1,10 @@
-import type { Command } from 'commander';
+import { type Command, Option } from 'commander';
+
+const needsJson = (command: Command) => {
+  if (!command.optsWithGlobals().json) {
+    command.error("error: required option '--json' not specified");
+  }
+};
 
 // The read-only commands that ask tf's loop, and the release button's.
 export const registerStateCommands = (program: Command) => {
@@ -22,16 +28,51 @@ export const registerStateCommands = (program: Command) => {
       process.stdout.write(`${JSON.stringify(await loopPane(process.cwd(), session), null, 2)}\n`);
     });
 
-  program
-    .command('issue <number>')
+  // The one frontend for issues: show, list, search and file. The loop's issue backend answers reads (#2662).
+  // `--json` is the parent's, so it parses on either side of a subcommand; commander would also demand a required
+  // parent option under its subcommands, so each action checks it.
+  const issue = program
+    .command('issue')
     .description('print one issue with its body and comments, changing nothing')
-    .requiredOption('--json', 'as JSON')
-    .action(async (number: string) => {
+    .argument('<number>', "the issue's number")
+    .option('--json', 'as JSON')
+    .configureHelp({ showGlobalOptions: true })
+    .action(async (number: string, _options, command: Command) => {
+      needsJson(command);
       const [{ loopIssue }, { printMissing, targetNumber }] = await Promise.all([import('./loop-asks.js'), import('./missing.js')]);
       try {
         process.stdout.write(`${JSON.stringify(await loopIssue(process.cwd(), targetNumber('issue', number)), null, 2)}\n`);
       } catch (error) {
         printMissing(error);
+      }
+    });
+
+  issue
+    .command('list')
+    .description('print the issues, newest first, changing nothing')
+    .addOption(new Option('--state <state>', 'which issues').choices(['open', 'closed', 'all']).default('open'))
+    .option('--search <text>', 'only issues whose title or body holds this text, ignoring case')
+    .action(async ({ state, search }: { state: string; search?: string }, command: Command) => {
+      needsJson(command);
+      const { loopIssues } = await import('./loop-asks.js');
+      process.stdout.write(`${JSON.stringify(await loopIssues(process.cwd(), { state, search }), null, 2)}\n`);
+    });
+
+  issue
+    .command('create')
+    .description('file an issue and print its number and link')
+    .requiredOption('--title <title>', "the issue's title")
+    .option('--body <body>', "the issue's body", '')
+    .option('--label <label...>', 'labels to add', [])
+    .action(async ({ title, body, label }: { title: string; body: string; label: string[] }, command: Command) => {
+      needsJson(command);
+      const [{ issueBackend }, { signedIn }] = await Promise.all([import('./issue-backend.js'), import('./state.js')]);
+      try {
+        const filed = await issueBackend(await signedIn(process.cwd())).create({ title, body, labels: label });
+        process.stdout.write(`${JSON.stringify(filed, null, 2)}\n`);
+      } catch (error) {
+        process.stderr.write(`tf: couldn't file the issue: ${error instanceof Error ? error.message : String(error)}\n`);
+        process.exitCode = 1;
       }
     });
 

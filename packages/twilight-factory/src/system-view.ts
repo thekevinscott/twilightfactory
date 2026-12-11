@@ -1,13 +1,14 @@
 import * as gh from 'twilight-gh';
 import { branchIssue } from './agent-worktree.js';
 import { type Input, readState } from './current-state.js';
-import { FIX_TRAIN_PREFIX, fixTrainState } from './fix-train.js';
+import { fixTrainState } from './fix-train.js';
 import { fixTrainInput } from './fix-train-input.js';
 import { comments } from './pull-request-comments.js';
 import { mainLabel, type Tone } from './main-label.js';
 import { leftOutHeads } from './train.js';
 import { hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train-refs.js';
 import { regularTrainPulls } from './train-suspects.js';
+import { trainAsked } from './train-ask.js';
 
 // The review site's system tab (#1926): each open train pull request as a lane of its riders, and every other open
 // pull request apart with why. Read with the loop's held client and git's refs as the train tick last fetched them.
@@ -32,7 +33,15 @@ export interface SystemLane {
   state: (typeof STATES)[keyof typeof STATES];
   // What a running run is doing now, with how long since it started (#2574).
   doing?: string;
+  // Its running job on GitHub Actions, else its run (#2724).
+  runUrl?: string;
   riders: SystemCell[];
+}
+
+// For the "Start a train now" button: whether Kevin's ask waits for a train, and whether the runners hold it (#2732).
+export interface SystemNextTrain {
+  asked: boolean;
+  runnersFull: boolean;
 }
 
 export interface SystemMain {
@@ -66,12 +75,9 @@ const stepDoing = (step: string, progress: gh.TestsProgress | undefined) => {
   return step.startsWith('Post ') || step === 'Complete job' ? 'finishing' : 'setting up';
 };
 
-// Read with the held client: the train tick reads the same jobs and progress check each tick.
-const doing = async (github: GitHub, repo: string, run: gh.Run): Promise<string> => {
-  const [jobs, progress] = await Promise.all([
-    gh.runJobs(github, repo, run.id).catch(() => []),
-    gh.testsProgress(github, repo, run.headSha).catch(() => undefined),
-  ]);
+// From gh's train watch, so the tab sends no read of its own (#2595).
+const doing = (run: gh.Run, activity: gh.TrainRun | undefined): { doing: string; runUrl: string } => {
+  const { jobs = [], progress } = activity ?? {};
   const job = jobs.find(({ status }) => status === 'in_progress');
   const step = job?.steps.find(({ status }) => status === 'in_progress')?.name;
   let now = 'running';
@@ -83,10 +89,19 @@ const doing = async (github: GitHub, repo: string, run: gh.Run): Promise<string>
     now = `running specs, ${progress.done} of ${progress.total}`;
   }
   const since = elapsed(run.startedAt ?? run.createdAt, Date.now());
-  return since ? `${now}, ${since}` : now;
+  return { doing: since ? `${now}, ${since}` : now, runUrl: job?.url || run.url };
 };
 
-const laneOrder = (branch: string) => (branch === TRAIN_BRANCH ? -1 : Number(branch.slice(FIX_TRAIN_PREFIX.length)) || 0);
+// A running run's step and its job, else the run that ended, when there is one.
+const runActivity = (found: gh.Run | null, run: keyof typeof STATES, trainRun: (runId: number) => gh.TrainRun | undefined) => {
+  if (!found) {
+    return {};
+  }
+  return run === 'running' ? doing(found, trainRun(found.id)) : { runUrl: found.url };
+};
+
+// The regular train first, then the others by pull request.
+const laneOrder = ({ head, number }: gh.OpenPull) => (head === TRAIN_BRANCH ? -1 : number);
 
 export const systemView = async (
   cwd: string,
@@ -94,7 +109,8 @@ export const systemView = async (
   repo: string,
   main?: Input,
   held: GitHub = github,
-): Promise<{ lanes: SystemLane[]; apart: SystemCell[]; main?: SystemMain }> => {
+  trainRun: (runId: number) => gh.TrainRun | undefined = () => undefined,
+): Promise<{ lanes: SystemLane[]; apart: SystemCell[]; nextTrain: SystemNextTrain; main?: SystemMain }> => {
   const health = mainState(github, repo, main);
   const listed = await gh.openPulls(github, repo);
   // In GitHub's order, as tf's state read asks, so the held client answers it.
@@ -123,9 +139,10 @@ export const systemView = async (
     ...more,
   });
   const feeders = pulls.filter(isFeeder);
-  const trains = pulls.filter(isTrain).toSorted((a, b) => laneOrder(a.head) - laneOrder(b.head));
+  const trains = pulls.filter(isTrain).toSorted((a, b) => laneOrder(a) - laneOrder(b));
   const riding = new Set<number>();
   const lanes: SystemLane[] = [];
+  let runnersFull = false;
   for (const open of trains) {
     const ref = `refs/remotes/origin/${open.head}`;
     const members = (await hasRef(cwd, ref)) ? await membersOf(cwd, ref, feeders) : [];
@@ -137,6 +154,7 @@ export const systemView = async (
     }));
     const { run } = input;
     const culprit = members.length === 1 && fixTrainState(input) === 'CULPRIT';
+    runnersFull ||= found !== null && gh.waitingForRunner(found);
     for (const number of members) {
       riding.add(number);
     }
@@ -145,7 +163,7 @@ export const systemView = async (
       number: open.number,
       url: open.url,
       state: STATES[run],
-      ...(found && run === 'running' ? { doing: await doing(github, repo, found) } : {}),
+      ...runActivity(found, run, trainRun),
       riders: feeders.filter(({ number }) => members.includes(number)).map(pull => cell(pull, culprit ? { culprit: true } : {})),
     });
   }
@@ -171,11 +189,11 @@ export const systemView = async (
       return 'left out of the last build';
     }
     if (!regular.has(pull.number)) {
-      return 'held by a fix train';
+      return 'held off the train';
     }
     return 'waiting for the next train';
   };
   const apart = pulls.filter(pull => !(isTrain(pull) || riding.has(pull.number))).map(pull => cell(pull, { reason: reason(pull) }));
   const shown = await health;
-  return { lanes, apart, ...(shown ? { main: shown } : {}) };
+  return { lanes, apart, nextTrain: { asked: await trainAsked(cwd), runnersFull }, ...(shown ? { main: shown } : {}) };
 };

@@ -1,8 +1,14 @@
+import type { IssueQuery } from './issue-backend.js';
+
 // What the loop reads with its own client, so `tf state` and `tf status` cost no reads of their own (#1158).
 export interface LoopReads {
   state: () => Promise<object>;
   status: () => Promise<string[]>;
   issue?: (number: number) => Promise<object>;
+  // One issue's machine as the loop runs it, for the review site's state diagram (#2535).
+  machine?: (number: number) => Promise<object>;
+  // `tf issue list`, through the issue backend the loop's client reads (#2662).
+  issues?: (query: IssueQuery) => Promise<object>;
   // The loop's first read. The socket listens before it ends, so state and issue wait for it (#1667).
   ready?: Promise<unknown>;
   prompt?: (kind: 'issue' | 'pr', number: number) => Promise<object>;
@@ -21,6 +27,8 @@ export interface LoopReads {
     image: (hash: string, name: string) => Promise<string | undefined>;
     // Marks go on one branch and pull request until it merges (#2592).
     mark: (hashes: string[]) => Promise<{ found: boolean; url?: string }>;
+    // Files an issue led by Kevin's text and quoting the flag, then marks it reviewed; `url` is the issue's (#2591, #2609).
+    fileIssue?: (hash: string, text: string) => Promise<{ found: boolean; url?: string }>;
     // Answers once the review files change past `seen`, so the review site pushes them to its page (#1482).
     changed: (seen: number) => Promise<number>;
     // The flagged commit's diff, read from git (#1504).
@@ -38,6 +46,8 @@ export interface LoopReads {
   close?: (number: number, pullRequests: number[]) => Promise<object>;
   // The review site's pane cuts the release its button offers at `sha`, as the mod's does (#2252).
   release?: (sha: string) => Promise<object>;
+  // The system tab's button asks the train machine for the next train now (#2732).
+  startTrain?: () => Promise<object>;
   // The review site's status menu starts a plain run on main, as the mod's does (#2109).
   dispatch?: (kind: 'plain') => Promise<object>;
   // Each line the loop prints as a notice from now on, for the review site's toasts; returns the unsubscribe (#2109).

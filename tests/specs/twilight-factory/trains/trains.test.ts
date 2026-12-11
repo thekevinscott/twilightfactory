@@ -29,7 +29,8 @@ describe('Trains, from outside', () => {
 
   /**
    * A train whose tests failed with two pull requests on it splits: each half goes on a fix train of its own,
-   * `train-fix-<lowest>`, built from main and opened as a pull request into main, so the halves are tested apart.
+   * `split-<the train's pull request>-a` and `-b` (#2580), built from main and opened as a pull request into main, so
+   * the halves are tested apart.
    */
   test('It splits a failed train of two pull requests into two fix trains, each with its pull request into main', async ({ terminal }) => {
     const { cwd, origin, main, heads } = trainRepo([12, 15]);
@@ -37,8 +38,8 @@ describe('Trains, from outside', () => {
     const requests = await proxyRequests();
     await startTf(terminal, { fixture: fixture(heads, { train, failed: '2099-01-01T01:00:00Z' }), log: requests.log, cwd, env });
 
-    const first = await pushed(origin, 'train-fix-12');
-    const second = await pushed(origin, 'train-fix-15');
+    const first = await pushed(origin, 'split-40-a');
+    const second = await pushed(origin, 'split-40-b');
     expect([contains(origin, main, first), contains(origin, heads.get(12) ?? '', first), contains(origin, heads.get(15) ?? '', first)]).toEqual([
       true,
       true,
@@ -49,13 +50,13 @@ describe('Trains, from outside', () => {
       true,
       false,
     ]);
-    await vi.waitFor(() => expect(opened(requests.log).map(({ head }) => head)).toEqual(expect.arrayContaining(['train-fix-12', 'train-fix-15'])), {
+    await vi.waitFor(() => expect(opened(requests.log).map(({ head }) => head)).toEqual(expect.arrayContaining(['split-40-a', 'split-40-b'])), {
       timeout: 15_000,
     });
   }, 45_000);
 
   /**
-   * A failed train with one pull request on it names that one the culprit. tf holds it on `train-fix-<N>` at the
+   * A failed train with one pull request on it names that one the culprit. tf holds it on `culprit-<N>` (#2580) at the
    * head that failed, with no pull request, so nothing tests that head again and the rest ride without it (#1961).
    */
   test('It holds the lone pull request of a failed train at the failed head as the culprit, opening no pull request', async ({ terminal }) => {
@@ -64,7 +65,7 @@ describe('Trains, from outside', () => {
     const requests = await proxyRequests();
     await startTf(terminal, { fixture: fixture(heads, { train, failed: '2099-01-01T01:00:00Z' }), log: requests.log, cwd, env });
 
-    expect(await pushed(origin, 'train-fix-12')).toBe(train);
+    expect(await pushed(origin, 'culprit-12')).toBe(train);
     expect(opened(requests.log)).toEqual([]);
   }, 45_000);
 });

@@ -12,9 +12,9 @@ import { branchHead, contains, env, fixture, git, listed, members, opened, pushe
 /** A failed train or fix train narrowing down to its culprit (#2401). */
 describe('A failed train splits', () => {
   /**
-   * A failed train of four splits into its lower and upper halves by pull request number (#2401): `train-fix-12` with
-   * #12 and #15, `train-fix-18` with #18 and #21. Each is main with only its half merged in, so a passing half lands
-   * without the other, and each gets its own pull request into main.
+   * A failed train of four splits into its lower and upper halves by pull request number (#2401): `split-40-a` with
+   * #12 and #15, `split-40-b` with #18 and #21, named after the train's pull request #40 (#2580). Each is main with
+   * only its half merged in, so a passing half lands without the other, and each gets its own pull request into main.
    */
   test('It splits a failed train of four pull requests into its lower and upper halves', async ({ terminal }) => {
     const { cwd, origin, main, heads } = trainRepo([12, 15, 18, 21]);
@@ -22,14 +22,14 @@ describe('A failed train splits', () => {
     const requests = await proxyRequests();
     await startTf(terminal, { fixture: fixture(heads, { train, failed: '2099-01-01T01:00:00Z' }), log: requests.log, cwd, env });
 
-    const lower = await pushed(origin, 'train-fix-12');
-    const upper = await pushed(origin, 'train-fix-18');
+    const lower = await pushed(origin, 'split-40-a');
+    const upper = await pushed(origin, 'split-40-b');
     expect([contains(origin, main, lower), members(origin, lower, heads)]).toEqual([true, [12, 15]]);
     expect([contains(origin, main, upper), members(origin, upper, heads)]).toEqual([true, [18, 21]]);
     await vi.waitFor(
       () =>
         expect(opened(requests.log).map(({ head, base }) => `${head} -> ${base}`)).toEqual(
-          expect.arrayContaining(['train-fix-12 -> main', 'train-fix-18 -> main']),
+          expect.arrayContaining(['split-40-a -> main', 'split-40-b -> main']),
         ),
       { timeout: 15_000 },
     );
@@ -51,28 +51,32 @@ describe('A failed train splits', () => {
         ?.body.match(/^- #\d+$/gm);
     await vi.waitFor(
       () => {
-        expect(listedIn('train-fix-12')).toEqual(['- #12', '- #15']);
-        expect(listedIn('train-fix-18')).toEqual(['- #18']);
+        expect(listedIn('split-40-a')).toEqual(['- #12', '- #15']);
+        expect(listedIn('split-40-b')).toEqual(['- #18']);
       },
       { timeout: 15_000 },
     );
   }, 45_000);
 
   /**
-   * A fix train whose run failed with two pull requests on it splits again (#2401): #12 is rebuilt alone on
-   * `train-fix-12`, #15 goes on `train-fix-15` with a pull request of its own. Each half is now one pull request, so
-   * the next failure names the culprit.
+   * A fix train whose run failed with two pull requests on it splits again (#2401): `split-39-a`, the lower half of
+   * train #39, becomes `split-39-aa` with #12 and `split-39-ab` with #15, each with a pull request of its own, and its
+   * own branch is deleted (#2580). Each half is now one pull request, so the next failure names the culprit.
    */
   test('It splits a failed fix train of two pull requests into one fix train per pull request', async ({ terminal }) => {
     const { cwd, origin, main, heads } = trainRepo([12, 15]);
-    const fixTrain = pushFixTrain(cwd, main, heads, [12, 15]);
+    const fixTrain = pushFixTrain(cwd, main, heads, [12, 15], 'split-39-a');
     const requests = await proxyRequests();
     await startTf(terminal, { fixture: fixture(heads, { fixTrains: [{ number: 40, ...fixTrain }] }), log: requests.log, cwd, env });
 
-    const fifteen = await pushed(origin, 'train-fix-15');
+    const twelve = await pushed(origin, 'split-39-aa');
+    const fifteen = await pushed(origin, 'split-39-ab');
+    expect([contains(origin, main, twelve), members(origin, twelve, heads)]).toEqual([true, [12]]);
     expect([contains(origin, main, fifteen), members(origin, fifteen, heads)]).toEqual([true, [15]]);
-    await vi.waitFor(() => expect(members(origin, branchHead(origin, 'train-fix-12'), heads)).toEqual([12]), { timeout: 15_000, interval: 100 });
-    await vi.waitFor(() => expect(opened(requests.log).map(({ head }) => head)).toContain('train-fix-15'), { timeout: 15_000 });
+    await vi.waitFor(() => expect(opened(requests.log).map(({ head }) => head)).toEqual(expect.arrayContaining(['split-39-aa', 'split-39-ab'])), {
+      timeout: 15_000,
+    });
+    await vi.waitFor(() => expect(branchHead(origin, 'split-39-a')).toBe(''), { timeout: 15_000, interval: 100 });
   }, 45_000);
 
   /**
@@ -83,7 +87,7 @@ describe('A failed train splits', () => {
   test('It names the lone pull request of a failed fix train the culprit and starts its agent with the failed run', async () => {
     const { cwd, main, heads } = trainRepo([15]);
     git(cwd, 'push', '-q', 'origin', `${heads.get(15)}:refs/heads/issue-15`);
-    const fixTrain = pushFixTrain(cwd, main, heads, [15]);
+    const fixTrain = pushFixTrain(cwd, main, heads, [15], 'split-39-b');
     const at = `repos/${repo}`;
     const extra = {
       [`${at}/pulls/15.json`]: listed(15, 'issue-15', heads.get(15) ?? ''),

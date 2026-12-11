@@ -48,6 +48,13 @@ export const pushed = (origin: string, name: string, until: (head: string) => bo
     { timeout: 15_000, interval: 100 },
   );
 
+// Every train branch on origin but `train`, by name: `train-<N>`, `split-*`, `fork-*`, `culprit-*` and the old
+// `train-fix-*` (#2580).
+export const otherTrains = (origin: string) =>
+  git(origin, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/train-*', 'refs/heads/split-*', 'refs/heads/fork-*', 'refs/heads/culprit-*')
+    .split('\n')
+    .filter(Boolean);
+
 // One commit on `base` that writes `file`, pushed to `ref` on origin. Returns its sha.
 export const commitOn = (cwd: string, base: string, ref: string, file: string, text: string) => {
   git(cwd, 'checkout', '-q', '--detach', base);

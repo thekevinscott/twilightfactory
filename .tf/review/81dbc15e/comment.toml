@@ -1,0 +1,14 @@
+target = "file"
+commit = "080160cf"
+file = "packages/state-machines/system/src/system.ts"
+line = 39
+column = 1
+level = 0
+comment = """
+Changed: When a tests run on main fails, tf now files a red, claimed issue for the commit it tested, and that issue's agent fixes it. One fixer at a time: the next starts once the open one's fix lands.
+Why: You asked for a fixer on main's failing commit, queued like the runs, reversing #1809 (#2464).
+Risk: It changes the system machine. Any open red issue holds the queue, so a fixer whose pull request never lands keeps every later failure waiting.
+Check: That a failed run on main gets exactly one red issue, and the next one appears after its fix merges.
+"""
+source = "issue #2464"
+created = 2026-12-10T19:06:29Z

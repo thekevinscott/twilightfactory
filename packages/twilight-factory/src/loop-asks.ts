@@ -9,6 +9,9 @@ export const loopPane = (cwd: string, session?: string) => fromLoop(cwd, session
 
 export const loopIssue = (cwd: string, number: number) => fromLoop(cwd, `/issue?number=${number}`);
 
+export const loopIssues = async (cwd: string, { state = 'open', search }: { state?: string; search?: string }) =>
+  (await fromLoop(cwd, `/issues?${new URLSearchParams({ state, ...(search === undefined ? {} : { search }) })}`)).issues as object[];
+
 // `tf prompt` asks the loop too, so an agent start reads nothing of its own (#1403).
 export const loopPrompt = async (cwd: string, kind: 'issue' | 'pr', number: number) =>
   (await fromLoop(cwd, `/prompt?kind=${kind}&number=${number}`)).prompt as string;

@@ -1,11 +1,13 @@
 import path from 'node:path';
 import { marked } from 'marked';
 import type { DirSQL } from 'dirsql';
+import { parse } from 'smol-toml';
 import * as gh from 'twilight-gh';
 import { database } from './dirsql.js';
 import { commentHtml } from './review-comment.js';
 import { githubRepo } from './github-repo.js';
-import { REVIEW_FILES_DIR } from './review-git.js';
+import { signedIn } from './state.js';
+import { git, REVIEW_FILES_DIR } from './review-git.js';
 import { markedHashes, markReviewed } from './review-marks.js';
 import { commitsOf, mergedBy, mergesOf } from './review-commits.js';
 import { around, changedFiles, contents, covers, type DiffFile, numbered, withMarkdown } from './review-diff-files.js';
@@ -204,4 +206,33 @@ export const markReviewFilesReviewed = async (cwd: string, hashes: string[], now
     hashes.filter(hash => known.has(hash)),
     now,
   );
+};
+
+const quote = (text: string) =>
+  text
+    .trimEnd()
+    .split('\n')
+    .map(line => (line ? `> ${line}` : '>'))
+    .join('\n');
+
+// Kevin's way to disagree with a flag from its card: an issue led by his text that quotes and links it, then the flag marked reviewed.
+export const fileReviewIssue = async (cwd: string, hash: string, text: string, now = new Date()): Promise<{ found: boolean; url?: string }> => {
+  const known = await database(cwd).query('SELECT 1 FROM review_files WHERE hash = ?', [hash]);
+  const file = `${REVIEW_FILES_DIR}/${hash}/comment.toml`;
+  const toml = known.length > 0 ? await git(cwd, ['show', `origin/main:${file}`]).catch(() => undefined) : undefined;
+  if (toml === undefined) {
+    return { found: false };
+  }
+  const flag = parse(toml);
+  const comment = typeof flag.comment === 'string' ? flag.comment : '';
+  const first = comment.trim().split('\n')[0] ?? '';
+  const headline = first.length > 70 ? `${first.slice(0, 69)}…` : first;
+  const by = typeof flag.source === 'string' ? `, by ${flag.source}` : '';
+  const { github, repo } = await signedIn(cwd);
+  const { url } = await gh.createIssue(github, repo, {
+    title: `Review ${hash}: ${headline}`,
+    body: [text.trim(), '', `From review flag \`${hash}\`: [${file}](https://github.com/${repo}/blob/main/${file})${by}.`, '', quote(comment)].join('\n'),
+  });
+  const { found } = await markReviewFilesReviewed(cwd, [hash], now);
+  return { found, url };
 };

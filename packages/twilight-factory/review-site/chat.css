@@ -61,8 +61,9 @@
     cursor: col-resize;
   }
 
-  body.chat-shut .chat,
-  body.pane-shut .pane {
+  /* Element selectors outrank the files and system tabs' own `display` on the pane, which load later (#2686). */
+  body.chat-shut aside.chat,
+  body.pane-shut section.pane {
     display: none;
   }
 

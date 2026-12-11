@@ -79,6 +79,9 @@ const mayWrite = async (repo: string, req: IncomingMessage) => {
   return key !== undefined && cookies(req.headers.cookie).some(value => sameKey(value, key));
 };
 
+// The review view's link wraps in its column, so a click on it opens the plain address with no key (#2736).
+const NO_KEY = "press copy link in tf's review view in Claude Code, then open the link it copies";
+
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 // The snapshot with the warnings only its answer knows ahead of the ones it was built with.
@@ -201,6 +204,25 @@ const addDispatch = (postsAt: Map<string, (url: URL) => Promise<object>>, dispat
   }
 };
 
+// The review site's state diagram reads one issue's machine (#2535).
+const addMachine = (readsAt: Map<string, (url: URL) => Promise<object>>, machine: LoopReads['machine']) => {
+  if (machine) {
+    readsAt.set('/machine', url => machine(Number(url.searchParams.get('number'))));
+  }
+};
+
+// `tf issue list` waits for the loop's first read, as `tf issue` does (#1667).
+const addIssues = (readsAt: Map<string, (url: URL) => Promise<object>>, reads?: LoopReads) => {
+  const issues = reads?.issues;
+  if (issues) {
+    readsAt.set('/issues', async url => {
+      await reads.ready?.catch(() => undefined);
+      const which = url.searchParams.get('state');
+      return issues({ state: which === 'closed' || which === 'all' ? which : 'open', search: url.searchParams.get('search') ?? undefined });
+    });
+  }
+};
+
 export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = BUILD_MS } = {}) => {
   const file = socketPath(repo);
   const afterReady =
@@ -223,6 +245,8 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   if (asked) {
     readsAt.set('/issue', url => asked(Number(url.searchParams.get('number'))));
   }
+  addMachine(readsAt, reads?.machine);
+  addIssues(readsAt, reads);
   const param = (url: URL, name: string) => url.searchParams.get(name) ?? '';
   const prompt = reads?.prompt;
   const agentPrompt = reads?.agentPrompt;
@@ -318,7 +342,7 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
         );
       }
       if (!fromSocket && req.method !== 'GET' && !(await mayWrite(repo, req))) {
-        return reply(403, { error: 'open the review site from the URL tf prints to act on it' });
+        return reply(403, { error: NO_KEY });
       }
       return handler(req, res);
     };
@@ -346,7 +370,7 @@ const NO_READ = "tf's loop could not read GitHub";
 // The loop's answer to a read. It throws when no loop runs, or when the loop's read failed with nothing to answer with.
 export const fromLoop = async (
   cwd: string,
-  pathname: `/${'state' | 'status' | 'settings' | 'pane'}` | `/agents${string}` | `/${'state' | 'pane' | 'issue' | 'prompt' | 'settings'}?${string}`,
+  pathname: `/${'state' | 'status' | 'settings' | 'pane'}` | `/agents${string}` | `/${'state' | 'pane' | 'issue' | 'issues' | 'prompt' | 'settings'}?${string}`,
   method: 'GET' | 'POST' = 'GET',
 ) => {
   const answer = await askLoop(await githubRepo(cwd), method, pathname).catch(() => undefined);

@@ -13,13 +13,13 @@ import { buildBranch, feeder, git, github, landOnMain, repos, runLoop } from './
  */
 test('A train tick fetching while main is pulled never fails on a ref lock', async () => {
   const { author, checkout, heads } = repos([12]);
-  const fixTrain = buildBranch(author, 'train-fix-12', [12], heads);
-  const pulls = (sha: string) => [feeder(12, heads[12] ?? ''), { number: 41, ref: 'train-fix-12', sha, autoMerge: true }];
+  const fixTrain = buildBranch(author, 'split-40-a', [12], heads);
+  const pulls = (sha: string) => [feeder(12, heads[12] ?? ''), { number: 41, ref: 'split-40-a', sha, autoMerge: true }];
   const fixture = github(pulls(fixTrain));
   const loop = await runLoop(checkout, fixture.dir, { refresh: 200 });
   for (let round = 0; round < 10; round += 1) {
     const main = landOnMain(author, `main-${round}.txt`);
-    const moved = buildBranch(author, 'train-fix-12', [12], heads);
+    const moved = buildBranch(author, 'split-40-a', [12], heads);
     fixture.mainHead(main);
     fixture.listPulls(pulls(moved));
     await expect.poll(() => git(checkout, 'rev-parse', 'HEAD'), { timeout: 30_000 }).toBe(main);

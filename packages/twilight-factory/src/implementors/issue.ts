@@ -43,7 +43,7 @@ export interface IssueAgentContext {
   github: GitHub;
   repo: string;
   cwd: string;
-  issue: { number: number; title: string; labels: readonly string[] };
+  issue: { number: number; title: string; labels: readonly string[]; body?: string };
   launch: AgentTarget['launch'];
   held?: AgentTarget['held'];
   // The issue's state from gh's latest event, read when delivering.
@@ -152,8 +152,13 @@ const deliver = (context: IssueAgentContext, branch: string) => async (dir: stri
   }
 };
 
+// A fixer's issue names the commit main's run failed on, which its agent works from (#2464).
+const failedCommit = ({ labels, body }: IssueAgentContext['issue']) =>
+  labels.includes(gh.RED_LABEL) ? / on main failed at (?<sha>[0-9a-f]+)/.exec(body ?? '')?.groups?.sha : undefined;
+
 export const issueAgent = (context: IssueAgentContext): AgentTarget => {
   const branch = issueBranch(context.issue.number);
+  const start = failedCommit(context.issue);
   return {
     github: context.github,
     repo: context.repo,
@@ -161,6 +166,7 @@ export const issueAgent = (context: IssueAgentContext): AgentTarget => {
     number: context.issue.number,
     branch,
     from: 'main',
+    ...(start ? { start } : {}),
     stateFile: ISSUE_STATE_FILE,
     launch: context.launch,
     held: context.held,

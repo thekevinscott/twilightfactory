@@ -23,10 +23,10 @@ test('It tells the chat it files issues and answers questions, and does not writ
   await expectTerminal(term.getByText('tf_file_issue')).toBeVisible();
 });
 
-/** A failing `main` is tf's to handle, so the chat must not file issues for it. Short replies keep Kevin's reading down. */
-test('It tells the chat that a failing main gets no issue and to keep replies short', async ({ terminal }) => {
+/** A failing `main` is tf's to handle: tf files its fixer (#2464), so the chat must not file issues for it. Short replies keep Kevin's reading down. */
+test("It tells the chat that tf files a failing main's issue and to keep replies short", async ({ terminal }) => {
   const term = chat(terminal, {});
-  await expectTerminal(term.getByText('A failing main gets no issue and no fixer')).toBeVisible();
+  await expectTerminal(term.getByText('A failing main gets its issue and fixer from tf')).toBeVisible();
   await expectTerminal(term.getByText("Don't file issues for it")).toBeVisible();
   await expectTerminal(term.getByText('Keep replies short.')).toBeVisible();
 });

@@ -93,6 +93,12 @@ export const markRedIssue = async (github: Octokit, repo: string, sha: string, r
   });
 };
 
+// Whether tf filed a fixer's issue for `sha`, for any run and whether or not it is still open (#2464).
+export const fixerFiled = async (github: Octokit, repo: string, sha: string): Promise<boolean> => {
+  const { data } = await github.rest.repos.listCommitStatusesForRef({ ...split(repo), ref: sha, per_page: 100 });
+  return data.some(({ context }) => context === RED_ISSUE_STATUS);
+};
+
 // The issues tf marked as filed for run `runId` on `sha`, that are still open.
 export const markedRedIssues = async (github: Octokit, repo: string, sha: string, runId: number): Promise<number[]> => {
   const { data } = await github.rest.repos.listCommitStatusesForRef({ ...split(repo), ref: sha, per_page: 100 });

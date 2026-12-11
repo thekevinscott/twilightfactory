@@ -8,9 +8,10 @@ import { journalRequests } from './agent-requests.js';
 import { timing } from './config.js';
 import { tfCore } from './core.js';
 import { githubRepo } from './github-repo.js';
+import { type IssueQuery, issueBackend } from './issue-backend.js';
 import { orMissing } from './missing.js';
 import { PAUSED } from './rate-limit.js';
-import { cutRelease, dispatch, drillIssue, report, snapshot } from './state.js';
+import { cutRelease, dispatch, report, snapshot } from './state.js';
 import { closedIssues } from './pane-issues.js';
 import { githubToken } from './token.js';
 import { afterPullRunning } from './worktrees.js';
@@ -68,7 +69,7 @@ const folded = (cwd: string, write: () => void) => {
 
 // tf's loop with no screen: it prints what a screen would show, each line once until it changes.
 // The Claude Code mod runs the issue agents from the `agent:` lines START_AGENT and STOP_AGENT print (#805).
-export const run = (cwd: string) => {
+export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) => {
   const onError = (error: unknown) => process.stderr.write(`tf: ${message(error)}\n`);
   const last = new Map<string, string>();
   const print = (kind: string, text: string | undefined) => {
@@ -84,6 +85,7 @@ export const run = (cwd: string) => {
   const core = tfCore({
     cwd,
     agentRequests: journalRequests(line => process.stdout.write(line)),
+    ...(ticks ? { ticked: (machine: string, count: number) => process.stdout.write(`tick: ${machine} ${count}\n`) } : {}),
     readState: signedIn => Promise.all([snapshot(cwd, signedIn), closedIssues(signedIn.github, signedIn.repo).catch(() => [])]),
     screen: {
       signIn: verification => print('sign in', verification && `enter ${verification.userCode} at ${verification.verificationUri}`),
@@ -129,7 +131,9 @@ export const run = (cwd: string) => {
     state: async () => snapshot(cwd, await core.heldGitHub()),
     status: async () => report(await core.gitHub()),
     // Sends the issue's own read when the loop holds none, so the view shows its body and comments.
-    issue: async (number: number) => orMissing(`issue #${number}`, async () => drillIssue(await core.heldGitHub('first'), number)),
+    machine: async (number: number) => (await import('./issue-machine-view.js')).issueMachineView(cwd, number, core.issueMachine(number)),
+    issue: async (number: number) => orMissing(`issue #${number}`, async () => issueBackend(await core.heldGitHub('first')).show(number)),
+    issues: async (query: IssueQuery) => ({ issues: await issueBackend(await core.heldGitHub('first')).list(query) }),
     prompt: async (kind: 'issue' | 'pr', number: number) => {
       const { github, repo } = await core.heldGitHub('first');
       return { prompt: await orMissing(`${kind === 'pr' ? 'pull request' : 'issue'} #${number}`, () => agentPrompt(github, repo, kind, number, cwd)) };
@@ -158,6 +162,7 @@ export const run = (cwd: string) => {
       list: async () => (await reviewFiles()).listReviewFiles(cwd),
       image: async (hash: string, name: string) => (await reviewFiles()).reviewImagePath(cwd, hash, name),
       mark: async (hashes: string[]) => (await reviewFiles()).markReviewFilesReviewed(cwd, hashes),
+      fileIssue: async (hash: string, text: string) => (await reviewFiles()).fileReviewIssue(cwd, hash, text),
       changed: async (seen: number) => (await reviewFiles()).reviewChanges(cwd, seen),
       diff: async (hash: string) => (await reviewFiles()).reviewDiff(cwd, hash),
       pullRequest: async (hash: string) => (await reviewFiles()).reviewPullRequest(cwd, hash, await core.heldGitHub('first')),
@@ -179,6 +184,11 @@ export const run = (cwd: string) => {
       return { number };
     },
     release: async (sha: string) => ({ message: await cutRelease(cwd, sha, async () => core.gitHub()) }),
+    startTrain: async () => {
+      await (await import('./train-ask.js')).askForTrain(cwd);
+      void core.machines.train();
+      return { asked: true };
+    },
     dispatch: async (kind: 'plain') => {
       await dispatch(cwd, kind);
       return { kind };
@@ -188,8 +198,8 @@ export const run = (cwd: string) => {
       return () => noticeListeners.delete(listener);
     },
     system: async () => {
-      const [{ github, repo, main }, { github: held }] = await Promise.all([core.heldGitHub('first'), core.heldGitHub()]);
-      return (await import('./system-view.js')).systemView(cwd, github, repo, main, held);
+      const [{ github, repo, main, trainRun }, { github: held }] = await Promise.all([core.heldGitHub('first'), core.heldGitHub()]);
+      return (await import('./system-view.js')).systemView(cwd, github, repo, main, held, trainRun);
     },
   };
   // A second loop for the repository would unlink the running one's socket and act on GitHub beside it (#1635).

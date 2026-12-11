@@ -13,8 +13,8 @@ import { buildBranch, feeder, github, landOnMain, repo, repos, runLoop, trainRun
  */
 test("A culprit's agent task carries its failed train run though main moved after it was named", async () => {
   const { author, checkout, heads } = repos([12]);
-  const fix = buildBranch(author, 'train-fix-12', [12], heads);
-  const fixture = github([feeder(12, heads[12] ?? ''), { number: 40, ref: 'train-fix-12', sha: fix, autoMerge: true }]);
+  const fix = buildBranch(author, 'split-40-a', [12], heads);
+  const fixture = github([feeder(12, heads[12] ?? ''), { number: 41, ref: 'split-40-a', sha: fix, autoMerge: true }]);
   fixture.runs(fix, trainRun(900, fix, 'failure'));
   const loop = await runLoop(checkout, fixture.dir, { mod: true });
   await expect.poll(() => loop.starts(12), { timeout: 30_000 }).toBe(1);

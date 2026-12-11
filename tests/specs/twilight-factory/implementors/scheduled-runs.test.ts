@@ -1,7 +1,7 @@
 /**
  * Agents get GitHub data from tf, never the gh CLI (#1395). An agent whose agent.json asks for `runs` finds the last
  * tests runs, their jobs and the jobs' logs in its worktree when its run starts: main's tests.yml runs by default, the
- * runs of the workflow it names (#1682), or with `trains` the finished Train tests runs of train and its fix trains
+ * runs of the workflow it names (#1682), or with `trains` the finished Train tests runs of train and the other trains
  * (#2087). Each spec runs `tf run` on a repo of its own and reads the files its agent's new run gets (#2370).
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
@@ -185,7 +185,7 @@ describe('runs of the workflow an agent names', () => {
   }, 60_000);
 });
 
-/** Under trains, main gets no runs, so an agent can ask for the Train tests runs of train and its fix trains instead (#2370). */
+/** Under trains, main gets no runs, so an agent can ask for the Train tests runs of train and the other trains instead (#2370). */
 describe('runs of trains', () => {
   const run = (id: number, branch: string, status: string, conclusion: string | null) => ({
     id,
@@ -198,21 +198,21 @@ describe('runs of trains', () => {
     html_url: `https://github.com/thekevinscott/twilightfactory/actions/runs/${id}`,
   });
 
-  /** Newest first: a train still testing, a feeder whose jobs skip, a failed train, a passing fix train and one more failed train. */
+  /** Newest first: a train still testing, a feeder whose jobs skip, a failed train, a passing split half and one more failed train. */
   const RUNS = [
     run(5, 'train', 'in_progress', null),
     run(4, 'issue-12', 'completed', 'skipped'),
     run(3, 'train', 'completed', 'failure'),
-    run(2, 'train-fix-3', 'completed', 'success'),
+    run(2, 'split-40-a', 'completed', 'success'),
     run(1, 'train', 'completed', 'failure'),
   ];
 
   /**
    * Under trains nothing runs on main (#1924), so the tests-flaky agent found no runs and did nothing (#2087). tf lists
-   * train-tests.yml's runs across branches and keeps the finished ones from train and train-fix-*, up to `runs`, each with
+   * train-tests.yml's runs across branches and keeps the finished ones from train and the other trains, up to `runs`, each with
    * its branch.
    */
-  test('A new run of an agent that asks for train runs gets the last finished Train tests runs of train and its fix trains', async () => {
+  test('A new run of an agent that asks for train runs gets the last finished Train tests runs of train and the other trains', async () => {
     const { log } = await proxyRequests();
     const cwd = repoWith({ 'tests-flaky': { cron: YEARLY, label: 'flaky', runs: 2, trains: true } });
     const github = fixture({
@@ -225,7 +225,7 @@ describe('runs of trains', () => {
     const runs = readRuns(cwd, 'tests-flaky');
     expect(runs).toMatchObject([
       { id: 3, conclusion: 'failure', headSha: 'sha3', headBranch: 'train' },
-      { id: 2, conclusion: 'success', headSha: 'sha2', headBranch: 'train-fix-3' },
+      { id: 2, conclusion: 'success', headSha: 'sha2', headBranch: 'split-40-a' },
     ]);
     expect(runs).toHaveLength(2);
   }, 60_000);

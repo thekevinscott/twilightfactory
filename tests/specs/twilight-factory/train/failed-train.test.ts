@@ -17,12 +17,12 @@ const failedTrain = (pulls: number[], run = 900) => {
 
 /**
  * The loop's train tick runs the split, so a failed batch moves on its own without anyone stepping in. Each half gets
- * its own `train-fix-*` branch.
+ * its own branch, named after the failed train's pull request #40 (#2580).
  */
-test('Under merge = train, a failed two-member train becomes two train-fix-* branches', async () => {
+test('Under merge = train, a failed two-member train becomes two split-* branches', async () => {
   const { origin, checkout, fixture } = failedTrain([12, 15]);
   await runLoop(checkout, fixture.dir);
-  await expect.poll(() => fixTrains(origin), { timeout: 30_000 }).toEqual(['train-fix-12', 'train-fix-15']);
+  await expect.poll(() => fixTrains(origin), { timeout: 30_000 }).toEqual(['split-40-a', 'split-40-b']);
 }, 90_000);
 
 /**
@@ -33,7 +33,7 @@ test('Under merge = train, a failed train of two pull requests splits even when 
   const { origin, author, checkout, fixture, train } = failedTrain([12, 15]);
   fixture.mainHead(landOnMain(author));
   await runLoop(checkout, fixture.dir);
-  await expect.poll(() => fixTrains(origin), { timeout: 30_000 }).toEqual(['train-fix-12', 'train-fix-15']);
+  await expect.poll(() => fixTrains(origin), { timeout: 30_000 }).toEqual(['split-40-a', 'split-40-b']);
   expect(branchHead(origin, 'train')).toBe(train);
 }, 90_000);
 

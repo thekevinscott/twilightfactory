@@ -1,0 +1,14 @@
+target = "file"
+commit = "985bb5d7e"
+file = "packages/gh/src/runs-watcher.ts"
+line = 1
+column = 1
+level = 3
+comment = """
+Changed: tf copies runs from GitHub's list of the 100 newest, and reads a run's jobs and failing tests only when it sees the run end, or when the run ended in the hour before tf started.
+Why: A restart would otherwise read the jobs and logs of all 100 runs again, on the rate limit tf shares with its agents (#2688).
+Risk: Runs older than the 100 newest when tf first starts are never copied, and a run that ended while tf was down for over an hour has no jobs or failing tests. The bug-rate number starts from the day this lands.
+Check: Whether you want a one-off backfill of older runs; it would be its own issue.
+"""
+source = "issue #2688"
+created = 2026-12-10T19:58:49Z
