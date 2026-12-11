@@ -6,7 +6,7 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expect as expectTerminal } from 'curtaincall';
 import { createTerminalFactory, type TerminalFactory } from 'curtaincall/vitest';
-import { afterAll, beforeAll, onTestFinished } from 'vitest';
+import { afterAll, beforeAll, beforeEach, onTestFinished } from 'vitest';
 
 // The version is pinned in package.json; the binary comes in the package for this platform.
 const packageJson = createRequire(import.meta.url).resolve('@anthropic-ai/claude-code/package.json');
@@ -197,12 +197,32 @@ export const startClaude = (
 
 // One Claude Code session for a whole spec file, started before its tests and ended after them, since each start costs
 // about 1.5 s (#2933). `start` gets a terminal factory that outlives every test; each test must leave the session as it
-// found it. Read the session with the returned function from inside a test.
+// found it. Read the session with the returned function from inside a test; after a test that read it fails, it is a new one.
 export const claudeSession = <Session>(start: (terminal: TerminalFactory) => Promise<Session>) => {
   const terminals: Parameters<typeof createTerminalFactory>[0] = [];
   let session: Session | undefined;
-  beforeAll(async () => {
-    session = await start(createTerminalFactory(terminals));
+  // Whether the running test read the session, and the test that ran before it.
+  let read = false;
+  let previous: { result?: { state: string } } | undefined;
+  const begin = () =>
+    forFile(async () => {
+      session = await start(createTerminalFactory(terminals));
+    });
+  beforeAll(begin, 40_000);
+  // A test that failed may leave the session broken, with its pane gone or its keys held, and every test after it then
+  // failed too. The next test gets a new session, so one miss stays one failure (#3295).
+  beforeEach(async ({ task }) => {
+    const broken = read && previous?.result?.state === 'fail';
+    read = false;
+    previous = task;
+    if (!broken) {
+      return;
+    }
+    session = undefined;
+    for (const term of terminals.splice(0)) {
+      await term.kill();
+    }
+    await begin();
   }, 40_000);
   afterAll(async () => {
     for (const term of terminals) {
@@ -213,6 +233,7 @@ export const claudeSession = <Session>(start: (terminal: TerminalFactory) => Pro
     if (session === undefined) {
       throw new Error('the file has no Claude Code session: its beforeAll failed');
     }
+    read = true;
     return session;
   };
 };
