@@ -215,9 +215,13 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       return (await import('./system-view.js')).systemView(cwd, github, repo, main, signedIn.github, trainRun, finishedTrainRuns, issues);
     },
     analytics: async () => {
-      const { throughput, weekAgo } = await import('./throughput.js');
-      const { days } = await throughput(cwd, weekAgo());
-      return { throughput: days };
+      // Four weeks of merges at their own minute, so the charts zoom out to weeks; the table keeps its week (#3214).
+      const { throughput, daysAgo } = await import('./throughput.js');
+      const { days, merges } = await throughput(cwd, daysAgo(27));
+      return {
+        throughput: days.filter(({ day }) => day >= daysAgo(6)),
+        events: merges.map(({ at, lines, issue }) => ({ at, lines, issue })),
+      };
     },
     systemChanges: onRan,
   };

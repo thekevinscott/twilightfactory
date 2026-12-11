@@ -1,0 +1,14 @@
+target = "file"
+commit = "5f2dd8a3"
+file = "packages/twilight-factory/src/review-server.ts"
+line = 1
+column = 1
+level = 3
+comment = """
+Changed: A review server that loses the port race to another one for the same checkout no longer warms up the page; it just prints the winner's URL.
+Why: Merging main brought in warming the page before the URL prints (#2884), which would have run against a server that already closed (#2766).
+Risk: Picked during the merge without Kevin. The first load is then only fast if the winning server warmed it, which it does on its own start.
+Check: Nothing, for the record.
+"""
+source = "pr #2770"
+created = 2026-12-11T10:15:30Z
