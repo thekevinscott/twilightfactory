@@ -44,6 +44,8 @@ export interface LoopReads {
   analytics?: () => Promise<object>;
   // Main's spells of failing since a day, for `tf throughput` (#3218).
   failing?: (since: string) => Promise<import('./failing.js').Spell[]>;
+  // The local issue copy's bugs, for `tf throughput`, which may not open dirsql itself (#3211).
+  bugIssues?: () => Promise<object>;
   // Calls `listener` after each machine's run, so `/api/machines` reads the system view again; returns the unsubscribe (#2536, #2701).
   systemChanges?: (listener: () => void) => () => void;
   // The review site's issue view starts an agent by claiming the issue, so tf's machines start it (#2105).

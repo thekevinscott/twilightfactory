@@ -1,0 +1,14 @@
+target = "file"
+commit = "82d280011"
+file = "packages/gh/src/release-watcher.ts"
+line = 1
+column = 1
+level = 3
+comment = """
+Changed: tf copies only the newest 100 releases, one page, with no paging.
+Why: The release check needs only the latest published release, and one page keeps the poll to one call (#3397).
+Risk: A repository with over 100 drafts or prereleases newer than its latest release would see no latest release.
+Check: Nothing, for the record.
+"""
+source = "issue #3397"
+created = 2026-12-11T12:00:00Z
