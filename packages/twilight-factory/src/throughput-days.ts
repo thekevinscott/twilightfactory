@@ -1,14 +1,6 @@
 import { localDay } from './local-day.js';
+import { median } from './median.js';
 import type { Day, Failure, Merge, Train } from './throughput.js';
-
-const median = (values: number[]) => {
-  if (values.length === 0) {
-    return null;
-  }
-  const sorted = [...values].sort((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  return Math.round(sorted.length % 2 ? (sorted[middle] as number) : ((sorted[middle - 1] as number) + (sorted[middle] as number)) / 2);
-};
 
 // Minutes from each merged issue's opening, by its number, to its landing (#3210).
 export const withLeads = (merges: Merge[], opened: Record<string, string>) => {
@@ -20,7 +12,7 @@ export const withLeads = (merges: Merge[], opened: Record<string, string>) => {
 
 export const byDay = (merges: Merge[], trains: Train[], failures: Failure[], before: string): Day[] => {
   let previous = before ? Date.parse(before) : undefined;
-  const days = new Map<string, Day & { gaps: number[]; leads: number[] }>();
+  const days = new Map<string, Day & { gaps: number[]; leads: number[]; waits: number[] }>();
   const dayOf = (at: string) => {
     const day = localDay(at);
     const entry = days.get(day) ?? {
@@ -30,12 +22,14 @@ export const byDay = (merges: Merge[], trains: Train[], failures: Failure[], bef
       lines: 0,
       medianGapMinutes: null,
       medianLeadMinutes: null,
+      medianWaitMinutes: null,
       trains: 0,
       failed: 0,
       splits: 0,
       passRate: null,
       gaps: [],
       leads: [],
+      waits: [],
     };
     days.set(day, entry);
     return entry;
@@ -47,6 +41,9 @@ export const byDay = (merges: Merge[], trains: Train[], failures: Failure[], bef
     entry.lines += merge.lines;
     if (merge.leadMinutes !== null) {
       entry.leads.push(merge.leadMinutes);
+    }
+    if (merge.waitMinutes !== null) {
+      entry.waits.push(merge.waitMinutes);
     }
     const at = Date.parse(merge.at);
     if (previous !== undefined) {
@@ -65,10 +62,11 @@ export const byDay = (merges: Merge[], trains: Train[], failures: Failure[], bef
   return [...days.values()]
     .toSorted((a, b) => a.day.localeCompare(b.day))
     .map(
-      ({ gaps, leads, ...day }): Day =>
+      ({ gaps, leads, waits, ...day }): Day =>
         Object.assign(day, {
           medianGapMinutes: median(gaps),
           medianLeadMinutes: median(leads),
+          medianWaitMinutes: median(waits),
           passRate: day.trains + day.failed > 0 ? Math.round((100 * day.trains) / (day.trains + day.failed)) / 100 : null,
         }),
     );
