@@ -1,0 +1,14 @@
+target = "file"
+commit = "5ca3e23e"
+file = "packages/twilight-factory/src/throughput.ts"
+line = 239
+column = 1
+level = 2
+comment = """
+Changed: tf throughput now prints both the lead column (issue opened to merge) and the wait column (last push to landing), in that order after pass.
+Why: main added lead (#3210) in the same slot this pull request gave wait (#3217); both asked to sit right after the train columns.
+Risk: The order was picked without you. Lead went first because its spec was already on main; this pull request's own wait spec was changed to match.
+Check: That lead before wait reads the way you want.
+"""
+source = "pr #3224"
+created = 2026-12-11T21:44:31Z
