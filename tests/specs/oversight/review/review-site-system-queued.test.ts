@@ -1,6 +1,6 @@
 /**
- * Queued pull requests float on the system canvas as bare circles, stacked in one column at its left edge, left of the
- * trains, with no card, border or heading around them (#2573).
+ * Queued pull requests float on the system canvas as bare circles, two to a row at its left edge, left of the trains,
+ * with no card, border or heading around them (#2573, #2882).
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -53,10 +53,13 @@ const SYSTEM = {
   ],
 };
 
-/** The queue is a loose column of circles, not a boxed card (#2573). */
+/** The queue is a loose grid of circles, two to a row, not a boxed card (#2573, #2882). */
 describe('The queued pull requests on the system canvas', () => {
-  /** Kevin: "Queued should not be a cell, issues should just float to the left in a column." */
-  test('Queued circles stack in one column left of the trains, with no card around them', async () => {
+  /**
+   * Kevin: "Queued should not be a cell, issues should just float to the left in a column." (#2573) Then, on that
+   * column: "These should wrap to two columns." (#2882)
+   */
+  test('Queued circles sit two to a row left of the trains, with no card around them', async () => {
     const cwd = gitRepo();
     writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
     const url = await serve(cwd);
@@ -75,14 +78,14 @@ describe('The queued pull requests on the system canvas', () => {
     );
     expect(train).not.toBeNull();
     expect(circles).toHaveLength(3);
+    const [first, second, third] = circles.map(circle => ({ ...circle, right: circle.x + circle.width, bottom: circle.y + circle.height }));
     for (const circle of circles) {
-      expect(circle.x).toBeCloseTo(circles[0]?.x ?? Number.NaN, 0);
       expect(circle.x + circle.width).toBeLessThanOrEqual(train?.x ?? 0);
     }
-    for (const [index, circle] of circles.slice(1).entries()) {
-      const above = circles[index];
-      expect(circle.y).toBeGreaterThanOrEqual((above?.y ?? 0) + (above?.height ?? 0));
-    }
+    expect(second?.y).toBeCloseTo(first?.y ?? Number.NaN, 0);
+    expect(second?.x).toBeGreaterThanOrEqual(first?.right ?? Number.NaN);
+    expect(third?.x).toBeCloseTo(first?.x ?? Number.NaN, 0);
+    expect(third?.y).toBeGreaterThanOrEqual(Math.max(first?.bottom ?? Number.NaN, second?.bottom ?? Number.NaN));
 
     const card = await page.locator('section.apart').evaluate(each => {
       const style = getComputedStyle(each);

@@ -4,7 +4,7 @@ import { loadConfig, timing } from './config.js';
 import { currentState, mainFailing } from './current-state.js';
 import { requestAgent } from './agent-requests.js';
 import { closeAgentTable } from './agent-table.js';
-import { entities, listen } from './entity.js';
+import { entities, listen, ran } from './entity.js';
 import { githubRepo } from './github-repo.js';
 import { issueMachines } from './issue-machines.js';
 import { boundedTick, boundedTrainTick } from './main-tick-bound.js';
@@ -95,6 +95,8 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   // train run is doing, which the system tab shows (#2595).
   const blockerMap = whileWatched<gh.IssueBlockers>();
   const trainRuns = whileWatched<gh.TrainActivity>();
+  // And the trains' finished runs, which the system tab counts breaks from (#2817).
+  const finishedRuns = whileWatched<gh.FinishedTrainRuns>();
   const blockers = (issue: number) => blockerMap.get()?.of(issue);
   const trainRun = (runId: number) => trainRuns.get()?.of(runId);
   let issueMachineSet: ReturnType<typeof issueMachines> | undefined;
@@ -115,6 +117,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     const events = new gh.GH({ github: client, repo, interval: every, onError: failed, ...(trainRunMs ? { intervals: { train_run: trainRunMs } } : {}) });
     const stopBlockers = blockerMap.keep(gh.issueBlockers(events, () => void Promise.all([machines.pane(), machines.state()])));
     const stopTrainRuns = trainRuns.keep(gh.trainActivity(events));
+    const stopFinishedRuns = finishedRuns.keep(gh.finishedTrainRuns(events, ran));
     const issues = issueMachines({
       events,
       github: client,
@@ -133,6 +136,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       issues.stop();
       stopBlockers();
       stopTrainRuns();
+      stopFinishedRuns();
       stopPullRequestMap();
       void events.stop();
     };
@@ -280,7 +284,8 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     heldGitHub: async (mode: true | 'first' = true) => {
       const { token, repo } = await signedIn();
       await stateRead.promise;
-      return { github: heldClient(token, mode), repo, main: (await inputsFor(token, repo)).first, blockers, trainRun };
+      const finishedTrainRuns = () => finishedRuns.get()?.list();
+      return { github: heldClient(token, mode), repo, main: (await inputsFor(token, repo)).first, blockers, trainRun, finishedTrainRuns };
     },
     // One issue's machine as the loop runs it, for the review site's state diagram (#2535).
     issueMachine: (number: number) => issueMachineSet?.inspect(number),

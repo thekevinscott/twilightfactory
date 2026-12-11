@@ -4,7 +4,7 @@ With `merge = "train"` in `.twilightfactory.toml`, tf collects the open pull req
 
 Inputs:
 
-- the open pull requests into main other than the train PR, the feeders: each one's head, whether that head is in main, whether GitHub says it conflicts with main, and how long ago its head was committed (GitHub, git)
+- the open pull requests into main other than the train PR, the feeders: each one's head, whether that head is in main, whether GitHub says it conflicts with main or it waits for an older pull request that keeps conflicting (#2844), and how long ago its head was committed (GitHub, git)
 - the open pull request from `train` into main, or none (GitHub)
 - that pull request's required check on `train`'s head: pending, success, failure or cancelled (GitHub)
 - whether GitHub says the train PR conflicts with main (GitHub), and its riders: the feeder heads merged into `train` since main (git)
@@ -77,6 +77,7 @@ Decisions (the train epic and #1799):
 - (#1975) A failed train with several riders is not rebuilt when one of them pushes or closes. The others still split, and the one that moved leaves its half, as a culprit's push leaves its fix train (#1805). It is rebuilt once every rider has left.
 - (#1954) A failed train with riders is not rebuilt for new feeders. It splits, or names its one rider the culprit, first; its riders leave as fix trains take them, and only then is it rebuilt with the new feeders. A new feeder rebuilds a failed train only when it has no riders.
 - (#1961) A failed head holds back only itself. A lone culprit is held off `train` on a fix-train branch at the failed head, so the waiting pull requests ride the next train without it. The hold opens no pull request and runs no tests: a failed run is never retried. It rides again once its agent pushes, or once main gains a commit: that train tests it on a newer main, not the head that failed (#1992).
+- (#2844) A pull request that keeps conflicting with main still lands. Once its agent has merged main in and GitHub says it conflicts again, newer pull requests whose own changes would conflict with its head count as conflicting too, so no train takes them before it. Only the oldest such pull request holds others back, and only while its head is under a day old, so an abandoned one can't clog the trains. (Claude, #2844) A day was picked without measuring; it matches "an issue should not last more than a day".
 - (Claude, #1799) A feeder GitHub marks as conflicting with main is not a candidate. Its own pull-request agent resolves the conflict first. With no candidates there is nothing to open a train PR with, so the machine waits.
 
 ## Package
