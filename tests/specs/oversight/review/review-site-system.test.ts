@@ -28,10 +28,10 @@ test('The system tab shows each train as a lane of the pull requests riding it, 
   onTestFinished(() => page.close());
   await page.goto(url);
 
-  await page.locator('nav.pages').getByRole('link', { name: 'system', exact: true }).click();
+  await page.locator('nav.pages').getByRole('link', { name: 'trains', exact: true }).click();
   await lane(page, 'train').waitFor({ timeout: WAIT_MS });
-  expect(new URL(page.url()).pathname).toBe('/system/');
-  expect(await page.locator('nav.pages a[aria-current="page"]').textContent()).toBe('system');
+  expect(new URL(page.url()).pathname).toBe('/trains/');
+  expect(await page.locator('nav.pages a[aria-current="page"]').textContent()).toBe('trains');
 
   expect(await page.locator('section.lane').evaluateAll(lanes => lanes.map(each => (each as HTMLElement).dataset.branch))).toEqual(['train', 'split-19-a']);
   expect(await lane(page, 'train').getAttribute('data-state')).toBe('testing');
@@ -101,7 +101,7 @@ test('A train whose run is in its specs shows the step and the specs count, with
   onTestFinished(() => page.close());
   await page.goto(url);
 
-  await page.locator('nav.pages').getByRole('link', { name: 'system', exact: true }).click();
+  await page.locator('nav.pages').getByRole('link', { name: 'trains', exact: true }).click();
   const header = lane(page, 'train').locator('header');
   await header.locator('.state', { hasText: 'running specs, 312 of 545' }).waitFor({ timeout: WAIT_MS });
   expect(await header.textContent()).not.toContain('Train tests');
@@ -155,7 +155,7 @@ test("A running train's step and specs count come from gh's watch, with no jobs 
   onTestFinished(() => page.close());
   await page.goto(url);
 
-  await page.locator('nav.pages').getByRole('link', { name: 'system', exact: true }).click();
+  await page.locator('nav.pages').getByRole('link', { name: 'trains', exact: true }).click();
   await lane(page, 'train').locator('header .state', { hasText: 'running specs, 312 of 545' }).waitFor({ timeout: WAIT_MS });
   expect(await lane(page, 'train').locator('header a.run').getAttribute('href')).toBe(`https://github.com/${REPO}/actions/runs/1/job/7`);
 

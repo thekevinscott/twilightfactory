@@ -5,7 +5,7 @@ export const registerThroughput = (program: Command) =>
   program
     .command('throughput')
     .description(
-      'print merges, issues delivered, lines changed and the median gap between merges on main per day, then the tokens tf agents spent per day and per agent, and the tests of trains that failed as flakes, changing nothing',
+      'print merges, issues delivered, lines changed, the median gap between merges, and trains landed, failed and split with their pass rate, on main per day, then the tokens tf agents spent per day and per agent, and the tests of trains that failed as flakes, changing nothing',
     )
     .option('--since <day>', 'the first day, as YYYY-MM-DD in local time; six days ago by default')
     .option('--json', 'as JSON')

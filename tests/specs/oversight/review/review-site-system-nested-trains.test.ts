@@ -83,7 +83,7 @@ describe('The system tab nests split trains in the train they came from', () => 
     const url = await serve(checkout, loop.env);
     const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, reducedMotion: 'reduce' });
     onTestFinished(() => page.close());
-    await page.goto(new URL('/system/', url).href);
+    await page.goto(new URL('/trains/', url).href);
 
     await expect.poll(() => nested(page), { timeout: WAIT_MS }).toEqual(['split-40-a', 'split-40-b']);
     expect(await page.locator('.trains > section.lane').count()).toBe(0);

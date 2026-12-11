@@ -1,0 +1,14 @@
+target = "file"
+commit = "342c3e57"
+file = "tests/specs/oversight/tf-mod-status-menu.test.ts"
+line = 56
+column = 1
+level = 2
+comment = """
+Changed: The status menu spec now walks back from the settings button to the status with Left, when Up lands there instead.
+Why: main failed once with the ring stuck after an Up (#3349); a busy runner can let Claude Code move the ring to the settings button, where Up does nothing (#2855).
+Risk: The run's screen was not available, so this cause is a guess from the error alone. If the ring stuck somewhere else, the spec stays flaky.
+Check: That the status menu spec stops failing on main.
+"""
+source = "issue #3349"
+created = 2026-12-11T15:29:27Z

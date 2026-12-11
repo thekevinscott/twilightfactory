@@ -40,8 +40,11 @@ const SPEC = 'tests/specs/widget.test.ts';
 const FAILING_TEST = `${SPEC} > It renders the widget`;
 const FAILURE = 'AssertionError: expected 1 to be 2';
 
+// A pane spec's failure: its assertion, then the captured screen, whose last rows show the cause (#3356).
+const SCREEN = Array.from({ length: 30 }, (_, row) => `screen row ${row + 1}`);
+
 // A failed run's one failed job, its log and its annotation, as GitHub lists them.
-const failedJobFiles = (run: number) => {
+const failedJobFiles = (run: number, message: string[] = [FAILURE]) => {
   const job = run * 10;
   return {
     [`${at}/actions/runs/${run}/jobs.json`]: {
@@ -61,7 +64,7 @@ const failedJobFiles = (run: number) => {
         },
       ],
     },
-    [`${at}/actions/jobs/${job}/logs.json`]: ['##[group]Run tests', `FAIL  ${FAILING_TEST}`, FAILURE, `❯ ${SPEC}:12:5`].join('\n'),
+    [`${at}/actions/jobs/${job}/logs.json`]: ['##[group]Run tests', `FAIL  ${FAILING_TEST}`, ...message, `❯ ${SPEC}:12:5`].join('\n'),
     [`${at}/check-runs/${job}/annotations.json`]: [{ message: 'Process completed with exit code 1.' }],
   };
 };
@@ -124,6 +127,24 @@ describe('A failed train names its culprit and sends it back to its agent', () =
     expect(started?.task).toContain(FAILING_TEST);
     expect(started?.task).toContain(FAILURE);
     expect(await pushed(origin, 'culprit-12')).toBe(train);
+  }, 60_000);
+
+  /**
+   * A pane spec's failure carries the captured screen, and the rows that show why it failed are often the last ones. The
+   * culprit's agent gets the whole message, every row of it, so it can fix a flake at its root rather than guess (#3356).
+   */
+  test("It gives the culprit's agent the failing test's whole message, not just its first lines", async () => {
+    const { cwd, main, heads } = trainRepo([12]);
+    const train = pushTrain(cwd, main, heads);
+    pushBranches(cwd, heads);
+    const { log } = await proxyRequests();
+    const dir = fixture(heads, { train, failed: '2099-01-01T01:00:00Z', files: { ...pullFiles(heads), ...failedJobFiles(7, [FAILURE, ...SCREEN]) } });
+    const agents = standInAgents(cwd, { ...proxyEnv(dir, log), ...env, GH_TOKEN: 'gho_culprit_message' });
+
+    await vi.waitFor(() => expect(agents.started.map(({ name }) => name)).toEqual(['pr #12']), { timeout: 20_000, interval: 200 });
+    for (const row of SCREEN) {
+      expect(agents.started[0]?.task).toContain(row);
+    }
   }, 60_000);
 
   /**
