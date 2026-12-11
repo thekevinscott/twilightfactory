@@ -8,6 +8,7 @@ import { mainLabel, type Tone } from './main-label.js';
 import { leftOutHeads } from './train.js';
 import { hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train-refs.js';
 import { regularTrainPulls } from './train-suspects.js';
+import { trainAsked } from './train-ask.js';
 
 // The review site's system tab (#1926): each open train pull request as a lane of its riders, and every other open
 // pull request apart with why. Read with the loop's held client and git's refs as the train tick last fetched them.
@@ -42,6 +43,12 @@ export interface SystemLane {
   // Its running job on GitHub Actions, else its run (#2724).
   runUrl?: string;
   riders: SystemCell[];
+}
+
+// For the "Start a train now" button: whether Kevin's ask waits for a train, and whether the runners hold it (#2732).
+export interface SystemNextTrain {
+  asked: boolean;
+  runnersFull: boolean;
 }
 
 export interface SystemMain {
@@ -110,7 +117,7 @@ export const systemView = async (
   main?: Input,
   held: GitHub = github,
   trainRun: (runId: number) => gh.TrainRun | undefined = () => undefined,
-): Promise<{ lanes: SystemLane[]; apart: SystemCell[]; working: SystemIssue[]; main?: SystemMain }> => {
+): Promise<{ lanes: SystemLane[]; apart: SystemCell[]; working: SystemIssue[]; nextTrain: SystemNextTrain; main?: SystemMain }> => {
   const health = mainState(github, repo, main);
   // Held only: tf's state read lists open issues, so the tab sends no issue read of its own.
   const issues = (async () => {
@@ -147,6 +154,7 @@ export const systemView = async (
   const trains = pulls.filter(isTrain).toSorted((a, b) => laneOrder(a) - laneOrder(b));
   const riding = new Set<number>();
   const lanes: SystemLane[] = [];
+  let runnersFull = false;
   for (const open of trains) {
     const ref = `refs/remotes/origin/${open.head}`;
     const members = (await hasRef(cwd, ref)) ? await membersOf(cwd, ref, feeders) : [];
@@ -158,6 +166,7 @@ export const systemView = async (
     }));
     const { run } = input;
     const culprit = members.length === 1 && fixTrainState(input) === 'CULPRIT';
+    runnersFull ||= found !== null && gh.waitingForRunner(found);
     for (const number of members) {
       riding.add(number);
     }
@@ -206,5 +215,5 @@ export const systemView = async (
     .map(({ number, title, url }) => ({ number, title, url }))
     .toSorted((a, b) => a.number - b.number);
   const shown = await health;
-  return { lanes, apart, working, ...(shown ? { main: shown } : {}) };
+  return { lanes, apart, working, nextTrain: { asked: await trainAsked(cwd), runnersFull }, ...(shown ? { main: shown } : {}) };
 };

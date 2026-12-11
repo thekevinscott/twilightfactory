@@ -4,8 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { setTimeout as sleep } from 'node:timers/promises';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { stubBin } from '../../../claude-code.ts';
 
 const started: ChildProcess[] = [];
@@ -15,13 +14,15 @@ afterEach(() => {
   }
 });
 
-const answered = async (ready: () => boolean, tries = 150): Promise<void> => {
-  if (tries === 0 || ready()) {
-    return;
-  }
-  await sleep(100);
-  return answered(ready, tries - 1);
-};
+const answered = (ready: () => boolean) =>
+  vi.waitFor(
+    () => {
+      if (!ready()) {
+        throw new Error("tf's loop does not answer yet");
+      }
+    },
+    { timeout: 15_000, interval: 100 },
+  );
 
 const slow = { TF_WATCH_MS: '600000', TF_REFRESH_MS: '600000', TF_POLL_MS: '600000' };
 
