@@ -6,7 +6,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer, type Plugin, type ProxyOptions, type ServerOptions, type ViteDevServer } from 'vite';
 import { askLoop, loopUrl } from './active-session.js';
-import { watchCode } from './code-version.js';
 import { loadConfig } from './config.js';
 import { githubRepo } from './github-repo.js';
 
@@ -183,28 +182,6 @@ const load = async (server: ViteDevServer, base: string) => {
   await Promise.all(workbench.filter(name => /\.(?:js|css)$/.test(name)).map(name => ask(`/workbench/${name}`)));
 };
 
-const CLOSE_MS = 2000;
-
-// The page's scripts are served live from the checkout, but compiled with what this build defines, so a server left on
-// an old build breaks pages that need a newer one (#3221). It runs again on the new build in place: the same process,
-// port and output, so whoever reads its URL keeps reading.
-const restartOnRebuild = (server: ViteDevServer) => {
-  let restarting = false;
-  watchCode(async () => {
-    if (restarting || process.execve === undefined) {
-      return;
-    }
-    restarting = true;
-    await Promise.race([
-      server.close(),
-      new Promise(resolve => {
-        setTimeout(resolve, CLOSE_MS);
-      }),
-    ]).catch(() => undefined);
-    process.execve(process.execPath, [process.execPath, ...process.execArgv, ...process.argv.slice(1)], process.env);
-  });
-};
-
 // Prints the review site's URL: at once when a server for this checkout already answers, else once it has
 // started one, which then runs until this process ends.
 export const reviewServer = async (checkout: string) => {
@@ -249,7 +226,6 @@ export const reviewServer = async (checkout: string) => {
       // A page that fails to compile shows its error in the browser, so the URL still prints.
       await warm(server).catch(() => undefined);
       await load(server, server.resolvedUrls?.local[0] ?? server.resolvedUrls?.network[0] ?? url());
-      restartOnRebuild(server);
     }
   }
   process.stdout.write(`${url()}\n`);
