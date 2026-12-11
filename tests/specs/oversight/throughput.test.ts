@@ -20,8 +20,10 @@ const merged = (cwd: string, branch: string, pullRequest: number, lines: number,
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
 };
 
-const throughput = async (cwd: string, ...args: string[]) =>
-  (await promisify(execFile)(cli[0], [...cli.slice(1), 'throughput', ...args], { cwd, encoding: 'utf8' })).stdout;
+const throughputIn = async (cwd: string, env: NodeJS.ProcessEnv, ...args: string[]) =>
+  (await promisify(execFile)(cli[0], [...cli.slice(1), 'throughput', ...args], { cwd, env, encoding: 'utf8' })).stdout;
+
+const throughput = (cwd: string, ...args: string[]) => throughputIn(cwd, process.env, ...args);
 
 /**
  * Per day: merges, distinct issues, lines changed and the median gap between merges. A merge from a branch that isn't `issue-<N>`
@@ -48,17 +50,18 @@ test('tf throughput counts merges, issues, lines and the gap between merges on m
 
 /**
  * Kevin wants the time from an issue being opened to its merge on main (#3210). Each merge from an issue's branch carries
- * it, and each day the median of them, from the opening time in the loop's copy of the issues (#2693). The fixture's
+ * it, and each day the median of them, from the opening time in the loop's copy of the issues (#2693), which the
+ * command asks the running loop for (#1474). The fixture's
  * issue #2 opened on 2026-01-01, so its merge two days later took 48 hours; a merge with no issue has no time.
  */
 test('tf throughput times each issue from its opening to its merge on main', async () => {
   const cwd = gitRepo();
   merged(cwd, 'issue-2', 7, 1, '2026-01-03T00:00:00Z');
   merged(cwd, 'agent-tests-speed', 8, 1, '2026-01-03T01:00:00Z');
-  startLoop(cwd, { ...process.env, ...proxyEnv('issues-history'), GH_TOKEN: 'gho_throughput' });
+  const env = startLoop(cwd, { ...process.env, ...proxyEnv('issues-history'), GH_TOKEN: 'gho_throughput' });
 
   await expect
-    .poll(async () => JSON.parse(await throughput(cwd, '--since', '2026-01-03', '--json')), { timeout: 20_000, interval: 500 })
+    .poll(async () => JSON.parse(await throughputIn(cwd, env, '--since', '2026-01-03', '--json')), { timeout: 20_000, interval: 500 })
     .toMatchObject({
       days: [{ day: '2026-01-03', medianLeadMinutes: 2880 }],
       merges: [
@@ -66,7 +69,7 @@ test('tf throughput times each issue from its opening to its merge on main', asy
         { pullRequest: 8, issue: null, leadMinutes: null },
       ],
     });
-  expect(await throughput(cwd, '--since', '2026-01-03')).toMatch(/^2026-01-03\s+2\s+1\s+2\s+1h00m\s+48h00m\b/m);
+  expect(await throughputIn(cwd, env, '--since', '2026-01-03')).toMatch(/^2026-01-03\s+2\s+1\s+2\s+1h00m\s+48h00m\b/m);
 }, 40_000);
 
 /** Without `--json`, each day prints as one aligned row, with the gap in minutes. */
