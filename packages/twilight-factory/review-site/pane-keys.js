@@ -9,7 +9,7 @@ import { issueSlot } from '/pane-issue.js';
 import { mountSearch } from '/pane-search.js';
 import { mountToasts } from '/pane-toasts.js';
 import { releaseButton } from '/pane-release.js';
-import { FADE_MS, fadeColor, HOLD_MS, readPane, spinDots, ticker } from '/pane-motion.js';
+import { fadeColor, fadeGone, readPane, spinDots, ticker } from '/pane-motion.js';
 
 const KEEPS_ESCAPE = 'input, textarea, select, .pane-popover';
 
@@ -45,7 +45,7 @@ export const mountPane = (section, { statusCell, pollMs = 3000 }) => {
   // The tick moves spinning dots and fading colours in place, so a click never lands on a row redrawn under it.
   const tick = () => {
     const now = Date.now();
-    const left = justClosed.filter(({ start }) => now - start < HOLD_MS + FADE_MS);
+    const left = justClosed.filter(({ start }) => !fadeGone(start, now));
     if (left.length !== justClosed.length) {
       justClosed = left;
       draw();
