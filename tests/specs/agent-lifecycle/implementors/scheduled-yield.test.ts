@@ -124,6 +124,7 @@ const loop = async (fixtureDir: string) => {
     GH_TOKEN: 'gho_scheduled_yield',
     TF_WATCH_MS: '500',
     TF_REFRESH_MS: '500',
+    TF_POLL_MS: '500',
     XDG_RUNTIME_DIR: runtimeDir(),
   };
   const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: repo(), env, stdio: 'ignore' });

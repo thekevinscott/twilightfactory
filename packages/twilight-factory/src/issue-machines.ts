@@ -272,9 +272,8 @@ export const issueMachines = ({
 
   const stops = [
     // Not an issue's, but it lives as long as the issue machines do, beside #2659's issues (#2688).
-    syncRuns(github, repo, cwd),
-    // Also not an issue's: low-priority runs give way to normal ones on GitHub's runs events (#2816).
-    yieldRuns(events, github, repo, cwd, onError),
+    // Low-priority runs give way to normal ones on the same runs reads (#2816).
+    syncRuns(github, repo, cwd, runs => yieldRuns(runs, github, repo, cwd, onError)),
     issueFiles(events, cwd, onError),
     events.on('issues', ({ type, data }) => {
       const entry = track(data.number);
