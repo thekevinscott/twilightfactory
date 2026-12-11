@@ -57,12 +57,12 @@ const issue = (cwd: string, number: number, at: number, author: string, labels: 
   writeFileSync(path.join(dir, `${number}.json`), JSON.stringify(file));
 };
 
-/** Issues filed over time, one stacked bar per bucket with a part for each source. */
+/** Issues filed over time, one stacked bar per bucket with a part for each source, drawn on a canvas like the other charts (#3259). */
 describe('Issues filed by source on the analytics tab', () => {
   /**
    * In the last hour tf filed a failing-main fixer and the tests-speed agent filed a speed-up in one minute, and in the
    * next the bot filed an unlabeled issue and someone else filed a bug. Zoomed in to minutes, the filed chart has a part
-   * of one for each source in its minute. The issues come from tf's local copy, and GitHub's issue list has none, so a
+   * of one for each source in its minute, which its canvas names. The issues come from tf's local copy, and GitHub's issue list has none, so a
    * chart read from GitHub would be empty (#3273).
    */
   test('The filed chart splits each minute by failing main, each scheduled agent and the author of the rest', async () => {
@@ -84,23 +84,16 @@ describe('Issues filed by source on the analytics tab', () => {
     onTestFinished(() => page.close());
     await page.goto(new URL('/analytics/', url).href);
 
-    const parts = () =>
-      page.locator('#analytics svg.chart[data-metric="filed"] rect[data-source]').evaluateAll(rects =>
-        rects
-          .map(rect => {
-            const { start, source, value } = (rect as SVGElement).dataset;
-            return [Number(start), source, Number(value)] as const;
-          })
-          .filter(([, , value]) => value !== 0)
-          .sort(([a, x], [b, y]) => a - b || String(x).localeCompare(String(y))),
-      );
+    const pad = (value: number) => String(value).padStart(2, '0');
+    const local = (at: number) => {
+      const date = new Date(at);
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    };
+    const label = () => page.locator('#analytics figure[data-chart="filed"] canvas').getAttribute('aria-label', { timeout: WAIT_MS });
 
     await page.locator('#analytics button[data-zoom="minute"]').click({ timeout: WAIT_MS });
-    await expect.poll(parts, { timeout: WAIT_MS }).toEqual([
-      [first, 'failing main', 1],
-      [first, 'tests-speed', 1],
-      [second, 'octocat', 1],
-      [second, 'thekevinbot', 1],
-    ]);
+    await expect
+      .poll(label, { timeout: WAIT_MS })
+      .toBe(`filed per minute: ${local(first)} failing main 1, ${local(first)} tests-speed 1, ${local(second)} octocat 1, ${local(second)} thekevinbot 1`);
   }, 90_000);
 });
