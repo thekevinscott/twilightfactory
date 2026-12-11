@@ -1,0 +1,14 @@
+target = "file"
+commit = "9ee745101"
+file = "packages/twilight-factory/src/actions-runs.ts"
+line = 1
+column = 1
+level = 2
+comment = """
+Changed: The runs copy no longer polls GitHub on its own. It listens on the same runs watch that `tf test` uses, and takes the jobs gh already read when it sees a run end; it reads jobs itself only for a finished run that has none on disk, such as one from the back-fill.
+Why: Main moved the runs copy onto that shared watch and made gh read each ended run's jobs once (#2932), while this pull request had its own watch that read every run's jobs itself (#2707). Merging main in had to pick one.
+Risk: I kept main's shared watch and gh's job reads, and kept this pull request's back-fill and folder on top. If the two job reads overlap, a run's jobs could be read twice; if they miss each other, a run could sit without jobs until the next start.
+Check: That runs in `.twilightfactory/runs/` that finished have their jobs.
+"""
+source = "pr #3035"
+created = 2026-12-11T06:46:43Z
