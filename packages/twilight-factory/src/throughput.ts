@@ -1,7 +1,10 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { isTrainBranch } from 'twilight-gh';
+import { localDay } from './local-day.js';
 import { type Spent, tokens } from './tokens.js';
+
+export { daysAgo, localDay, weekAgo } from './local-day.js';
 
 export interface Merge {
   sha: string;
@@ -113,7 +116,7 @@ const median = (values: number[]) => {
 
 // Read from the merges on origin/main alone, so it needs neither GitHub nor stored state (#1646).
 export const throughput = async (cwd: string, since: string, tokensSince = since) => {
-  const from = `${since}T00:00:00Z`;
+  const from = new Date(`${since}T00:00:00`).toISOString();
   const range = ['--first-parent', '--merges', 'origin/main'];
   // biome-ignore lint/security/noSecrets: a git log format, not a secret.
   const format = '--format=%x1e%H%x09%cI%x09%s%x09%P';
@@ -143,7 +146,7 @@ export const throughput = async (cwd: string, since: string, tokensSince = since
   let previous = before ? Date.parse(before) : undefined;
   const days = new Map<string, Day & { gaps: number[] }>();
   const dayOf = (at: string) => {
-    const day = at.slice(0, 10);
+    const day = localDay(at);
     const entry = days.get(day) ?? { day, merges: 0, issues: 0, lines: 0, medianGapMinutes: null, trains: 0, failed: 0, splits: 0, passRate: null, gaps: [] };
     days.set(day, entry);
     return entry;
