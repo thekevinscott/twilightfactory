@@ -1,4 +1,5 @@
 import { escapeHtml } from '/html.js';
+import { placeInLine } from './place-in-line.js';
 import { agentLine } from './system-agent.js';
 import { link, numbered, span } from './system-html.js';
 
@@ -78,12 +79,14 @@ const lineageOf = ({ origin, chain, leftOut, tree }, byBranch) => {
 };
 
 // What a running train's run is doing, else how it ended (#2574).
-// It links the running job, else the run (#2724). The trains split from it draw inside it (#2941).
+// It links the running job, else the run (#2724). The trains split from it draw inside it (#2941). One waiting for a
+// runner shows its place in line (#3256).
 const lane = (byBranch, nested, ridersOf) => {
-  const draw = ({ branch, number, url, state, doing, runUrl, failures, riders, agent, lineage }) => {
+  const draw = ({ branch, number, url, state, doing, runUrl, failures, riders, agent, lineage, place }) => {
     const shown = span('state', doing ?? state);
     const run = runUrl ? link(runUrl, shown, 'run') : `<span class="run">${shown}</span>`;
-    const header = [link(url, escapeHtml(branch), 'branch'), span('pull', numbered(number)), run].join(' ');
+    const waits = place ? placeInLine({ ...place, label: 'trains waiting for a runner' }) : '';
+    const header = [link(url, escapeHtml(branch), 'branch'), span('pull', numbered(number)), run, waits].filter(Boolean).join(' ');
     const body = failureList(failures) + ridersOf(riders);
     const from = lineage ? lineageOf(lineage, byBranch) : '';
     const inside = nested.get(number) ?? [];
