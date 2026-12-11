@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
 import { Agent, get, type IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -208,15 +207,18 @@ export const reviewServer = async (checkout: string) => {
       // The files tab's VS Code, built ahead, so the dev server doesn't bundle it on the first click (#2215).
       publicDir: PUBLIC,
       tsconfig: 'tsconfig.json',
-      // Its prebuilt libraries in a folder of the checkout's own. A shared one is deleted and rebuilt by any server whose
-      // build settings differ, such as its NODE_ENV, under the pages of the servers already running (#3454).
-      cacheDir: path.join(tmpdir(), 'tf-review', createHash('sha256').update(checkout).digest('hex').slice(0, 16)),
+      // One folder of prebuilt libraries per NODE_ENV, the one build setting that differs between servers: a server
+      // under another NODE_ENV deleted the shared folder under running pages (#3454). Servers that agree share a warm
+      // one, so a new server's first page doesn't wait on a fresh build.
+      cacheDir: path.join(SITE, '..', 'node_modules', '.vite', `review-${(process.env.NODE_ENV || 'development').replace(/\W/g, '_')}`),
       logLevel: 'silent',
       clearScreen: false,
       // The page fades a closed row for as long as the mod does, which the same settings shorten in specs (#3051).
       define: {
         __TF_FADE__: JSON.stringify({ hold: process.env.TF_FADE_HOLD_MS, duration: process.env.TF_FADE_MS }),
       },
+      // One plugin list for every checkout: Vite keys its shared cache of prebuilt libraries on the plugins' names, and a
+      // server whose key differs deletes that cache under the pages of servers already running (#3278).
       plugins: [filesPage, noRepo(repo)],
       server: {
         proxy: repo === undefined ? {} : { '/api': toLoop(repo) },

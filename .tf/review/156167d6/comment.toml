@@ -5,10 +5,10 @@ line = 204
 column = 7
 level = 3
 comment = """
-Changed: Each review server keeps the page's prebuilt libraries in a folder of its checkout's own under the system temp folder, instead of one folder every server on the machine shares.
-Why: A server built under other settings, such as another NODE_ENV, deleted and rebuilt the shared folder under the servers already running, so a page loading then never drew and pane-blocked-nesting timed out on trains (#3454).
-Risk: Each checkout's first server start now builds its own copy, a second or two and about 8 MB in the temp folder. Two servers of one checkout on port 0 under different settings could still swap that folder under each other. The new spec did not fail on demand locally, since the race needs a loaded runner.
-Check: That pane-blocked-nesting and the other review-site specs stop timing out on trains.
+Changed: Review servers keep the page's prebuilt libraries in one folder per NODE_ENV inside tf's install, instead of one folder every server shares.
+Why: A server under another NODE_ENV deleted and rebuilt the shared folder under the servers already running, so a page loading then never drew and pane-blocked-nesting timed out on trains (#3454). A folder per checkout fixed that but made every spec's server build its libraries cold, which broke the review-list budget and an analytics spec.
+Risk: NODE_ENV is assumed to be the only build setting that differs between servers. If another one starts to differ, the same swap can come back.
+Check: That pane-blocked-nesting and the review-list budget stay green on trains.
 """
 source = "issue #3454"
 created = 2026-12-11T18:51:29Z
