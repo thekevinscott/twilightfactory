@@ -1,0 +1,14 @@
+target = "file"
+commit = "9ad1d8d7"
+file = "tests/specs/agent-lifecycle/agent-starts/pull-request-closed.test.ts"
+line = 45
+column = 1
+level = 2
+comment = """
+Changed: The spec for stopping a closed pull request's agent now records the close in tf's local store of pull requests, not only in GitHub's replies.
+Why: tf reads closes from that store now (#3388), and the store polls GitHub every five minutes, longer than the spec waits.
+Risk: A test was changed to fit an issue. The spec no longer shows that a close on GitHub reaches the store; that half rests on the store's own specs.
+Check: That a pull request closed on GitHub stops its agent within about five minutes.
+"""
+source = "pr #3407"
+created = 2026-12-11T20:01:04Z

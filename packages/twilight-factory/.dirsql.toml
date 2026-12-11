@@ -176,8 +176,8 @@ for (const file of process.argv.slice(1)) {
   }
 }"'''
 
-# A copy of every pull request in the repository, .twilightfactory/pull-requests/<number>.json (#2694). No machine
-# reads it; the review site's pr card does, for its title, body and url (#3276). `head` and `head_sha` join with runs by branch and commit; `state` is open, closed or merged.
+# A copy of every pull request in the repository, .twilightfactory/pull-requests/<number>.json (#2694). The review
+# site's pr card reads it for its title, body and url (#3276), and the pull request tick for which ones closed (#3388). `head` and `head_sha` join with runs by branch and commit; `state` is open, closed or merged.
 [[table]]
 name = "pull_requests"
 ddl = "CREATE TABLE pull_requests (number INTEGER PRIMARY KEY, title TEXT, body TEXT, url TEXT, author TEXT, head TEXT, base TEXT, head_sha TEXT, state TEXT, created_at TEXT, updated_at TEXT, merged_at TEXT, merge_commit TEXT)"
