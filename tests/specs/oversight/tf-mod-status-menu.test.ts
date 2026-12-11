@@ -196,6 +196,37 @@ test('Enter right after the Up that rings the status opens its menu on a loaded 
   await expectTerminal(term.getByText(SETTINGS)).notToBeVisible();
 }, 120_000);
 
+/**
+ * Up from the first issue rings the status on a loaded runner, never the settings button at the status row's end.
+ * There the mod's Up can answer after Claude Code has passed the key on and rung ⚙ itself, and the mod then took that
+ * ring for the person's own move (#3349, #3428).
+ */
+test('Up from the first issue rings the status, not the settings button, on a loaded runner', async ({ terminal }) => {
+  const { log } = await proxyRequests();
+  const term = startClaude(terminal, {
+    mod,
+    env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' },
+    cols: 160,
+    cwd: gitRepo(),
+    loaded: true,
+  });
+  await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 30_000 });
+  for (let round = 0; round < 5; round += 1) {
+    term.write('\x18');
+    term.write('\t');
+    await until(holdsFocus(term, '#91 Open and in review'), 15_000);
+    term.write('\x1b[A');
+    await until(() => !holdsFocus(term, '#91 Open and in review')(), 15_000);
+    await settle();
+    expect(ringsSettings(term)()).toBe(false);
+    expect(ringsStatus(term)()).toBe(true);
+    term.write('\x1b[B');
+    await until(holdsFocus(term, '#91 Open and in review'), 15_000);
+    term.write('\x1b');
+    await until(() => !holdsFocus(term, '#91 Open and in review')(), 15_000);
+  }
+}, 180_000);
+
 // Waits for `check` after a key, and on a timeout names the key and shows what the ring holds and the screen.
 const reach = (term: ReturnType<typeof startClaude>, after: string, check: () => boolean) =>
   until(check, 15_000).catch(() => {
