@@ -14,6 +14,7 @@ import { git, hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train
 import { regularTrainPulls } from './train-suspects.js';
 import { type Counts, type LaneRead, type SystemMachine, systemCounts, systemMachines, trainRead } from './system-machines.js';
 import { trainAsked } from './train-ask.js';
+import { runActivity, runBudget, runDue } from './system-run.js';
 
 // The review site's system tab (#1926): each open train pull request as a lane of its riders, and every other open
 // pull request apart with why. Read with the loop's held client and git's refs as the train tick last fetched them.
@@ -54,6 +55,8 @@ export interface SystemLane {
   doing?: string;
   // Its running job on GitHub Actions, else its run (#2724).
   runUrl?: string;
+  // When a running run should end, by the last passed train's run (#2952).
+  due?: SystemDeparture;
   riders: SystemCell[];
   lineage?: SystemLineage;
 }
@@ -75,50 +78,6 @@ const mainState = (github: GitHub, repo: string, main: Input | undefined): Promi
     ({ run: _run, ...state }) => ({ shown: mainLabel(state), state: state.state }),
     () => ({}),
   );
-
-const elapsed = (since: string | undefined, now: number) => {
-  const minutes = since ? Math.max(0, Math.floor((now - Date.parse(since)) / 60_000)) : Number.NaN;
-  if (Number.isNaN(minutes)) {
-    return '';
-  }
-  return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, '0')}m`;
-};
-
-// The step names are train-tests.yml's; any other step before them is setup.
-const stepDoing = (step: string, progress: gh.TestsProgress | undefined) => {
-  if (step === 'Specs') {
-    return progress ? `running specs, ${progress.done} of ${progress.total}` : 'running specs';
-  }
-  if (step === 'Timing budgets' || step === 'Spec prose') {
-    return `running ${step.toLowerCase()}`;
-  }
-  return step.startsWith('Post ') || step === 'Complete job' ? 'finishing' : 'setting up';
-};
-
-// From gh's train watch, so the tab sends no read of its own (#2595).
-const doing = (run: gh.Run, activity: gh.TrainRun | undefined): { doing: string; runUrl: string } => {
-  const { jobs = [], progress } = activity ?? {};
-  const job = jobs.find(({ status }) => status === 'in_progress');
-  const step = job?.steps.find(({ status }) => status === 'in_progress')?.name;
-  let now = 'running';
-  if (gh.waitingForRunner(run) || (!job && jobs.some(({ status }) => gh.waitingForRunner({ status })))) {
-    now = 'waiting for a runner';
-  } else if (step) {
-    now = stepDoing(step, progress);
-  } else if (progress) {
-    now = `running specs, ${progress.done} of ${progress.total}`;
-  }
-  const since = elapsed(run.startedAt ?? run.createdAt, Date.now());
-  return { doing: since ? `${now}, ${since}` : now, runUrl: job?.url || run.url };
-};
-
-// A running run's step and its job, else the run that ended, when there is one.
-const runActivity = (found: gh.Run | null, run: keyof typeof STATES, trainRun: (runId: number) => gh.TrainRun | undefined) => {
-  if (!found) {
-    return {};
-  }
-  return run === 'running' ? doing(found, trainRun(found.id)) : { runUrl: found.url };
-};
 
 // An issue's agent works while tf's worktree issue-<N> exists; once a pull request names the issue, its circle shows it.
 const workingIssues = (paired: Set<number>, { agents, open }: { agents: { issue: number }[]; open: SystemIssue[] }): SystemIssue[] => {
@@ -194,7 +153,9 @@ export const systemView = async (
     const agents = await agentIssues(cwd);
     return { agents, open: agents.length > 0 ? await gh.openIssues(held, repo) : [] };
   })().catch(() => ({ agents: [], open: [] }));
-  const breaks = breaksOf(cwd, finishedTrainRuns());
+  const finished = finishedTrainRuns();
+  const breaks = breaksOf(cwd, finished);
+  const budget = runBudget(finished);
   const listed = await gh.openPulls(github, repo);
   // In GitHub's order, as tf's state read asks, so the held client answers it.
   const details = new Map(
@@ -255,6 +216,7 @@ export const systemView = async (
       url: pull.url,
       state: STATES[run],
       ...runActivity(found, run, trainRun),
+      ...runDue(found, run, budget),
       riders: feeders.filter(({ number }) => members.includes(number)).map(rider => cell(rider, culprit ? { culprit: true } : {})),
       ...laneLineage(rows, pull, STATES[run], syncedRuns),
     });
