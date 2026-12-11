@@ -185,8 +185,8 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       return { number };
     },
     release: async (sha: string) => ({ message: await cutRelease(cwd, sha, async () => core.gitHub()) }),
-    startTrain: async () => {
-      await (await import('./train-ask.js')).askForTrain(cwd);
+    startTrain: async (pulls: number[]) => {
+      await (await import('./train-ask.js')).askForTrain(cwd, pulls);
       void core.machines.train();
       return { asked: true };
     },
