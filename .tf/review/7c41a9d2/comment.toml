@@ -1,0 +1,14 @@
+target = "file"
+commit = "dbd10e8ee"
+file = "packages/twilight-factory/src/train.ts"
+line = 83
+column = 1
+level = 1
+comment = """
+Changed: When tf rebuilds the train with pull requests on it, it closes the old train pull request and opens a new one. A rebuild that carries nothing but heads that don't merge still updates the old one in place.
+Why: So each batch has an identity of its own and its splits are named after it (#3510). The in-place case keeps the left-out list in the pull request body, which stops the train rebuilding every tick (#2053).
+Risk: It changes what tf opens and closes on GitHub each rebuild. If closing fails after the push, no train pull request exists until the next tick builds one.
+Check: That a rebuilt train shows one open train pull request, and the closed one says it was rebuilt.
+"""
+source = "issue #3510"
+created = 2026-12-11T19:47:57Z

@@ -6,6 +6,7 @@ import { fixTrainState } from './fix-train.js';
 import { fixTrainInput } from './fix-train-input.js';
 import { type TrainBreaks, trainBreaks } from './train-breaks.js';
 import { comments } from './pull-request-comments.js';
+import { storedOpenIssues, storedPulls } from './system-store.js';
 import { mainState, type SystemMain } from './system-main.js';
 import { leftOutHeads } from './train.js';
 import { laneLineage, leftOutReasons, type SystemLineage } from './system-lineage.js';
@@ -18,7 +19,8 @@ import { runActivity } from './system-run-activity.js';
 import { departure, placeInLine, type SystemDeparture, type SystemPlace } from './system-waits.js';
 
 // The review site's system tab (#1926): each open train pull request as a lane of its riders, and every other open
-// pull request apart with why. Read with the loop's held client and git's refs as the train tick last fetched them.
+// pull request apart with why. Pull requests and issues come from tf's local store (#3390), runs from the loop's held
+// client, and git's refs as the train tick last fetched them.
 
 type GitHub = ReturnType<typeof gh.client>;
 
@@ -45,6 +47,8 @@ export interface SystemIssue {
 export interface SystemLane {
   branch: string;
   number: number;
+  // Its head commit, so a split of an earlier batch on the same pull request doesn't nest in it (#3509).
+  head: string;
   url: string;
   state: (typeof STATES)[keyof typeof STATES];
   // What a running run is doing now, with how long since it started (#2574).
@@ -125,25 +129,12 @@ export const systemView = async (
   breaks?: TrainBreaks;
 }> => {
   const health = mainState(github, repo, main);
-  // Held only: tf's state read lists open issues, so the tab sends no issue read of its own.
   const issues = (async () => {
     const agents = await agentIssues(cwd);
-    return { agents, open: agents.length > 0 ? await gh.openIssues(held, repo) : [] };
+    return { agents, open: agents.length > 0 ? await storedOpenIssues(cwd) : [] };
   })().catch(() => ({ agents: [], open: [] }));
   const breaks = trainBreaks(cwd).catch(() => undefined);
-  const listed = await gh.openPulls(github, repo);
-  // In GitHub's order, as tf's state read asks, so the held client answers it.
-  const details = new Map(
-    (
-      await gh
-        .pullRequestDetails(
-          github,
-          repo,
-          listed.map(({ number }) => number),
-        )
-        .catch(() => [])
-    ).map(detail => [detail.number, detail]),
-  );
+  const { listed, details } = await storedPulls(cwd);
   const pulls = listed.toSorted((a, b) => a.number - b.number);
   // Its issue by tf's issue-<N> branch (#701), else the first one it closes (#2213).
   const issueOf = (pull: gh.OpenPull) => {
@@ -189,6 +180,7 @@ export const systemView = async (
     lanes.push({
       branch: pull.head,
       number: pull.number,
+      head: pull.headSha,
       url: pull.url,
       state: STATES[run],
       ...runActivity(found, run, trainRun),

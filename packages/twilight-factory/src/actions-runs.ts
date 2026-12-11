@@ -3,6 +3,7 @@ import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import * as gh from 'twilight-gh';
 import { SETTINGS_DIR } from './dirsql.js';
+import { storedJobLogs } from './job-logs.js';
 
 // Every Actions run in the repository, one file each for dirsql's runs tables, beside the issues and pull requests
 // (#2688, #2707). Derived from GitHub, so ignored by git.
@@ -37,7 +38,7 @@ const cursor = async (dir: string): Promise<number | undefined> => {
 
 // Once its writes drain it calls onWritten, so a read of the copy, such as the system tab's train breaks, refreshes
 // without waiting for a machine to run (#2817).
-const files = (github: GitHub, repo: string, dir: string, onNew: (run: gh.ActionsRun) => Promise<void>, onWritten: () => void) => {
+const files = (github: GitHub, repo: string, cwd: string, dir: string, onNew: (run: gh.ActionsRun) => Promise<void>, onWritten: () => void) => {
   let pending = 0;
   const save = async (run: gh.ActionsRun) => {
     await mkdir(dir, { recursive: true });
@@ -64,7 +65,7 @@ const files = (github: GitHub, repo: string, dir: string, onNew: (run: gh.Action
   };
   // A finished run's jobs are read once per attempt: by gh when it sees the run end, else here when tf first sees it
   // finished without them.
-  const withJobs = async (run: gh.ActionsRun): Promise<gh.ActionsRun> => {
+  const withJobs = async (run: gh.ActionsRun, fetch = true): Promise<gh.ActionsRun> => {
     if (run.status !== 'completed' || run.jobs !== undefined) {
       return run;
     }
@@ -72,15 +73,19 @@ const files = (github: GitHub, repo: string, dir: string, onNew: (run: gh.Action
     if (known?.jobs !== undefined && known.status === 'completed' && known.attempt === run.attempt) {
       return { ...run, jobs: known.jobs };
     }
-    return { ...run, jobs: await gh.runJobDetails(github, repo, run.id) };
+    if (!fetch) {
+      return run;
+    }
+    return { ...run, jobs: await gh.runJobDetails(github, repo, run.id, storedJobLogs(cwd, github, repo)) };
   };
   return {
     put: async (run: gh.ActionsRun) => write(await withJobs(run)),
     // A failed jobs read leaves the run without jobs, so the next start lists it again. The rate limit stops the
-    // back-fill instead, so it waits for the reset.
+    // back-fill instead, so it waits for the reset. A run that ended in the last hour is left to the watch, which reads
+    // its jobs when it first sees it, so they are not read twice; jobs already on disk are kept.
     putListed: async (run: gh.ActionsRun) =>
       write(
-        await withJobs(run).catch((error: unknown) => {
+        await withJobs(run, !gh.recent(run)).catch((error: unknown) => {
           if (gh.isRateLimit(error)) {
             throw error;
           }
@@ -106,7 +111,7 @@ export const syncRuns = (
   onWritten: () => void = () => undefined,
 ) => {
   const dir = path.join(cwd, RUNS_DIR);
-  const { put, putListed, putQuietly } = files(github, repo, dir, onNew, onWritten);
+  const { put, putListed, putQuietly } = files(github, repo, cwd, dir, onNew, onWritten);
   let stopped = false;
   let retry: NodeJS.Timeout | undefined;
   let held: Map<number, gh.ActionsRun> | undefined = new Map();

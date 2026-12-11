@@ -98,42 +98,49 @@ const lane = (byBranch, nested, ridersOf) => {
   return draw;
 };
 
-// A closed train whose splits are still open: a card of its own around them, whose header opens its lineage (#2941).
+// A failed batch whose splits are still open: a card of its own around them, whose header names the batch and opens
+// its lineage (#2941). Its train may be closed or testing a newer batch on the same pull request (#3509).
 const family = (root, members, byBranch, draw) => {
   const { tree } = members[0].lineage;
-  const parts = [root.branch ? span('branch', root.branch) : '', root.number ? span('pull', numbered(root.number)) : '', span('result', root.result)];
+  const parts = [
+    root.branch ? span('branch', root.branch) : '',
+    root.number ? span('pull', numbered(root.number)) : '',
+    span('result', root.result),
+    root.members.length > 0 ? span('members', root.members.map(numbered).join(' ')) : '',
+  ];
   const summary = `<summary>${parts.filter(Boolean).join(' ')}</summary>`;
   const lineage = `<details class="lineage">${summary}${tree ? treeOf(tree, byBranch) : ''}</details>`;
   return `<section class="family" data-pull="${root.number}">${lineage}<div class="splits">${members.map(draw).join('')}</div></section>`;
 };
 
-// The failed trains a lane was split from, oldest first, by tf's lineage records (#2720). A split's pull request opens
+// The failed batches a lane was split from, oldest first, by tf's lineage records (#2720). A split's pull request opens
 // after its train's, so a lane never nests in itself.
 const splitFrom = ({ number, lineage }) => (lineage?.chain ?? []).slice(0, -1).filter(each => each.result === 'failed' && each.number && each.number < number);
 
-// Each lane drawn inside the nearest open train it was split from, else in a card for the first train it came from.
+// Each lane drawn inside the nearest open train still on the batch it was split from, else in a card for the first
+// batch it came from. A train pull request carries batch after batch, so its number alone doesn't place a split (#3509).
 export const trainsOf = (lanes, ridersOf) => {
   const byBranch = new Map(lanes.map(each => [each.branch, each]));
-  const open = new Set(lanes.map(({ number }) => number));
+  const byHead = new Map(lanes.map(each => [each.head, each]));
   const nested = new Map();
   const families = new Map();
   const top = [];
   for (const one of lanes) {
     const from = splitFrom(one);
-    const host = from.toReversed().find(each => open.has(each.number));
+    const host = from.toReversed().find(each => byHead.get(each.sha)?.number === each.number);
     const add = (map, key, value) => map.set(key, [...(map.get(key) ?? []), value]);
     if (host) {
       add(nested, host.number, one);
     } else if (from.length > 0) {
       const [root] = from;
-      if (!families.has(root.number)) {
+      if (!families.has(root.sha)) {
         top.push({ root });
       }
-      add(families, root.number, one);
+      add(families, root.sha, one);
     } else {
       top.push({ one });
     }
   }
   const draw = lane(byBranch, nested, ridersOf);
-  return top.map(({ one, root }) => (root ? family(root, families.get(root.number), byBranch, draw) : draw(one))).join('');
+  return top.map(({ one, root }) => (root ? family(root, families.get(root.sha), byBranch, draw) : draw(one))).join('');
 };
