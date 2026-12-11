@@ -1,14 +1,15 @@
 import { hideWhen } from '/html.js';
-import { issueBoard, redrawBoard, trainRiders } from '/pane-board.js';
+import { issueBoard, mountBoardDrag, redrawBoard, trainRiders } from '/pane-board.js';
 
 const toggle = (name, layout) => `<button type="button" data-layout="${name}" aria-pressed="${layout === name}">${name}</button>`;
 
 // The table and board toggles at the list's top right, and the board (#2689). Which one shows lives on screen alone.
-// `paint` is true when the board took the list's place; `open` opens an issue.
-export const mountLayouts = ({ list, put, changed, open }) => {
+// `paint` is true when the board took the list's place; `open` opens an issue. `tell` toasts what a drag on the board did.
+export const mountLayouts = ({ list, put, changed, open, tell }) => {
   const layouts = Object.assign(document.createElement('div'), { className: 'pane-layouts' });
   const board = Object.assign(document.createElement('div'), { className: 'pane-board', hidden: true });
   board.setAttribute('aria-label', 'issue board');
+  mountBoardDrag(board, tell);
   list.before(layouts);
   list.after(board);
   const riders = trainRiders(changed);

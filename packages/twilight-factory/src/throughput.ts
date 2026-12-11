@@ -1,7 +1,10 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { isTrainBranch } from 'twilight-gh';
+import { localDay } from './local-day.js';
 import { type Spent, tokens } from './tokens.js';
+
+export { daysAgo, localDay, weekAgo } from './local-day.js';
 
 export interface Merge {
   sha: string;
@@ -73,7 +76,7 @@ const median = (values: number[]) => {
 
 // Read from the merges on origin/main alone, so it needs neither GitHub nor stored state (#1646).
 export const throughput = async (cwd: string, since: string, bugIssues: BugIssue[] = [], tokensSince = since) => {
-  const from = `${since}T00:00:00Z`;
+  const from = new Date(`${since}T00:00:00`).toISOString();
   const range = ['--first-parent', '--merges', 'origin/main'];
   // biome-ignore lint/security/noSecrets: a git log format, not a secret.
   const format = '--format=%x1e%H%x09%cI%x09%s%x09%P';
@@ -98,7 +101,7 @@ export const throughput = async (cwd: string, since: string, bugIssues: BugIssue
   let previous = before ? Date.parse(before) : undefined;
   const days = new Map<string, Day & { gaps: number[] }>();
   for (const merge of merges) {
-    const day = merge.at.slice(0, 10);
+    const day = localDay(merge.at);
     const entry = days.get(day) ?? { day, merges: 0, issues: 0, lines: 0, medianGapMinutes: null, gaps: [] };
     entry.merges += 1;
     entry.issues += merge.issue ? 1 : 0;
@@ -122,13 +125,13 @@ export const throughput = async (cwd: string, since: string, bugIssues: BugIssue
 const bugDays = (issues: BugIssue[], from: string, merges: Merge[]) => {
   const kinds = new Map(issues.map(({ number, kind }) => [number, kind]));
   const filed = issues.flatMap(({ kind, createdAt }) => {
-    const day = createdAt ? new Date(createdAt).toISOString() : '';
-    return day >= from ? [[day.slice(0, 10), kind === 'red' ? 'redFiled' : 'bugsFiled'] as const] : [];
+    const at = createdAt ? new Date(createdAt).toISOString() : '';
+    return at >= from ? [[localDay(at), kind === 'red' ? 'redFiled' : 'bugsFiled'] as const] : [];
   });
   const fixed = new Map(
     merges.flatMap(({ issue, at }) => {
       const kind = kinds.get(issue ?? 0);
-      return kind ? [[`${at.slice(0, 10)} ${issue}`, [at.slice(0, 10), kind === 'red' ? 'redFixed' : 'bugsFixed'] as const] as const] : [];
+      return kind ? [[`${localDay(at)} ${issue}`, [localDay(at), kind === 'red' ? 'redFixed' : 'bugsFixed'] as const] as const] : [];
     }),
   );
   const days = new Map<string, BugDay>();
