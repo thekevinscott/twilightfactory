@@ -1,0 +1,11 @@
+target = "pr"
+commit = "b27c1ba5"
+level = 2
+comment = """
+Changed: On the System tab, each train waiting for a runner shows a small amber-ringed badge with its place in line, 1 for the one that has waited longest; the pane shows nothing new.
+Why: A waiting train can't say how long it has left, but it can say where it stands (#3256).
+Risk: The issue asks for the badge in the pane too, but neither the terminal pane nor the site's pane draws trains, so there was nothing to put it on. The line counts only train runs, ordered by when each run was created, not other workflows sharing the runners.
+Check: Whether the pane should gain a train row to carry the badge, and whether the badge reads at a glance next to the countdown clock.
+"""
+source = "issue #3256"
+created = 2026-12-11T12:42:38Z
