@@ -2,9 +2,9 @@ target = "pr"
 commit = "aab494988"
 level = 2
 comment = """
-Changed: tf lists an epic's sub-issues from its local copy of the issues, where each sub-issue now records its epic and why it closed, so it no longer asks GitHub for them.
+Changed: tf lists an epic's sub-issues from its local copy of the issues, where each sub-issue now records its epic and why it closed, so it no longer asks GitHub for them. The Pi screen now keeps that copy too, and in tf's first minute the issue list waits up to 5 seconds for the copy to hold each epic's sub-issues.
 Why: Every GitHub read should come from the local store (#3399, #3391, #3273).
-Risk: Sub-issues now show in number order, not the order set on GitHub. Right after tf starts, an epic's sub-issues show at the top level until the copy fills. A sub-issue unlinked while tf was down keeps its old epic, and one closed as not planned during a run shows as merged until tf restarts.
+Risk: Sub-issues now show in number order, not the order set on GitHub. A sub-issue unlinked while tf was down keeps its old epic, and one closed as not planned during a run shows as merged until tf restarts. Pi now reads the full issue history once at start.
 Check: That epics in the pane show their sub-issues in an order you are happy with.
 """
 source = "issue #3399"
