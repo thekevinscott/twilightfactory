@@ -4,6 +4,7 @@ import { empty } from './system-html.js';
 import { cells, lane } from './system-lanes.js';
 import { mainCard } from './system-main.js';
 import { animate, snapshot, still } from './system-motion.js';
+import { redraw } from './system-redraw.js';
 import { followSystem, readSystem } from './system-stream.js';
 
 const NO_TRAIN = 'No train is open.';
@@ -36,16 +37,6 @@ export const systemView = ({ lanes, apart, nextTrain, main, throughput, breaks }
   const shown = [`<div class="trains">${trains}</div>`, `<div class="queue">${queue.join('')}</div>`];
   shown.push(mainCard(main, throughput, breaks));
   return shown.join('');
-};
-
-// A redraw keeps the lanes scrolled where the reader left them.
-const redraw = (board, html) => {
-  const scrolled = board.querySelector('.trains')?.scrollTop ?? 0;
-  board.innerHTML = html;
-  const trains = board.querySelector('.trains');
-  if (trains) {
-    trains.scrollTop = scrolled;
-  }
 };
 
 // The first read draws the tab; the stream then sends each change (#2536).
