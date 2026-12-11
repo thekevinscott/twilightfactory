@@ -1,6 +1,7 @@
 import { card } from './card.js';
 import { done, order, step } from './deck.js';
 import { expand } from './diff.js';
+import { morph } from './html.js';
 import { mountIssueForm } from './issue-form.js';
 import { mountPane } from './pane-keys.js';
 import { postTo } from './post.js';
@@ -75,7 +76,7 @@ const show = () => {
     return;
   }
   const review = reviews[index];
-  main.innerHTML = card(review, diffs.get(review.hash), merges.get(review.hash), pullRequests.get(review.hash), {
+  const html = card(review, diffs.get(review.hash), merges.get(review.hash), pullRequests.get(review.hash), {
     full: full.has(review.hash),
     draft: drafts.get(review.hash),
     showHidden,
@@ -83,6 +84,7 @@ const show = () => {
     pullRequest: opened.has(`${review.hash}:pull-request`),
     siblings: siblings(review),
   });
+  morph(main, html);
   for (const file of main.querySelectorAll('details.diff')) {
     if (folded.has(`${review.hash}:${file.querySelector('summary').dataset.file}`)) {
       file.open = false;

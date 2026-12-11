@@ -23,10 +23,11 @@ const measure = canvas => {
 
 const placed = (canvas, selector) => new Map([...canvas.querySelectorAll(selector)].map(element => [element.dataset.pull, element]));
 
-// Where each circle and train card sits before a redraw.
+// Where each circle and train card sits before a redraw, with a copy of each card: the redraw morphs cards in place, so a
+// gone card's element may by then show another train.
 export const snapshot = canvas => {
   const at = measure(canvas);
-  const boxes = selector => new Map([...placed(canvas, selector)].map(([id, element]) => [id, { element, box: at(element) }]));
+  const boxes = selector => new Map([...placed(canvas, selector)].map(([id, element]) => [id, { element: element.cloneNode(true), box: at(element) }]));
   return { cells: boxes(CELLS), lanes: boxes(LANES) };
 };
 
