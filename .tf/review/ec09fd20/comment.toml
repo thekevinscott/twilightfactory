@@ -1,0 +1,14 @@
+target = "file"
+commit = "150a9fce"
+file = "packages/twilight-factory/review-site/issue.js"
+line = 76
+column = 1
+level = 2
+comment = """
+Changed: In an opened issue, the agent and pull request headings are buttons that open that machine's flowchart and inputs in place. The pull request cell in the issue list still links to GitHub.
+Why: #2705 asks that clicking a pull request or agent open its own machine; the pane has no row of its own for either, so the issue view is where they are clicked.
+Risk: A guess at where the click lives. The state lit in a flowchart is found by the node whose label is the state's name, or the subroutine node for an issue's or pull request's agent; a README that names a state differently shows its flowchart with nothing lit. The loop's new pull request and agent reads have no spec against a running loop: the spec answers them itself.
+Check: Whether the pull request cell in the list should open its machine too, and that every machine shows its state lit.
+"""
+source = "issue #2705"
+created = 2026-12-10T23:27:05Z

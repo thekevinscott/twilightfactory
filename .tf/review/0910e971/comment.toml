@@ -1,0 +1,11 @@
+target = "pr"
+commit = "6897d8dc9"
+level = 0
+comment = """
+Changed: When main fails, the fixer's pull request no longer rides the train. tf builds it a fork of its own on main, like `tf fork` makes, and lands it as soon as its tests pass, even while another train is testing.
+Why: The fixer's pull request must bypass the train by definition (#2465).
+Risk: It changes how the trains pick pull requests. tf finds the fixer's pull request by its branch name, `issue-<N>` of an open `red` issue, so a fixer on any other branch still rides the train. It still waits for a free runner, taking the first one, rather than queueing past the runner limit (#2330), and it reuses the `fork-<N>` name instead of one of its own.
+Check: That the next fixer's pull request shows up as "Fork of #N" and lands on its own.
+"""
+source = "issue #2465"
+created = 2026-12-10T21:45:39Z
