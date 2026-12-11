@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import type { Octokit } from '@octokit/rest';
 import { defineWatcher } from './events.js';
 import type { GH } from './gh.js';
 import { type ApiRun, isTrainBranch, type Run, TRAIN_WORKFLOW, toRun } from './runs.js';
@@ -36,26 +35,6 @@ export const finishedTrainRunsWatcher = () =>
       return [{ type: 'train_runs.finished', key, data: runs }];
     },
   });
-
-const split = (repo: string) => {
-  const [owner = '', name = ''] = repo.split('/');
-  return { owner, repo: name };
-};
-
-// The same list, read once, for a command that runs without the loop's watch (#3216).
-export const listFinishedTrainRuns = async (github: Octokit, repo: string): Promise<FinishedTrainRun[]> => {
-  const { data } = await github.rest.actions
-    .listWorkflowRuns({ ...split(repo), workflow_id: TRAIN_WORKFLOW, status: 'completed', per_page: 100 })
-    .catch((error: { status?: number }) => {
-      if (error.status === 404) {
-        return { data: { workflow_runs: [] } };
-      }
-      throw error;
-    });
-  return data.workflow_runs
-    .filter(run => isTrainBranch(run.head_branch ?? ''))
-    .map((run): FinishedTrainRun => Object.assign(toRun(run), { headBranch: run.head_branch ?? '' }));
-};
 
 export interface FinishedTrainRuns {
   // The list gh's watch last read, or undefined before its first read.

@@ -1,0 +1,14 @@
+target = "file"
+commit = "812bf269c"
+file = "packages/twilight-factory/src/throughput-command.ts"
+line = 1
+column = 1
+level = 3
+comment = """
+Changed: `tf throughput` now asks tf's running loop for its flaky-test table, which the loop counts from its local copy of the train runs. With no loop running, the table is empty and the rest of the report still prints.
+Why: Reading train runs straight from GitHub broke the rule that every GitHub read comes from the local store (#3335, #3273), and only the loop may open that store (#1474).
+Risk: A checkout with no loop running shows no flakes rather than an error, so an empty table can mean either no flakes or no loop.
+Check: Whether `tf throughput` should say so when no loop answers.
+"""
+source = "issue #3335"
+created = 2026-12-11T15:04:23Z
