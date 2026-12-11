@@ -164,7 +164,11 @@ export function focusForKey($: EngineInterface, key: string, then?: () => void) 
   });
 }
 
+const REVEAL_CHECK_MS = 50;
+
 // Puts the ring on a list cell. One scrolled out of the list is drawn first, and the render rings it (#1647).
+// The redraw asked in a key's hook ends with its dispatch, as a focus does, so a loaded runner that cuts the hook past
+// 50 ms left the row undrawn and the ring where it was. A timer outlives the dispatch and asks again (#3487).
 export function ringCell($: EngineInterface, key: string) {
   if (session.rows.indexOf(rowOf(key)) < 0 || session.drawn.includes(rowOf(key))) {
     focusForKey($, key);
@@ -174,6 +178,11 @@ export function ringCell($: EngineInterface, key: string) {
   session.ringed = key;
   session.reveal = key;
   $.ui.invalidate('ui.render');
+  $.clock.after(REVEAL_CHECK_MS, () => {
+    if (session.reveal === key) {
+      $.ui.invalidate('ui.render');
+    }
+  });
 }
 
 // The revealed row still to ring once drawn, in keys `before` and `now` as drawn. Claude Code keeps the ring at its
