@@ -51,6 +51,8 @@ export interface Watches {
   poll: number;
   // The loop's one client; without it the events sign in for their own.
   github?: GitHub;
+  // A pull request's copy on disk changed.
+  onRecord?: (record: gh.PullRequestRecord) => void;
 }
 
 // Each pass reruns when an input it reads changes, and once at start to catch what changed while tf was down.
@@ -61,7 +63,7 @@ export const pullRequestEvents = async (
   onError: (error: unknown) => void,
   conflicts: ConflictReactions | undefined,
   closed: ClosedReactions,
-  { hub, watch, poll, github: shared }: Watches,
+  { hub, watch, poll, github: shared, onRecord }: Watches,
   // Runs the machine of the pull request an event names at once; with no number, every open one's.
   onPullRequest: (number?: number) => void,
   // A new comment on an issue or pull request, which the pull request machine keeps instead of reading again (#1387).
@@ -95,7 +97,7 @@ export const pullRequestEvents = async (
           onPullRequest(data.issue);
         }),
       );
-      stops.push(pullRequestFiles(github, repo, cwd));
+      stops.push(pullRequestFiles(github, repo, cwd, { interval: watch, onWritten: onRecord }));
       if (facts) {
         stops.push(events.on('pull_request_head', ({ data }) => addHead(facts, data)));
       }
