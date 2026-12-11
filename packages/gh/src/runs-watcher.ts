@@ -40,7 +40,7 @@ export interface ActionsRun {
 
 export const CI_WORKFLOWS = [WORKFLOW, TRAIN_WORKFLOW, PR_WORKFLOW];
 
-type ListedRun = ApiRun & {
+export type ListedRun = ApiRun & {
   path: string;
   head_branch: string | null;
   name?: string | null;
@@ -62,7 +62,7 @@ const newest = (runs: ListedRun[]) => {
   return found;
 };
 
-const actionsRun = (run: ListedRun): ActionsRun => ({
+export const actionsRun = (run: ListedRun): ActionsRun => ({
   id: run.id,
   workflow: fileOf(run),
   name: run.name ?? '',
