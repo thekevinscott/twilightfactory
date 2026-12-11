@@ -4,8 +4,8 @@ import { issueLead, span } from '/mod-pane.js';
 import { escapeHtml } from '/html.js';
 
 // The open and iceboxed issues as a kanban board (#2689): one column per place on an issue's way through tf, left to
-// right, with an epic's open sub-issues grouped under its name in whichever column each is in. Queued holds both the
-// blocked issues and those waiting for an agent (#2879).
+// right. Only issues that aren't epics show (#2877): an epic's sub-issues are plain cards and the epic is left out.
+// Queued holds both the blocked issues and those waiting for an agent (#2879).
 
 const COLUMNS = [
   ['icebox', 'Icebox'],
@@ -51,23 +51,16 @@ export const boardLoading = () => `<p class="empty">${escapeHtml('loading…')}<
 
 // `riders` holds the pull requests on a train, from the system view's read.
 export const issueBoard = (issues, iceboxed, live = [], riders = new Set()) => {
-  const top = [...issues, ...iceboxed]
+  const leaves = issue => ((issue.subIssues ?? []).length > 0 ? issue.subIssues.flatMap(leaves) : [issue]);
+  const shown = [...issues, ...iceboxed]
+    .flatMap(leaves)
     .map(markAtWork(live))
     .filter(issue => issue.state === 'open')
     .sort(newestFirst);
   const columns = new Map(COLUMNS.map(([name]) => [name, []]));
-  for (const issue of top) {
+  for (const issue of shown) {
     const at = columnOf(issue, live, riders);
     columns.get(at).push(card(issue, live, at));
-    const groups = new Map();
-    const subs = (issue.subIssues ?? []).filter(each => each.state === 'open').sort(newestFirst);
-    for (const sub of subs) {
-      const name = columnOf(sub, live, riders);
-      groups.set(name, [...(groups.get(name) ?? []), card(sub, live, name)]);
-    }
-    for (const [name, cards] of groups) {
-      columns.get(name).push(`<div class="board-epic" data-epic="${issue.number}"><h4>${escapeHtml(row(issue))}</h4>${cards.join('')}</div>`);
-    }
   }
   const column = ([name, label]) => `<section class="board-column" data-column="${name}"><h3>${escapeHtml(label)}</h3>${columns.get(name).join('')}</section>`;
   return `<div class="board">${COLUMNS.map(column).join('')}</div>`;
