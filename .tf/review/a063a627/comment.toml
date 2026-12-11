@@ -1,0 +1,11 @@
+target = "pr"
+commit = "62667789"
+level = 2
+comment = """
+Changed: The zoom and skeleton specs now expect four charts on the analytics tab instead of three.
+Why: #3245 adds the queue chart beside merges, issues and lines.
+Risk: It edits existing specs to fit an issue. Only the chart count moved; no assertion was loosened.
+Check: Nothing, for the record.
+"""
+source = "issue #3245"
+created = 2026-12-11T15:48:18Z
