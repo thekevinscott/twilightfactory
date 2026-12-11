@@ -8,6 +8,8 @@ import { type TrainBreaks, trainBreaks } from './train-breaks.js';
 import { comments } from './pull-request-comments.js';
 import { mainLabel, type Tone } from './main-label.js';
 import { leftOutHeads } from './train.js';
+import { laneLineage, leftOutReasons, type SystemLineage } from './system-lineage.js';
+import { trainRows } from './train-lineage.js';
 import { git, hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train-refs.js';
 import { regularTrainPulls } from './train-suspects.js';
 import { trainAsked } from './train-ask.js';
@@ -54,6 +56,7 @@ export interface SystemLane {
   // When a running run should end, by the last passed train's run (#2952).
   due?: SystemDeparture;
   riders: SystemCell[];
+  lineage?: SystemLineage;
 }
 
 // For the "Start a train now" button: whether Kevin's ask waits for a train, and whether the runners hold it (#2732).
@@ -151,7 +154,7 @@ const workingIssues = (
     .toSorted((a, b) => a.number - b.number);
 };
 
-const queueReason = (pull: gh.OpenPull, conflicted: boolean, leftOut: Set<string>, regular: Set<number>) => {
+const queueReason = (pull: gh.OpenPull, conflicted: boolean, leftOut: Map<string, string>, regular: Set<number>) => {
   if (pull.draft) {
     return 'a draft';
   }
@@ -161,8 +164,9 @@ const queueReason = (pull: gh.OpenPull, conflicted: boolean, leftOut: Set<string
   if (conflicted) {
     return 'conflicts with main';
   }
-  if (leftOut.has(pull.headSha)) {
-    return 'left out of the last build';
+  const left = leftOut.get(pull.headSha);
+  if (left) {
+    return left;
   }
   if (!regular.has(pull.number)) {
     return 'held off the train';
@@ -229,17 +233,18 @@ export const systemView = async (
   const trains = pulls.filter(isTrain).toSorted((a, b) => laneOrder(a) - laneOrder(b));
   const rode: number[] = [];
   const lanes: SystemLane[] = [];
+  const rows = await trainRows(cwd).catch(() => []);
   let runnersFull = false;
-  for (const open of trains) {
-    const ref = `refs/remotes/origin/${open.head}`;
+  const laneOf = async (pull: gh.OpenPull) => {
+    const ref = `refs/remotes/origin/${pull.head}`;
     const members = (await hasRef(cwd, ref)) ? await membersOf(cwd, ref, feeders) : [];
     // A split whose pull requests have all moved on is about to close (#2867).
-    if (members.length === 0 && open.head !== TRAIN_BRANCH) {
-      continue;
+    if (members.length === 0 && pull.head !== TRAIN_BRANCH) {
+      return;
     }
     // Comments only as the train tick last read them, so a poll sends none (#2634).
     const answers = (_: GitHub, at: string, number: number) => comments(held, at, number).catch(() => []);
-    const { input, run: found } = await fixTrainInput(cwd, github, repo, ref, members, open.headSha, undefined, false, answers).catch(() => ({
+    const { input, run: found } = await fixTrainInput(cwd, github, repo, ref, members, pull.headSha, undefined, false, answers).catch(() => ({
       input: { pulls: members, current: true, run: 'none' as const, answered: false },
       run: null,
     }));
@@ -248,18 +253,22 @@ export const systemView = async (
     runnersFull ||= found !== null && gh.waitingForRunner(found);
     rode.push(...members);
     lanes.push({
-      branch: open.head,
-      number: open.number,
-      url: open.url,
+      branch: pull.head,
+      number: pull.number,
+      url: pull.url,
       state: STATES[run],
       ...runActivity(found, run, trainRun),
       ...runDue(found, run, budget),
-      riders: feeders.filter(({ number }) => members.includes(number)).map(pull => cell(pull, culprit ? { culprit: true } : {})),
+      riders: feeders.filter(({ number }) => members.includes(number)).map(rider => cell(rider, culprit ? { culprit: true } : {})),
+      ...laneLineage(rows, pull, STATES[run]),
     });
+  };
+  for (const open of trains) {
+    await laneOf(open);
   }
   const riding = new Set(rode);
   const trainPull = trains.find(({ head }) => head === TRAIN_BRANCH);
-  const leftOut = new Set(leftOutHeads((trainPull && details.get(trainPull.number)?.body) ?? ''));
+  const leftOut = leftOutReasons(trains, rows, leftOutHeads((trainPull && details.get(trainPull.number)?.body) ?? ''));
   const regular = new Set(
     await regularTrainPulls(
       cwd,
