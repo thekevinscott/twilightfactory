@@ -1,0 +1,11 @@
+target = "pr"
+commit = "1d3b146bd"
+level = 2
+comment = """
+Changed: Every job log tf reads now lands in `.twilightfactory/job-logs/<job id>.log`, and everything that uses a log (the scheduled agents' run files, a culprit's failed-run log, the fixer's issue body, the agents' run-logs tool, flakes and the runs copy) reads it from there. A log not there yet is read from GitHub once, as a store fill.
+Why: #3393 asks that job logs come from the local store, not a direct GitHub read.
+Risk: I filled the store on demand rather than having gh copy every log as runs end, since scheduled agents need logs of passing jobs and copying all of them would cost a read per job of every run. The logs are plain files, not a dirsql table, and nothing prunes them. The runs watch still reads a failed job's log for its failing tests without keeping it, so that log is read twice.
+Check: That the folder's size stays reasonable, and whether you want gh to copy logs as runs end instead.
+"""
+source = "issue #3393"
+created = 2026-12-11T17:37:46Z

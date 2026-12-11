@@ -13,6 +13,8 @@ export interface Issue {
   blockedBy: number;
   // Which open issues block it. A poll reads them; a webhook leaves them out unless none do (#2183).
   blockers?: number[];
+  // Why it closed, or that it reopened, when GitHub says.
+  stateReason?: string;
 }
 
 export interface LabeledIssue extends Issue {
@@ -47,6 +49,8 @@ export interface Entry {
   pull_request?: unknown;
   sub_issues_summary?: { total: number; completed: number };
   issue_dependencies_summary?: { blocked_by: number };
+  state_reason?: string | null;
+  parent_issue_url?: string | null;
 }
 
 export interface Seen {
@@ -69,6 +73,7 @@ export const toIssue = (entry: Entry): Issue => ({
   author: entry.user?.login ?? '',
   url: entry.html_url,
   blockedBy: entry.issue_dependencies_summary?.blocked_by ?? 0,
+  ...(entry.state_reason ? { stateReason: entry.state_reason } : {}),
 });
 
 // An edit leaves no timestamp of its own, so the key is the edited content.

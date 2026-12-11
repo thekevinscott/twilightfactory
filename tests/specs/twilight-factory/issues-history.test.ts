@@ -52,6 +52,22 @@ describe('The local issue copy', () => {
       });
   }, 40_000);
 
+  /**
+   * Each issue's epic, its count of open blockers and why it closed land in the copy too, so the pane can build its
+   * rows, epics and progress from the table alone instead of GitHub's open issue list (#3404, #3389). In the fixture,
+   * #2 sits under #1, has one open blocker and was closed as completed.
+   */
+  test("holds each issue's epic, open blockers and close reason", async () => {
+    const cwd = gitRepo();
+    startLoop(cwd, { ...process.env, ...proxyEnv('issues-history'), GH_TOKEN: 'gho_issues_links' });
+    await expect
+      .poll(() => query(cwd, 'SELECT number, parent, blocked_by, state_reason FROM issues ORDER BY number'), { timeout: 20_000, interval: 500 })
+      .toEqual([
+        { number: 1, parent: null, blocked_by: 0, state_reason: null },
+        { number: 2, parent: 1, blocked_by: 1, state_reason: 'completed' },
+      ]);
+  }, 40_000);
+
   /** A copy already on disk is not read again from the start: tf asks GitHub only for what changed since its newest item. */
   test('fetches only what is newer than the newest issue and comment on disk', async () => {
     const cwd = gitRepo();
