@@ -1,0 +1,14 @@
+target = "file"
+commit = "d4b2d160d"
+file = "packages/twilight-factory/review-site/mod-pane.css"
+line = 10
+column = 1
+level = 2
+comment = """
+Changed: The mod tab now leaves half a rem of space on its right, so the PR column, its header and the table, graph and board toggle no longer touch the edge.
+Why: Kevin asked for the right side to get the same padding as the left (#2873).
+Risk: The pane has no left padding of its own; the left gap is the chat's half-rem border strip, so I matched that. If he meant more room, both sides may want a larger, shared padding.
+Check: That the gap looks even on both sides of the mod tab, and wide enough.
+"""
+source = "issue #2873"
+created = 2026-12-11T01:26:58Z
