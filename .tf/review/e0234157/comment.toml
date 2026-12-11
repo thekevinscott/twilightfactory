@@ -1,0 +1,11 @@
+target = "pr"
+commit = "6210c9cd"
+level = 3
+comment = """
+Changed: The analytics tab's numbers come back in about 1.5 seconds on this repository instead of 6.5 seconds idle (21 seconds on the busy loop), with the same figures.
+Why: The read spawned git once per train and once per rider, one after another, and decoded every byte of a week of transcripts on the loop's thread (#3327).
+Risk: Most of what is left is reading the week's transcripts off disk, about 1.3 GB here, so it still grows with agent count. A cache would make repeat loads instant, but it is stored state, so I left it out.
+Check: How long the tab takes to fill on the live loop; if it is still too slow, decide whether a transcript cache is worth the stored state.
+"""
+source = "issue #3327"
+created = 2026-12-11T14:48:47Z
