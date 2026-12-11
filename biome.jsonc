@@ -227,6 +227,7 @@
         // Reads Claude Code's project folder once, not a checkout (#3219).
         "!packages/twilight-factory/src/agent-starts.ts",
         "!packages/twilight-factory/src/train-lineage.ts",
+        "!packages/twilight-factory/src/flakes.ts",
         "!packages/twilight-factory/src/filed.ts",
         "!packages/twilight-factory/src/pull-request-files.ts",
         "!packages/twilight-factory/src/release-files.ts",
