@@ -245,13 +245,13 @@ for (const file of process.argv.slice(1)) {
   }
 }"'''
 
-# Each GitHub Actions run tf hears of from gh, .tf/runs/<id>.json (#2688). `workflow` is its file's name, such as
-# `train-tests.yml`; `pull_requests` the numbers GitHub links it to, as a JSON array for json_each. `ended` is when GitHub
-# last touched a finished run, null while it runs.
+# Every GitHub Actions run in the repository, .twilightfactory/runs/<id>.json (#2688, #2707), beside the issues and
+# pull requests. `workflow` is its file's name, such as `train-tests.yml`; `pull_requests` the numbers GitHub links it
+# to, as a JSON array for json_each. `ended` is when GitHub last touched a finished run, null while it runs.
 [[table]]
 name = "runs"
 ddl = "CREATE TABLE runs (id INTEGER PRIMARY KEY, workflow TEXT, name TEXT, title TEXT, event TEXT, branch TEXT, sha TEXT, status TEXT, conclusion TEXT, attempt INTEGER, pull_requests TEXT, created TEXT, started TEXT, ended TEXT, url TEXT)"
-glob = "../.tf/runs/*.json"
+glob = "runs/*.json"
 on-file = '''node -e "
 for (const file of process.argv.slice(1)) {
   let run;
@@ -272,7 +272,7 @@ for (const file of process.argv.slice(1)) {
 [[table]]
 name = "run_jobs"
 ddl = "CREATE TABLE run_jobs (run INTEGER, id INTEGER, name TEXT, status TEXT, conclusion TEXT, started TEXT, ended TEXT, step TEXT, error TEXT, PRIMARY KEY (run, id))"
-glob = "../.tf/runs/*.json"
+glob = "runs/*.json"
 on-file = '''node -e "
 for (const file of process.argv.slice(1)) {
   let run;
@@ -291,7 +291,7 @@ for (const file of process.argv.slice(1)) {
 [[table]]
 name = "run_failures"
 ddl = "CREATE TABLE run_failures (run INTEGER, job TEXT, test TEXT, message TEXT)"
-glob = "../.tf/runs/*.json"
+glob = "runs/*.json"
 on-file = '''node -e "
 for (const file of process.argv.slice(1)) {
   let run;
