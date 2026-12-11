@@ -1,0 +1,11 @@
+target = "pr"
+commit = "8391e5096"
+level = 0
+comment = """
+Changed: The system tab now lists open pull requests and issues from tf's local copy, which also keeps each pull request's draft and conflict state now; tf rereads that copy whenever GitHub's open list changes.
+Why: Every GitHub read should come from the local store, not a call per refresh (#3390, #3273).
+Risk: It adds two fields to stored state and a new gh call, `poll`. Between open-list changes the copy refreshes every 5 minutes, so a title edit or a conflict caused by main moving can show late.
+Check: That the system tab's conflict marks and titles keep up with GitHub.
+"""
+source = "issue #3390"
+created = 2026-12-11T12:00:00Z

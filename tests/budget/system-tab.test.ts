@@ -10,6 +10,7 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expect, test } from 'vitest';
 import { askLoop } from '../../packages/twilight-factory/src/active-session.ts';
+import { RECORDS_OPERATION, recordsFromRest } from '../pull-request-records.ts';
 
 // The tab sends one poll every 3 s. The loop under test never refreshes or polls on its own clock (startLoop), so a
 // poll's cost shows at any gap, and ten polls 200 ms apart cover what ten 3 s apart did (#3052).
@@ -110,11 +111,14 @@ const setUp = (mainMoved: boolean) => {
   };
   const titles: Record<number, string> = { 11: 'First rider', 12: 'Second rider', 13: 'Break the tests', 14: 'Wait for the next train' };
   const repo = `api.github.com/repos/${REPO}`;
-  answer(`${repo}/pulls`, [
+  const pulls = [
     ...Object.entries(titles).map(([number, title]) => pull(Number(number), title, `issue-${number}`, heads[Number(number)] ?? '')),
     pull(20, 'Train', 'train', train),
     pull(21, 'Split of #19, half a', 'split-19-a', fix),
-  ]);
+  ];
+  answer(`${repo}/pulls`, pulls);
+  // The system tab reads them from tf's store, which this query fills (#3390).
+  answer(`api.github.com/${RECORDS_OPERATION}`, recordsFromRest(REPO, pulls));
   const details = Object.fromEntries(
     [...Object.entries(titles), ['20', 'Train'], ['21', 'Split of #19, half a']].map(([number, title]) => [
       `pr${number}`,

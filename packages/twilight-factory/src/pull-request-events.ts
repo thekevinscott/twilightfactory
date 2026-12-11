@@ -95,7 +95,8 @@ export const pullRequestEvents = async (
           onPullRequest(data.issue);
         }),
       );
-      stops.push(pullRequestFiles(github, repo, cwd));
+      const records = pullRequestFiles(github, repo, cwd);
+      stops.push(records.stop, listen(hub, { endpoints: [gh.openPullsEndpoint], watch }, records.refresh));
       if (facts) {
         stops.push(events.on('pull_request_head', ({ data }) => addHead(facts, data)));
       }
