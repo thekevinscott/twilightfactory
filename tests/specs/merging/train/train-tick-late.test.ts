@@ -46,7 +46,7 @@ const repos = () => {
   return { dir, origin, checkout, head };
 };
 
-// GitHub's answers: one open pull request, and a first ruleset read that answers after fourteen seconds.
+// GitHub's answers: one open pull request, and a first ruleset read that answers after eight seconds, past the two ticks the spec waits for.
 const fixture = (dir: string, head: string) => {
   const root = path.join(dir, 'fixture');
   const api = path.join(root, 'api.github.com');
@@ -66,7 +66,7 @@ const fixture = (dir: string, head: string) => {
     },
   ]);
   json(path.join(repo, 'issues.json'), []);
-  json(path.join(repo, 'rulesets@1~14000.json'), []);
+  json(path.join(repo, 'rulesets@1~8000.json'), []);
   json(path.join(repo, 'rulesets@2.json'), []);
   const conflicts = 'Conflicts';
   json(path.join(api, `graphql#${conflicts}.json`), {
@@ -95,8 +95,8 @@ test("A train tick whose ruleset read answers after its bound pushes nothing, an
     ...process.env,
     ...proxyEnv(fixture(dir, head), requests.log),
     GH_TOKEN: 'gho_train_tick_late',
-    // A tick here takes about two seconds, and one past its bound pushes nothing (#2384), so the bound leaves room.
-    TF_TRAIN_TICK_MS: '6000',
+    // With writes unspaced in specs a tick here takes well under a second (#2748), and one past its bound pushes nothing (#2384).
+    TF_TRAIN_TICK_MS: '1500',
     TF_GITHUB_STALL_MS: '1000',
     TF_REFRESH_MS: '200',
     TF_WATCH_MS: HOUR_MS,
@@ -115,9 +115,11 @@ test("A train tick whose ruleset read answers after its bound pushes nothing, an
   // A newer tick that read the config before the change may still be pushing; the second tick to end after it did not.
   const ticks = () => output.match(/^tick: train \d+$/gm)?.length ?? 0;
   const before = ticks();
-  await expect.poll(ticks, { timeout: 15_000 }).toBeGreaterThanOrEqual(before + 2);
+  await expect.poll(ticks, { timeout: 10_000 }).toBeGreaterThanOrEqual(before + 2);
   const newer = branchHead(origin, 'train');
+  // Otherwise the late tick could have pushed already and this spec would check nothing.
+  expect(output).not.toMatch(/^tf: train: late tick ended$/m);
   // The late tick has settled once its read answered, past anything it would have built and pushed (#2757).
-  await expect.poll(() => output, { timeout: 30_000 }).toMatch(/^tf: train: late tick ended$/m);
+  await expect.poll(() => output, { timeout: 10_000 }).toMatch(/^tf: train: late tick ended$/m);
   expect(branchHead(origin, 'train')).toBe(newer);
-}, 50_000);
+}, 30_000);

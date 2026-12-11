@@ -74,7 +74,8 @@ test('A row that is no epic leaves e off the bar, and e there does nothing', asy
   await expect.poll(holdsFocus(term, '#90 A plain issue')).toBe(true);
   // #90's own key on the bar shows the bar was drawn for #90.
   await expectTerminal(term.getByText('a start an agent')).toBeVisible();
-  expect(term.getByText(/e (?:expand|collapse)/).cells).toEqual([]);
+  // #90's keys can land a frame before the epic's e leaves the bar, so wait for that redraw too (#2832).
+  await expect.poll(() => term.getByText(/e (?:expand|collapse)/).cells).toEqual([]);
   term.write('e');
   // Up lands on the epic only from #90 with the epic collapsed, so it shows e moved and expanded nothing.
   term.write('\x1b[A');

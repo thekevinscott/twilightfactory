@@ -1,0 +1,14 @@
+target = "file"
+commit = "3d5b6452"
+file = "packages/state-machines/train/src/train.ts"
+line = 42
+column = 1
+level = 0
+comment = """
+Changed: "Start a train now" on the system tab makes tf start the next train at once for the pull requests waiting behind a train in flight, or behind one that passed and is about to land, instead of after 30 minutes.
+Why: Kevin asked for a manual way to launch a new train (#2732).
+Risk: It changes the train machine. Behind a failed train the button does nothing: its riders split first, and the ask is dropped, so the button comes back on and a click there starts no train.
+Check: That a click with a train testing starts train-N right away, and whether it should also act behind a failed train.
+"""
+source = "issue #2732"
+created = 2026-12-10T20:55:47Z
