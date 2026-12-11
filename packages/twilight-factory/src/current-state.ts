@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import * as gh from 'twilight-gh';
 import { systemState } from 'twilight-system-machine';
+import { commitStatuses } from './commit-statuses.js';
 import { systemImplementor } from './implementors/system.js';
 import { decided } from './machine-states.js';
 import { appConfigFile } from './token.js';
@@ -73,8 +74,10 @@ const inputWait = () => Number(process.env.TF_INPUT_WAIT_MS) || 60_000;
 // The loop's main machine reads from one GH that outlives its ticks (#1390), so a tick costs no read of its own.
 // A failed poll rejects only until the first value; after it a tick reads the last value heard.
 // Its calls, the red issue it files included, go ahead of the agents' in the token's pool (#1848).
-export const mainInputs = (shared: GitHub, repo: string, interval: number, changed: () => void) => {
+export const mainInputs = (shared: GitHub, repo: string, interval: number, changed: () => void, cwd: string) => {
   const github = gh.urgentClient(shared);
+  const statuses = commitStatuses(cwd);
+  let statusesHeard = false;
   const heard = new Map<MainType, unknown>();
   let failure: unknown;
   let waiting: (() => void)[] = [];
@@ -118,6 +121,23 @@ export const mainInputs = (shared: GitHub, repo: string, interval: number, chang
       }),
     );
   };
+  // Main's commit statuses go into tf's store, which the GO and the fixer read instead of GitHub (#3396).
+  const offStatuses = source.on('main.statuses', ({ data }) => {
+    for (const { sha, statuses: listed } of data) {
+      void statuses.put(sha, listed).catch(() => undefined);
+    }
+    statusesHeard = true;
+    wake();
+  });
+  // Once the first statuses read is in the store, or the input wait passes, so a restart's GO sees its earlier mark.
+  const statusesStored = async () => {
+    const deadline = Date.now() + inputWait();
+    const unheard = () => !statusesHeard && failure === undefined && Date.now() < deadline;
+    while (unheard()) {
+      await Promise.race([news(), sleep(deadline - Date.now(), undefined, { ref: false })]);
+    }
+    await statuses.settled();
+  };
   // A tick that never hears its input would hold the machine, and every tick after it, with nothing logged (#1486).
   const first: Input = async type => {
     watch(type);
@@ -148,7 +168,10 @@ export const mainInputs = (shared: GitHub, repo: string, interval: number, chang
     runListed,
     repo,
     first,
+    statuses,
+    statusesStored,
     stop: async () => {
+      offStatuses();
       for (const off of offs.values()) {
         off();
       }
@@ -243,6 +266,11 @@ export const currentState = async (
     drawn?.({ ...shown, run });
     return inputs.runListed(run?.id, LISTED_WAIT);
   };
-  await systemImplementor({ github, dispatcher: gh.dispatchClient(token, app), repo, head, lastRun: run, failed, skipped, listed })[state]();
+  if (state !== 'STOP') {
+    await inputs.statusesStored();
+  }
+  await systemImplementor({ github, dispatcher: gh.dispatchClient(token, app), repo, head, lastRun: run, failed, skipped, listed, statuses: inputs.statuses })[
+    state
+  ]();
   return { ...shown, run };
 };
