@@ -1,12 +1,9 @@
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 import * as gh from 'twilight-gh';
-import { processAlive } from './agent-requests.js';
-import { agentWorktree, branchIssue } from './agent-worktree.js';
+import { branchIssue } from './agent-worktree.js';
 import { type Input, readState } from './current-state.js';
+import { laneAgent, type SystemAgent, unwatchAgentsBut } from './system-agent.js';
 import { fixTrainState } from './fix-train.js';
 import { fixTrainInput } from './fix-train-input.js';
-import { PULL_REQUEST_STATE_FILE } from './implementors/pull-request.js';
 import { type TrainBreaks, trainBreaks } from './train-breaks.js';
 import { comments } from './pull-request-comments.js';
 import { mainLabel, type Tone } from './main-label.js';
@@ -30,12 +27,6 @@ export interface SystemCell {
   issue?: { number: number; url: string };
   culprit?: true;
   reason?: string;
-}
-
-// A failed train's culprit's agent, named as the mod names it, and how it is doing (#2870).
-export interface SystemAgent {
-  name: string;
-  status: 'not started' | 'working' | 'pushing a fix' | 'answered' | 'pushed a fix';
 }
 
 export interface SystemLane {
@@ -113,45 +104,6 @@ const runActivity = (found: gh.Run | null, run: keyof typeof STATES, trainRun: (
   return run === 'running' ? doing(found, trainRun(found.id)) : { runUrl: found.url };
 };
 
-// From the agent machine's state file in the pull request's worktree. Its push deletes the file and moves the head
-// off the train, which the caller sees.
-const agentStatus = async (cwd: string, branch: string): Promise<SystemAgent['status']> => {
-  const file = path.join(await agentWorktree(cwd, branch), PULL_REQUEST_STATE_FILE);
-  const state = await readFile(file, 'utf8').then(
-    text => JSON.parse(text) as { state?: string; pid?: number; finished?: boolean },
-    () => undefined,
-  );
-  if (state?.state === 'working' && processAlive(state.pid)) {
-    return 'working';
-  }
-  if (state?.state === 'complete') {
-    return state.finished ? 'answered' : 'pushing a fix';
-  }
-  return 'not started';
-};
-
-// A fix train's body lists the pull requests its build merged (#2721), so a culprit that pushed is still known.
-const builtMembers = (body: string | undefined) => [...(body ?? '').matchAll(/^- #(?<number>\d+)\s*$/gm)].map(({ groups }) => Number(groups?.number));
-
-const culpritAgent = async (cwd: string, members: number[], body: string | undefined, pulls: gh.OpenPull[]): Promise<SystemAgent | undefined> => {
-  const [only, ...others] = members;
-  if (only !== undefined && others.length === 0) {
-    const pull = pulls.find(({ number }) => number === only);
-    return pull && { name: `pr #${only}`, status: await agentStatus(cwd, pull.head) };
-  }
-  const named = builtMembers(body);
-  const [held] = named;
-  if (members.length === 0 && named.length === 1 && pulls.some(({ number }) => number === held)) {
-    return { name: `pr #${held}`, status: 'pushed a fix' };
-  }
-};
-
-// Only a failed train's card names an agent.
-const laneAgent = async (failed: boolean, ...args: Parameters<typeof culpritAgent>): Promise<{ agent?: SystemAgent }> => {
-  const agent = failed ? await culpritAgent(...args) : undefined;
-  return agent ? { agent } : {};
-};
-
 // The regular train first, then the others by pull request.
 const laneOrder = ({ head, number }: gh.OpenPull) => (head === TRAIN_BRANCH ? -1 : number);
 
@@ -209,6 +161,7 @@ export const systemView = async (
   const feeders = pulls.filter(isFeeder);
   const trains = pulls.filter(isTrain).toSorted((a, b) => laneOrder(a) - laneOrder(b));
   const riding = new Set<number>();
+  const agentFiles = new Set<string>();
   const lanes: SystemLane[] = [];
   let runnersFull = false;
   for (const open of trains) {
@@ -222,7 +175,7 @@ export const systemView = async (
     }));
     const { run } = input;
     const culprit = members.length === 1 && fixTrainState(input) === 'CULPRIT';
-    const agent = await laneAgent(run === 'failed', cwd, members, details.get(open.number)?.body, feeders);
+    const agent = await laneAgent(run === 'failed', cwd, agentFiles, members, details.get(open.number)?.body, feeders);
     runnersFull ||= found !== null && gh.waitingForRunner(found);
     for (const number of members) {
       riding.add(number);
@@ -237,6 +190,7 @@ export const systemView = async (
       ...agent,
     });
   }
+  unwatchAgentsBut(agentFiles);
   const trainPull = trains.find(({ head }) => head === TRAIN_BRANCH);
   const leftOut = new Set(leftOutHeads((trainPull && details.get(trainPull.number)?.body) ?? ''));
   const regular = new Set(
