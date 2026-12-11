@@ -59,7 +59,16 @@ const listRoom = (rows: number | undefined, shown: Snapshot, searching: boolean)
 // from a press here would open behind this one.
 // Where an arrow moves the ring: within the settings or scheduled agents' popover while it is open, else on the status row or the list.
 // Declared here, not in register, as Claude Code follows $ only into a function declared at the top of the file.
-function arrow($: Parameters<typeof arrowKey>[0], modal: string[], drawn: string[], table: string[][], key: Arrow) {
+function arrow($: Parameters<typeof arrowKey>[0], modal: string[], drawn: string[], table: string[][], key: Arrow, row: string[] = []) {
+  if (row.length > 0) {
+    // tf rings back as the review opens, with no ui.focus to say so.
+    const at = Math.max(0, row.indexOf(session.ringed ?? ''));
+    const target = key === 'left' || key === 'right' ? row[at + (key === 'left' ? -1 : 1)] : undefined;
+    if (target) {
+      void $.ui.focus({ requestId: PANE, key: target }).catch(() => undefined);
+    }
+    return target;
+  }
   if (modal.length === 0) {
     return arrowKey($, drawn, table, session.ringed, key);
   }
@@ -250,6 +259,8 @@ export const register: Register = on => {
   let table: string[][] = [];
   // The open popover's keys, as last drawn; empty while it is closed.
   let modal: string[] = [];
+  // The review's buttons, as last drawn; empty while it is closed.
+  let reviewRow: string[] = [];
   // Whether the pane draws the list, not the review or an opened issue, as last drawn.
   let listShown = false;
   // The snapshot the pane last drew from.
@@ -315,14 +326,14 @@ export const register: Register = on => {
     if ((modal.length > 0 && isSettingInput(session.ringed)) || session.ringed === SEARCH) {
       return next(e);
     }
-    moved(arrow($, modal, drawn, table, 'right'));
+    moved(arrow($, modal, drawn, table, 'right', reviewRow));
     return {};
   });
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'left' }, async ($, e, next) => {
     if ((modal.length > 0 && isSettingInput(session.ringed)) || session.ringed === SEARCH) {
       return next(e);
     }
-    moved(arrow($, modal, drawn, table, 'left'));
+    moved(arrow($, modal, drawn, table, 'left', reviewRow));
     return {};
   });
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'up' }, async ($, e, next) =>
@@ -357,6 +368,7 @@ export const register: Register = on => {
       const over = await takeover($, ui, shown, e.props.bodyColumns);
       listShown = !over;
       start = over?.start;
+      reviewRow = over?.row ?? [];
       if (over) {
         drawn = [];
         table = [];

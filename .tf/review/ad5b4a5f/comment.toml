@@ -1,0 +1,11 @@
+target = "pr"
+commit = "0e806889"
+level = 2
+comment = """
+Changed: The review site's mod tab has a third toggle, board, beside table and graph. It shows open and iceboxed issues as cards in five columns: Icebox, Waiting, Agent working, Pull request open, Riding a train, with an epic's sub-issues grouped under its name.
+Why: Iceboxed issues were hidden everywhere in the UI (#2689).
+Risk: I put the board under the mod tab's issue list rather than adding a tab, so your tab order stays as it is. The train column reads the system view's trains every few seconds while the board shows; an issue asking you for help sits in Waiting.
+Check: That a toggle on the issue list is where you wanted the board, and that the column split matches how you think of an issue's path.
+"""
+source = "issue #2689"
+created = 2026-12-10T19:55:58Z

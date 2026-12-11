@@ -3,7 +3,7 @@
  * appear while the page replayed a long session's transcript. The pane's list and the first review card draw within
  * 500 ms of load, however long the chat is (#2315). The pane is the `mod` tab, at `/mod/`, and the first card the `review` tab, at `/`,
  * so each is timed on its own load (#2182). It runs alone on its own runner (SUITE=budget), so other specs' load doesn't move
- * the number; tests/specs/twilight-factory/review/review-site-long-chat.test.ts checks the same page without a clock.
+ * the number; tests/specs/oversight/review/review-site-long-chat.test.ts checks the same page without a clock.
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';

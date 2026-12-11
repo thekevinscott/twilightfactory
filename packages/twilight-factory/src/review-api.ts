@@ -2,6 +2,7 @@ import { createReadStream } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import type { LoopReads } from './active-session.js';
+import { STREAM_RETRY_MS } from './session-chat.js';
 
 const IMAGE_TYPES: Record<string, string> = {
   png: 'image/png',
@@ -99,9 +100,19 @@ const answerWrite = async (reads: LoopReads | undefined, res: ServerResponse, ur
     json(res, found ? 200 : 404, { hashes, url: opened });
     return true;
   }
+  return answerLoopWrite(reads, res, url, top, rest);
+};
+
+// The writes that act on the loop's machines rather than on one issue or review.
+const answerLoopWrite = async (reads: LoopReads | undefined, res: ServerResponse, url: URL, top: string | undefined, rest: string[]) => {
   // POST `/release?sha=<sha>` is the pane's release button (#2252).
   if (top === 'release' && rest.length === 0 && reads?.release) {
     json(res, 200, await reads.release(url.searchParams.get('sha') ?? ''));
+    return true;
+  }
+  // POST `/train/start` is the system tab's "Start a train now" (#2732).
+  if (top === 'train' && rest.join('/') === 'start' && reads?.startTrain) {
+    json(res, 200, await reads.startTrain());
     return true;
   }
   return false;
@@ -112,7 +123,7 @@ const streamNotices = (notices: NonNullable<LoopReads['notices']>, req: Incoming
   const stop = notices(line => res.write(`data: ${line}\n\n`));
   req.on('close', stop);
   res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
-  res.flushHeaders();
+  res.write(`retry: ${STREAM_RETRY_MS}\n\n`);
 };
 
 // The review site's routes with a path in them. False when the URL is none of them.

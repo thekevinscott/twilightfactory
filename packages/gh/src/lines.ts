@@ -4,12 +4,15 @@ import { isWrite, type Sent } from './request-path.js';
 
 const lines = new Map<string, Bottleneck>();
 
+// Specs set this lower: a spec's writes and queries go to a local proxy, and a second between each was most of its time (#2748).
+const spacingMs = () => Number(process.env.TF_GITHUB_LINE_MS) || 1000;
+
 const line = (key: string) => {
   const existing = lines.get(key);
   if (existing) {
     return existing;
   }
-  const created = new Bottleneck({ maxConcurrent: 1, minTime: 1000 });
+  const created = new Bottleneck({ maxConcurrent: 1, minTime: spacingMs() });
   lines.set(key, created);
   return created;
 };
