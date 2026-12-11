@@ -1,0 +1,14 @@
+target = "commit"
+commit = "c908a430e"
+file = "packages/twilight-factory/src/core.ts"
+line = 120
+column = 1
+level = 3
+comment = """
+Changed: The system tab now shows the train break counts on main's card as soon as tf has read the trains' finished runs, instead of waiting for some machine to run.
+Why: This pull request's train failed the break-counts spec twice: the counts were read but the tab never asked again, because nothing ran after the read.
+Risk: I did not pin down why main passes without it; this pull request's issue copy changes the loop's startup timing, which likely removed the machine run the tab relied on. The same gap may remain for the running-train activity on the system tab.
+Check: That the break counts and running-train details show up on a fresh system tab without waiting a refresh.
+"""
+source = "pr #2769"
+created = 2026-12-11T03:37:33Z

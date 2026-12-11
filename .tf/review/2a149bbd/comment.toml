@@ -1,0 +1,11 @@
+target = "pr"
+commit = "05c4962b"
+level = 2
+comment = """
+Changed: `tf issue create` now searches the issues by similarity first and asks haiku whether one already covers the new one. On yes it files nothing, prints the similar issues and exits 1 until it is run again with `--confirm`.
+Why: Kevin asked for a duplicate check before filing (#2661).
+Risk: Three guesses: an issue counts as similar within a cosine distance of 0.4 of the five nearest, a failed search (no `uvx`, no copies) files without asking, and a failed haiku call shows the issues and asks. A threshold too tight lets duplicates through; too loose sends every filing to haiku. The first search downloads the plugin's model, so it can be slow.
+Check: Whether 0.4 fits the issues you see flagged, and whether `--confirm` is the confirmation you want.
+"""
+source = "issue #2661"
+created = 2026-12-11T00:20:34Z

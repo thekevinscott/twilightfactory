@@ -21,6 +21,7 @@ import { fetchRefs, git, hasRef, isAncestor, isFeeder, isTrain, lines, MAIN, mem
 import { regularTrainPulls } from './train-suspects.js';
 import { decided } from './machine-states.js';
 import { dropTrainAsk, trainAsked } from './train-ask.js';
+import { heldPulls } from './train-holder.js';
 
 // One tick of the train machine under merge = "train" (packages/state-machines/train/README.md).
 type GitHub = ReturnType<typeof gh.client>;
@@ -253,6 +254,12 @@ export const trainTick = async ({
       listed.map(({ number, headSha }) => ({ number, head: headSha })),
     ),
   );
+  // A newer pull request that would conflict with an older one that keeps conflicting waits for it, as one that
+  // conflicts with main does (#2844).
+  const held = await heldPulls(
+    cwd,
+    listed.map(({ number, headSha }) => ({ number, head: headSha, conflicting: conflicting.has(number) })),
+  );
   const feeders: Pull[] = await Promise.all(
     listed
       .filter(({ number }) => regular.has(number))
@@ -261,7 +268,7 @@ export const trainTick = async ({
         branch: head,
         head: headSha,
         merged: await isAncestor(cwd, headSha, MAIN),
-        conflicting: conflicting.has(number),
+        conflicting: conflicting.has(number) || held.has(number),
         waited: Date.now() - Number(await git(cwd, 'log', '-1', '--format=%ct', headSha)) * 1000,
       })),
   );
