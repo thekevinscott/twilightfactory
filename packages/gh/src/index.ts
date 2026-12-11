@@ -189,7 +189,6 @@ export * from './releases.js';
 export * from './jobs.js';
 export * from './test-run-watcher.js';
 export * from './train-run-watcher.js';
-export * from './finished-train-runs-watcher.js';
 export * from './fix-pull-requests.js';
 export * from './open-pull-requests.js';
 export * from './statuses.js';
