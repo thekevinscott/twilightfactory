@@ -1,0 +1,11 @@
+target = "pr"
+commit = "4d4a033d9"
+level = 3
+comment = """
+Changed: 19 spec files that only watch what tf sends GitHub and pushes now run tf's loop without a screen. The Claude Code specs and the other Pi-screen specs are unchanged.
+Why: Starting a screen costs about 1.8 s per test, and these 50 starts had no use for it (#2921).
+Risk: This is the first slice only. The 160 Claude Code starts and the Pi-screen specs that do check the screen still pay start-up, so the one-session-per-file half of #2921 is not done. The after timing on Actions is missing: `tf test` hit GitHub's rate limit. The before run of the same 19 files took 9m49s wall time, queue included.
+Check: That the train's run of these files is green and shorter than before.
+"""
+source = "issue #2921"
+created = 2026-12-11T02:16:39Z

@@ -1,0 +1,14 @@
+target = "file"
+commit = "24fb89ed"
+file = "packages/twilight-factory/src/yield-runs.ts"
+line = 13
+column = 1
+level = 3
+comment = """
+Changed: When tf cancels a low-priority run, it dispatches the workflow again with the inputs of the scheduled agent that dispatches it, or with none when no agent does.
+Why: #2816 asks for the run to go straight to the back of the queue, and GitHub's runs list doesn't carry a run's inputs.
+Risk: tf keeps no record of what it cancelled. If tf restarts while a cancelled run still shows as going, it cancels it again and dispatches a second run. A low-priority workflow no agent dispatches loses any inputs it was started with.
+Check: That flaky runs don't pile up after a tf restart.
+"""
+source = "issue #2816"
+created = 2026-12-10T23:34:09Z

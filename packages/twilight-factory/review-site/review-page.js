@@ -1,5 +1,5 @@
 import { card } from './card.js';
-import { done, order, step } from './deck.js';
+import { done, order, siblings, step } from './deck.js';
 import { expand } from './diff.js';
 import { mountIssueForm } from './issue-form.js';
 import { mountPane } from './pane-keys.js';
@@ -35,6 +35,8 @@ const drafts = new Map();
 // Sections opened in each card, as hash:section, so a redraw keeps them open.
 const opened = new Set();
 let showHidden = false;
+// The card's last HTML: a redraw that would not change it leaves the card's nodes in place.
+let drawn = null;
 
 // The URL's fragment names the card on screen (#1947).
 const fragment = () => decodeURIComponent(location.hash.slice(1));
@@ -56,12 +58,6 @@ const filters = () => {
   levels.replaceChildren(...(present.length === 0 ? [] : [levelButton('All', null)]), ...present.map(value => levelButton(`L${value}`, value)));
 };
 
-// Flags filed by one issue's or pull request's agent ride that one pull request, whatever their level.
-const siblings = review =>
-  /^(?:issue|pr) #\d+$/.test(review.source ?? '') && !done(review)
-    ? all.filter(other => other.source === review.source && !done(other)).map(other => other.hash)
-    : [];
-
 const show = () => {
   shown = reviews[index]?.hash ?? null;
   filters();
@@ -72,17 +68,22 @@ const show = () => {
   forward.disabled = index >= reviews.length - 1;
   if (reviews.length === 0) {
     main.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: NONE }));
+    drawn = null;
     return;
   }
   const review = reviews[index];
-  main.innerHTML = card(review, diffs.get(review.hash), merges.get(review.hash), pullRequests.get(review.hash), {
+  const html = card(review, diffs.get(review.hash), merges.get(review.hash), pullRequests.get(review.hash), {
     full: full.has(review.hash),
     draft: drafts.get(review.hash),
     showHidden,
     evidence: opened.has(`${review.hash}:evidence`),
     pullRequest: opened.has(`${review.hash}:pull-request`),
-    siblings: siblings(review),
+    siblings: siblings(all, review),
   });
+  if (html !== drawn) {
+    drawn = html;
+    main.innerHTML = html;
+  }
   for (const file of main.querySelectorAll('details.diff')) {
     if (folded.has(`${review.hash}:${file.querySelector('summary').dataset.file}`)) {
       file.open = false;
