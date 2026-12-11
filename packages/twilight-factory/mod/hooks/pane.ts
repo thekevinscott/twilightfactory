@@ -82,6 +82,10 @@ export const session = {
   redraws: 0,
   // Whether the list draws the command bar under its rows.
   bar: false,
+  // What the pane last drew over its list, and whether it drew the search field. Escape and the arrows decide from these,
+  // since a $ read can spend a key's 50 ms on a loaded runner and send the key on to the prompt (#1977, #3369).
+  over: undefined as 'review' | 'issue' | 'menu' | 'settings' | 'scheduled' | undefined,
+  searching: false,
   // The rows and controls whose action is under way, by key (busy.ts).
   busy: new Set<string>(),
   // The agents tf asked for whose task is still on its way from GitHub, by name: the row shows them from the ask (#1334).
