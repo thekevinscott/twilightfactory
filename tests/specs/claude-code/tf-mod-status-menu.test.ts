@@ -89,10 +89,32 @@ test('Esc closes the status row menu without a dispatch, and the ring goes back 
   expect(requestLog(log).filter(isDispatch)).toEqual([]);
 });
 
+const SETTINGS = 'auto-pickup';
+
+// Up then Enter 1 ms behind it, until either opened the menu or the settings. Claude Code reads keys that reach it in one
+// read as neither key, so a pair that opened nothing is typed again.
+const upThenEnter = async (term: ReturnType<typeof startClaude>) => {
+  const opened = () => term.getByText('trigger plain run').cells.length > 0 || term.getByText(SETTINGS).cells.length > 0;
+  for (let tries = 0; tries < 5 && !opened(); tries += 1) {
+    term.write('\x1b[A');
+    term.write('\r', 1);
+    await vi
+      .waitFor(
+        () => {
+          if (!opened()) {
+            throw new Error('not yet');
+          }
+        },
+        { timeout: 3000 },
+      )
+      .catch(() => undefined);
+  }
+};
+
 /**
- * Enter typed a few ms behind the Up that rings the status opens its menu on a loaded runner. Starved of CPU, the mod's
- * Up hook missed its 50 ms, Claude Code moved the ring itself onto ⚙ at the end of the status row, and the Enter
- * opened the settings instead (#2782, #2855).
+ * Enter typed a few ms behind the Up that rings the status opens its menu on a loaded runner. Keys that reach Claude
+ * Code at once raise no hook in the mod, so Claude Code moved the ring itself, from #91 back onto ⚙ at the end of the
+ * status row, and the Enter opened the settings instead (#2782, #2855).
  */
 test('Enter right after the Up that rings the status opens its menu', async ({ terminal }) => {
   const { log } = await proxyRequests();
@@ -107,7 +129,7 @@ test('Enter right after the Up that rings the status opens its menu', async ({ t
   term.write('\x18');
   term.write('\t');
   await until(holdsFocus(term, '#91 Open and in review'));
-  term.write('\x1b[A');
-  term.write('\r', 1);
-  await expectTerminal(term.getByText('trigger plain run')).toBeVisible({ timeout: 15_000 });
+  await upThenEnter(term);
+  await expectTerminal(term.getByText(SETTINGS)).notToBeVisible();
+  await expectTerminal(term.getByText('trigger plain run')).toBeVisible();
 }, 90_000);
