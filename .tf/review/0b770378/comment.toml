@@ -1,0 +1,14 @@
+target = "file"
+commit = "69c8352be"
+file = "packages/twilight-factory/src/system-agent.ts"
+line = 55
+column = 1
+level = 2
+comment = """
+Changed: A failed split's card no longer says its culprit's agent "pushed a fix". Once the fix is pushed, the split leaves the system tab, as #2867 made it.
+Why: #2870 asked for that line, but #2867 landed first and removes the card in that same case, so the train failed.
+Risk: I kept #2867's design over the part of #2870 that wanted the card kept. If you want the split shown until it closes, #2867's spec has to change.
+Check: That a split leaving the tab after its culprit pushes is what you want.
+"""
+source = "pr #2889"
+created = 2026-12-11T14:45:18Z

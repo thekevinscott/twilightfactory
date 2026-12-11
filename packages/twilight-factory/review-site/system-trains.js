@@ -1,6 +1,7 @@
 import { escapeHtml } from '/html.js';
 import { countdown } from './countdown.js';
 import { placeInLine } from './place-in-line.js';
+import { agentLine } from './system-agent.js';
 import { link, numbered, span } from './system-html.js';
 
 // The system tab's train cards: each lane, its lineage, and the splits drawn inside the train they came from (#2941).
@@ -82,7 +83,7 @@ const lineageOf = ({ origin, chain, leftOut, tree }, byBranch) => {
 // It links the running job, else the run (#2724), and counts down to when the run should end (#2952). The trains
 // split from it draw inside it (#2941). One waiting for a runner shows its place in line (#3256).
 const lane = (byBranch, nested, ridersOf) => {
-  const draw = ({ branch, number, url, state, doing, runUrl, failures, due, riders, lineage, place }) => {
+  const draw = ({ branch, number, url, state, doing, runUrl, failures, due, riders, agent, lineage, place }) => {
     const shown = span('state', doing ?? state);
     const run = runUrl ? link(runUrl, shown, 'run') : `<span class="run">${shown}</span>`;
     const waits = place ? placeInLine({ ...place, label: 'trains waiting for a runner' }) : '';
@@ -92,7 +93,7 @@ const lane = (byBranch, nested, ridersOf) => {
     const from = lineage ? lineageOf(lineage, byBranch) : '';
     const inside = nested.get(number) ?? [];
     const splits = inside.length > 0 ? `<div class="splits">${inside.map(draw).join('')}</div>` : '';
-    return `<section class="lane" data-branch="${escapeHtml(branch)}" data-pull="${number}" data-state="${escapeHtml(state)}"><header>${header}</header>${from}${body}${splits}</section>`;
+    return `<section class="lane" data-branch="${escapeHtml(branch)}" data-pull="${number}" data-state="${escapeHtml(state)}"><header>${header}</header>${from}${agentLine(agent)}${body}${splits}</section>`;
   };
   return draw;
 };

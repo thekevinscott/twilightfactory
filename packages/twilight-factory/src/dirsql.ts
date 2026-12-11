@@ -29,10 +29,10 @@ const ANCHORS = [
   '.worktrees',
   'agents',
   '.tf/review',
-  '.tf/runs',
   path.join(SETTINGS_DIR, 'trains'),
   path.join(SETTINGS_DIR, 'issues'),
   path.join(SETTINGS_DIR, 'pull-requests'),
+  path.join(SETTINGS_DIR, 'runs'),
 ];
 
 const open = new Map<string, DirSQL>();

@@ -1,0 +1,11 @@
+target = "pr"
+commit = "327839103"
+level = 3
+comment = """
+Changed: Nothing in tf. This pull request's failed train is put down to a flaky pane spec, and it goes back on a train after merging main (dc34ce32).
+Why: Its train failed in pane-blocked-nesting and review-server-restart, which test the review site's pane. This pull request only changes the train README, one train spec and a flag. On Actions at the merged head (run 48808949562), review-server-restart and this pull request's spec passed, while pane-blocked-nesting failed again in a different test, waiting 15 seconds for the page's first pane read.
+Risk: If the pane failure is real rather than timing, this pull request can be named culprit again for something it doesn't touch.
+Check: That pane-blocked-nesting's 15-second page waits hold on main (#2903, #2884).
+"""
+source = "pr #3283"
+created = 2026-12-11T15:05:03Z
