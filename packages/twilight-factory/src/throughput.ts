@@ -44,7 +44,7 @@ export interface Failure {
 
 const git = async (cwd: string, args: string[]) => (await promisify(execFile)('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })).stdout;
 
-const parse = (chunk: string): Merge & { train: [string, string] | undefined; branch: string } => {
+const parse = (chunk: string): Merge & { train: [string, string] | undefined; branch: string; parents: string[] } => {
   const [header = '', ...rest] = chunk.trim().split('\n');
   const [sha = '', at = '', subject = '', parents = ''] = header.split('\t');
   const stat = rest.join(' ');
@@ -58,6 +58,7 @@ const parse = (chunk: string): Merge & { train: [string, string] | undefined; br
     lines: count('insertion') + count('deletion'),
     branch,
     train: isTrainBranch(branch) ? (parents.split(' ') as [string, string]) : undefined,
+    parents: parents.split(' '),
   };
 };
 
@@ -90,6 +91,16 @@ const failuresOf = (trains: Train[]) => {
     .toSorted((a, b) => a.at.localeCompare(b.at) || a.train.localeCompare(b.train));
 };
 
+// Older fix trains merged a rider as `Fix train: pull request #N`, with no branch, so its issue comes from the branch it merged (#3208).
+const riderIssue = async (cwd: string, [base, tip]: string[]) => {
+  if (!(base && tip)) {
+    return null;
+  }
+  const refs = await git(cwd, ['for-each-ref', `--points-at=${tip}`, '--format=%(refname:lstrip=-1)', 'refs/heads/issue-*', 'refs/remotes/*/issue-*']);
+  const subjects = refs.trim() ? refs : await git(cwd, ['log', '--format=%s', `${base}..${tip}`]);
+  return Number(subjects.match(/(?:^|into )issue-(?<number>\d+)$/m)?.groups?.number) || null;
+};
+
 const median = (values: number[]) => {
   if (values.length === 0) {
     return null;
@@ -114,9 +125,14 @@ export const throughput = async (cwd: string, since: string) => {
   const landed = await read([`--since=${from}`, ...range]);
   const merges: Merge[] = [];
   const trains: Train[] = [];
-  for (const { train, branch, ...merge } of landed) {
+  for (const { train, branch, parents: _, ...merge } of landed) {
     const riders = train ? await read(['--first-parent', '--merges', `${train[0]}..${train[1]}`]) : [];
-    merges.push(...(riders.length > 0 ? riders.map(({ train: _, branch: __, ...rider }) => Object.assign(rider, { at: merge.at })) : [merge]));
+    const landedRiders = await Promise.all(
+      riders.map(async ({ train: _train, branch: _branch, parents, ...rider }) =>
+        Object.assign(rider, { at: merge.at, issue: rider.issue ?? (await riderIssue(cwd, parents)) }),
+      ),
+    );
+    merges.push(...(landedRiders.length > 0 ? landedRiders : [merge]));
     if (train) {
       trains.push({ at: merge.at, branch, pullRequest: merge.pullRequest, pullRequests: riders.length });
     }

@@ -141,3 +141,42 @@ test('tf throughput counts the issue of a pull request a fix train lands', async
   expect(report.days).toMatchObject([{ day: '2026-12-07', merges: 1, issues: 1, lines: 1 }]);
   expect(report.merges.map(({ pullRequest, issue }: { pullRequest: number; issue?: number }) => [pullRequest, issue])).toEqual([[7, 5]]);
 });
+
+/**
+ * Older fix trains merged each pull request as `Fix train: pull request #N`, with no branch in the subject. Throughput
+ * still counts its issue: from the `issue-<N>` branch that points at the merged commit, or, once that branch is gone, from
+ * a merge on it into `issue-<N>`, read from git alone (#3208).
+ */
+test('tf throughput counts the issue of a rider whose subject names no branch', async () => {
+  const cwd = gitRepo();
+  const at = '2026-12-07T10:00:00Z';
+  const env = { ...process.env, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at };
+  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, env, stdio: 'ignore' });
+  for (const branch of ['issue-5', 'issue-6']) {
+    git('checkout', '-q', '-b', branch, 'main');
+    writeFileSync(path.join(cwd, `${branch}.txt`), 'line\n');
+    git('add', '.');
+    git('commit', '-q', '-m', branch);
+  }
+  git('checkout', '-q', 'main');
+  writeFileSync(path.join(cwd, 'main.txt'), 'line\n');
+  git('add', '.');
+  git('commit', '-q', '-m', 'main moves');
+  git('checkout', '-q', 'issue-6');
+  git('merge', '-q', '--no-ff', '-m', 'Merge origin/main into issue-6', 'main');
+  git('checkout', '-q', '-b', 'train-fix-42', 'main');
+  git('merge', '-q', '--no-ff', '-m', 'Fix train: pull request #7', 'issue-5');
+  git('merge', '-q', '--no-ff', '-m', 'Fix train: pull request #8', 'issue-6');
+  git('checkout', '-q', 'main');
+  git('merge', '-q', '--no-ff', '-m', 'Merge pull request #43 from thekevinbot/train-fix-42', 'train-fix-42');
+  git('branch', '-q', '-D', 'issue-6');
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+
+  const report = JSON.parse(await throughput(cwd, '--since', '2026-12-07', '--json'));
+
+  expect(report.days).toMatchObject([{ day: '2026-12-07', merges: 2, issues: 2 }]);
+  expect(report.merges.map(({ pullRequest, issue }: { pullRequest: number; issue?: number }) => [pullRequest, issue])).toEqual([
+    [7, 5],
+    [8, 6],
+  ]);
+});
