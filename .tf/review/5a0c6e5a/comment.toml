@@ -1,0 +1,11 @@
+target = "pr"
+commit = "2da3d691"
+level = 0
+comment = """
+Changed: When a train, main's tests or a pull request's tests start while the flaky run tf dispatched is going, tf cancels the flaky run, then dispatches it again once CI has been quiet 30 minutes, without waiting a day. The agent's state file now also holds the ID of the run tf cancelled.
+Why: #2644, the design you confirmed there: tf is the priority layer, since GitHub Actions has no run priority.
+Risk: It changes the scheduled machine and adds one field to an approved state file. The field is what keeps a run cancelled by someone else, or ended by a job timeout, from being requeued forever; if it is lost, that run is read like any finished run instead.
+Check: That a train starting mid-run cancels the flaky run, and that one flaky run lands each day after the requeue.
+"""
+source = "issue #2644"
+created = 2026-12-10T19:58:49Z

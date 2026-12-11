@@ -1,0 +1,14 @@
+target = "file"
+commit = "a77a40eab"
+file = "packages/twilight-factory/src/system-view.ts"
+line = 109
+column = 1
+level = 3
+comment = """
+Changed: The System tab's main card shows tf throughput's table for the last seven days, newest day first, and the main column widens to fit it.
+Why: #2826 asks for tf throughput's numbers on the tab, read the same way and from one source (#1646).
+Risk: The tab reads git's merge log again on every poll, every 3 seconds, with one extra git read per train landed that week. Nothing is cached, to keep no stored state; on a busy week that is a few dozen git calls per poll.
+Check: That the System tab stays quick to load on this repo.
+"""
+source = "issue #2826"
+created = 2026-12-10T23:47:11Z

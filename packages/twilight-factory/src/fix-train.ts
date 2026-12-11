@@ -137,12 +137,13 @@ export const identity = async (cwd: string) =>
     ? []
     : ['-c', 'user.name=twilight factory', '-c', 'user.email=tf@localhost'];
 
-// Rebuilds the branch from main with each pull request's head; one that conflicts is left out. Returns the branch.
-// An open fix train passes its own branch, so it keeps its pull request when its lowest member leaves (#2230).
-export const buildFixTrain = async (cwd: string, pulls: number[], branch: string): Promise<string> => {
+// Rebuilds the branch from main with each pull request's head; one that conflicts is left out. Returns the ones merged,
+// its members (#2721). An open fix train passes its own branch, so it keeps its pull request when its lowest member leaves (#2230).
+export const buildFixTrain = async (cwd: string, pulls: number[], branch: string): Promise<number[]> => {
   const main = await fetchBranch(cwd, 'main');
   const dir = await mkdtemp(path.join(tmpdir(), `tf-${branch}-`));
   await git(cwd, 'worktree', 'add', '-q', '--detach', dir, main);
+  const members: number[] = [];
   try {
     const as = await identity(dir);
     for (const pull of ascending(pulls)) {
@@ -151,12 +152,14 @@ export const buildFixTrain = async (cwd: string, pulls: number[], branch: string
         () => true,
         () => false,
       );
-      if (!merged) {
+      if (merged) {
+        members.push(pull);
+      } else {
         await git(dir, 'merge', '--abort').catch(() => undefined);
       }
     }
     await git(dir, 'push', '-q', '--force', 'origin', `HEAD:refs/heads/${branch}`);
-    return branch;
+    return members;
   } finally {
     await git(cwd, 'worktree', 'remove', '--force', dir);
   }
@@ -187,12 +190,26 @@ const relistFixTrain = async (github: GitHub, repo: string, branch: string, body
   return open.length > 0;
 };
 
-// Opens the branch's pull request into main with auto-merge on. Returns whether the branch has an open pull request.
-export const openFixTrain = async (github: GitHub, repo: string, branch: string, pulls: number[], why = 'split from a failed train') => {
-  const list = ascending(pulls)
+const whyOf = (branch: string) => {
+  if (branch.startsWith('fork-')) {
+    return 'forked off the train';
+  }
+  return /^train-\d+$/.test(branch) ? 'started while another train was testing' : 'split from a failed train';
+};
+
+const fixTrainBody = (branch: string, members: number[]) =>
+  `A train: main with these pull requests, ${whyOf(branch)}.\n\n${ascending(members)
     .map(pull => `- #${pull}`)
-    .join('\n');
-  const body = `A train: main with these pull requests, ${why}.\n\n${list}`;
+    .join('\n')}`;
+
+// A rebuild's pull request names the members it merged, not the ones it was asked for (#2721).
+export const relistRebuilt = async (github: GitHub, repo: string, number: number, branch: string, members: number[]) =>
+  gh.updatePullRequestBody(github, repo, number, fixTrainBody(branch, members));
+
+// Opens the branch's pull request into main with auto-merge on, listing the members its build merged (#2721). Returns
+// whether the branch has an open pull request.
+export const openFixTrain = async (github: GitHub, repo: string, branch: string, members: number[]) => {
+  const body = fixTrainBody(branch, members);
   const opened = await gh.openPullRequest(github, repo, { head: branch, base: 'main', title: trainTitle(branch), body }).catch((error: { status?: number }) => {
     if (error.status === 422) {
       return null;
@@ -210,17 +227,8 @@ export const NO_PULL_REQUEST = 'a fix train has no pull request';
 
 // Builds and opens a fix train. Returns whether its pull request is open, which starts its run. A branch left with
 // none is deleted: its members would stay suspects with no run to clear them (#2389).
-export const startFixTrain = async (
-  cwd: string,
-  github: GitHub,
-  repo: string,
-  branch: string,
-  pulls: number[],
-  onError: (error: Error) => void,
-  why?: string,
-) => {
-  await buildFixTrain(cwd, pulls, branch);
-  if (await openFixTrain(github, repo, branch, pulls, why)) {
+export const startFixTrain = async (cwd: string, github: GitHub, repo: string, branch: string, pulls: number[], onError: (error: Error) => void) => {
+  if (await openFixTrain(github, repo, branch, await buildFixTrain(cwd, pulls, branch))) {
     return true;
   }
   await git(cwd, 'push', '-q', 'origin', '--delete', branch);

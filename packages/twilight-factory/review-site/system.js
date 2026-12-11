@@ -52,21 +52,66 @@ const lane = ({ branch, number, url, state, doing, runUrl, failures, riders }) =
   return `<section class="lane" data-branch="${escapeHtml(branch)}" data-pull="${number}" data-state="${escapeHtml(state)}"><header>${header}</header>${body}</section>`;
 };
 
+// As `tf throughput` prints a gap.
+const gap = minutes => {
+  if (minutes === null) {
+    return '-';
+  }
+  return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, '0')}m`;
+};
+
+const KINDS = ['merges', 'issues', 'lines', 'gap'];
+
+const th = text => `<th>${text}</th>`;
+
+// What `tf throughput` prints, newest day first (#2826).
+const throughputTable = days => {
+  if (!days || days.length === 0) {
+    return '';
+  }
+  const header = ['day', ...KINDS].map(th).join('');
+  const row = day => {
+    const values = [day.merges, day.issues, day.lines, gap(day.medianGapMinutes)];
+    const counts = KINDS.map((kind, index) => `<td data-kind="${kind}">${escapeHtml(String(values[index]))}</td>`).join('');
+    return `<tr data-day="${escapeHtml(day.day)}"><td>${escapeHtml(day.day.slice(5))}</td>${counts}</tr>`;
+  };
+  return `<table class="throughput"><tr>${header}</tr>${days.toReversed().map(row).join('')}</table>`;
+};
+
 // Main's state as tf's pane shows it (#2408); under trains that is always passing (#1924).
-const mainCard = main => {
+const mainCard = (main, days) => {
   const health = main ? `<p>${span('health', main.label)}</p>` : '';
   const tone = main?.tone ? ` data-tone="${escapeHtml(main.tone)}"` : '';
-  return `<section class="main"${tone}><h2>main</h2>${health}</section>`;
+  return `<section class="main"${tone}><h2>main</h2>${health}${throughputTable(days)}</section>`;
+};
+
+// The system view's reason for a pull request no train holds yet.
+const WAITING = 'waiting for the next train';
+const RUNNERS_FULL = 'The runners are full: it starts once they have room.';
+
+// Starts a train at once for the waiting pull requests, as tf does on its own after 30 minutes (#2732).
+const startTrain = (apart, { asked = false, runnersFull = false } = {}) => {
+  const waiting = apart.filter(({ reason }) => reason === WAITING).length;
+  let why = runnersFull ? RUNNERS_FULL : '';
+  if (waiting === 0) {
+    why = 'No pull request is waiting for a train.';
+  } else if (asked) {
+    why = runnersFull ? `Asked. ${RUNNERS_FULL}` : 'Asked. The train is starting.';
+  }
+  const disabled = waiting === 0 || asked ? ' disabled' : '';
+  const line = why ? `<p class="why">${escapeHtml(why)}</p>` : '';
+  return `<section class="ask-train"><button type="button" class="start-train"${disabled}>Start a train now</button>${line}</section>`;
 };
 
 // Columns are placed by the stylesheet: queued, trains, main left to right (#2210).
-export const systemView = ({ lanes, apart, main }) => {
+export const systemView = ({ lanes, apart, nextTrain, main, throughput }) => {
   const trains = lanes.length > 0 ? lanes.map(lane).join('') : empty(NO_TRAIN);
-  const shown = [`<div class="trains">${trains}</div>`];
+  const queue = [startTrain(apart, nextTrain)];
   if (apart.length > 0) {
-    shown.push(`<section class="apart" aria-label="Queued">${cells(apart)}</section>`);
+    queue.push(`<section class="apart" aria-label="Queued">${cells(apart)}</section>`);
   }
-  shown.push(mainCard(main));
+  const shown = [`<div class="trains">${trains}</div>`, `<div class="queue">${queue.join('')}</div>`];
+  shown.push(mainCard(main, throughput));
   return shown.join('');
 };
 
@@ -196,6 +241,22 @@ export const mountSystem = (view, { pollMs = 3000 } = {}) => {
       }
     }
   };
+  main.addEventListener('click', async event => {
+    const button = event.target.closest('button.start-train');
+    if (!button || button.disabled) {
+      return;
+    }
+    button.disabled = true;
+    const answer = await fetch('/api/train/start', { method: 'POST' }).catch(() => undefined);
+    if (!answer?.ok) {
+      const body = await answer?.json().catch(() => ({}));
+      button.disabled = false;
+      const why = body?.error ?? `the loop answered ${answer?.status ?? 'nothing'}`;
+      button.after(Object.assign(document.createElement('p'), { className: 'why', textContent: `Couldn't ask: ${why}` }));
+      return;
+    }
+    await load().catch(error => show(error.message));
+  });
   const poll = () =>
     load()
       .catch(error => show(error.message))
