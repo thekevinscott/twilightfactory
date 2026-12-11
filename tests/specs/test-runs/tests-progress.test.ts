@@ -145,3 +145,36 @@ describe('The tests job reports its progress as a check run (#1025)', () => {
     expect(step.env?.GITHUB_TOKEN).toMatch(/^\$\{\{ github\.token \}\}$/);
   });
 });
+
+/**
+ * A train's run posts its progress where tf looks for it, on the train's head, and each failure carries its first
+ * message line, so the system tab can show what failed while the run goes on (#2725).
+ */
+describe("A train's progress lands on its head, with each failure's message (#2725)", () => {
+  /** train-tests.yml runs on pull_request, whose GITHUB_SHA is GitHub's merge commit; tf reads the train's head. */
+  test('The poster posts on PROGRESS_SHA when set, and train-tests.yml sets it to the pull request head', async () => {
+    const { calls, fetch } = recorder();
+    const poster = createPoster({ env: { ...env, PROGRESS_SHA: 'head456' }, fetch, log: () => undefined, now: () => 0 });
+    await poster.update(progress(0, 10));
+    expect(calls[0]?.body.head_sha).toBe('head456');
+
+    const workflow = parse(readFileSync(new URL('../../../.github/workflows/train-tests.yml', import.meta.url), 'utf8'));
+    const step = workflow.jobs.tests.steps.find((each: { name?: string }) => each.name === 'Specs');
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: the workflow's own expression, as written in the YAML.
+    expect(step.env?.PROGRESS_SHA).toBe('${{ github.event.pull_request.head.sha }}');
+  });
+
+  /** The failure's first message line goes under its name, indented, so the summary still reads one name per line. */
+  test("The reporter writes a failed test's first message line under its name", () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'tests-progress-')), 'progress.json');
+    const reporter = new ProgressReporter(file);
+    const failing = {
+      type: 'test',
+      fullName: 'a > fails',
+      result: () => ({ state: 'failed', errors: [{ message: 'expected 1 to be 2\n\n- Expected\n+ Received', name: 'AssertionError' }] }),
+    };
+    reporter.onTestModuleCollected({ children: { allTests: () => [failing].values() } } as never);
+    reporter.onTestCaseResult(failing as never);
+    expect(JSON.parse(readFileSync(file, 'utf8')).failed).toEqual(['a > fails\n  AssertionError: expected 1 to be 2']);
+  });
+});
