@@ -1,0 +1,11 @@
+target = "pr"
+commit = "68f899b9c"
+level = 3
+comment = """
+Changed: Nothing in this pull request; its train failed on a spec it does not touch, so it rides again unchanged.
+Why: The failing spec, the System tab's train-break counts (#2817), fails on main itself: it landed in a train built before the System tab began streaming (#2536), and the streamed view never carries the counts. This pull request only changes the queue's CSS (#2882), and tf test shows the same failure on its head.
+Risk: Per the rules, a pull request doesn't fix main. Until main's fixer lands, every train with this pull request fails the same spec.
+Check: That main's fixer for the break counts lands, then this pull request's next train passes.
+"""
+source = "pr #2891"
+created = 2026-12-11T03:56:06Z
