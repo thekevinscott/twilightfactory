@@ -1,0 +1,11 @@
+target = "pr"
+commit = "d47fb211"
+level = 3
+comment = """
+Changed: The flake counts show in tf throughput only. The review site's analytics tab does not show them yet.
+Why: The charts they belong in come with #3214, which hasn't landed, and the loop would have to read every flaky run's job logs each time the tab loads.
+Risk: Half of the issue is left for later. Once #3214 lands, someone has to wire the counts into its charts.
+Check: Whether to file that follow-up once #3214 lands.
+"""
+source = "issue #3216"
+created = 2026-12-11T12:18:51Z

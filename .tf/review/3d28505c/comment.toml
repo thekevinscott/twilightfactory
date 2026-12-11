@@ -1,0 +1,14 @@
+target = "file"
+commit = "b99d3f301"
+file = "packages/twilight-factory/review-site/system-main.js"
+line = 4
+column = 1
+level = 2
+comment = """
+Changed: Main on the System tab is now only the green or red line. Its word, such as passing, survives only as a screen-reader label, and the 24-hour train counts are gone from the tab but still in the site's system answer.
+Why: You asked for main to be the bar alone, with no text and no counts (#3232).
+Risk: Keeping the word as a hidden label and the counts in the answer were my calls, so specs could still check them. Nothing on screen shows the counts now.
+Check: Whether the 24-hour counts should show somewhere else, or be dropped entirely.
+"""
+source = "issue #3232"
+created = 2026-12-11T12:21:05Z
