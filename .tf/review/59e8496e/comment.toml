@@ -1,0 +1,11 @@
+target = "pr"
+commit = "61e0cab23"
+level = 3
+comment = """
+Changed: When filling the issue copy fails on a GitHub error, tf shows nothing and tries again in 10 minutes, or at the reset after a rate limit, picking up from the newest issue and comment on disk.
+Why: The copy is only for SQL and no machine reads it (#2659), so a failed read should not put a warning on the pane (#2693).
+Risk: A read that keeps failing, such as a missing permission, fails quietly, and the copy stays behind without anyone seeing it.
+Check: That the copy's newest issue matches GitHub's after tf has run a while.
+"""
+source = "issue #2693"
+created = 2026-12-10T21:47:45Z
