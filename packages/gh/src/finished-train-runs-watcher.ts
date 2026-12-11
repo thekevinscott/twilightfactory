@@ -42,14 +42,16 @@ export interface FinishedTrainRuns {
   stop: () => void;
 }
 
-// Watches only once something asks, so a loop whose system tab is never open sends nothing for it.
-export const finishedTrainRuns = (events: GH): FinishedTrainRuns => {
+// Watches only once something asks, so a loop whose system tab is never open sends nothing for it. `onChange` hears
+// each new list, so an open system tab can read it without waiting for a machine to run.
+export const finishedTrainRuns = (events: GH, onChange: () => void = () => undefined): FinishedTrainRuns => {
   let known: FinishedTrainRun[] | undefined;
   let stop: (() => void) | undefined;
   return {
     list: () => {
       stop ??= events.on('train_runs.finished', ({ data }) => {
         known = data;
+        onChange();
       });
       return known;
     },

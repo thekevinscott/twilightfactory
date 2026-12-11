@@ -20,6 +20,13 @@ export const onRan = (listener: () => void) => {
   };
 };
 
+// Tells the listeners something they show changed outside any machine's run, such as the trains' finished runs.
+export const ran = () => {
+  for (const listener of ranListeners) {
+    listener();
+  }
+};
+
 // One machine's rerun. An event only says "rerun": the machine still reads every input fresh, so a missed or doubled
 // event changes nothing. Reruns never overlap; events during a run fold into one more run after it.
 export const entity = (run: () => Promise<void>) => {
@@ -38,9 +45,7 @@ export const entity = (run: () => Promise<void>) => {
     }
     running = loop().finally(() => {
       running = undefined;
-      for (const listener of ranListeners) {
-        listener();
-      }
+      ran();
     });
     return running;
   };
