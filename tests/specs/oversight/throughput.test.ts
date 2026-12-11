@@ -1,10 +1,13 @@
 /**
- * `tf throughput` is read from the merges on `main` alone, so it needs no stored state and no GitHub (#1646). The one
- * exception is when each issue opened, which it reads from the copy of the issues tf's loop keeps on disk (#3210).
+ * `tf throughput` is read from the merges on `main` alone, so it needs no stored state and no GitHub (#1646). The
+ * exceptions are when each issue opened, which it reads from the copy of the issues tf's loop keeps on disk (#3210),
+ * and the time `main` spends failing, which comes from its tests runs through the loop (#3218).
  */
 import { execFile, execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
 
@@ -170,6 +173,57 @@ test('tf throughput counts the issue of a pull request a fix train lands', async
   expect(report.days).toMatchObject([{ day: '2026-12-07', merges: 1, issues: 1, lines: 1 }]);
   expect(report.merges.map(({ pullRequest, issue }: { pullRequest: number; issue?: number }) => [pullRequest, issue])).toEqual([[7, 5]]);
 });
+
+// A tests run on main, as GitHub lists it: `at` is when it finished.
+const run = (id: number, conclusion: string, at: string) => ({
+  id,
+  status: 'completed',
+  conclusion,
+  created_at: at,
+  updated_at: at,
+  head_sha: `${id}`.padStart(40, '0'),
+  display_title: 'Tests (plain)',
+  html_url: `https://github.com/thekevinscott/twilightfactory/actions/runs/${id}`,
+});
+
+/**
+ * Main is failing from its first failed tests run to the next passing one (#3218). Throughput reads those runs from the
+ * loop and counts the minutes main spent failing on each day, splitting a spell at midnight, and lists each spell. A
+ * day main failed on with no merges still shows.
+ */
+test('tf throughput counts the time main spends failing per day', async () => {
+  const fixture = mkdtempSync(path.join(tmpdir(), 'tf-failing-'));
+  cpSync(fileURLToPath(new URL('../../fixtures/chat-context/repo', import.meta.url)), fixture, { recursive: true });
+  writeFileSync(
+    path.join(fixture, 'api.github.com/repos/thekevinscott/twilightfactory/actions/workflows/tests.yml/runs.json'),
+    JSON.stringify({
+      total_count: 6,
+      workflow_runs: [
+        run(6, 'success', '2026-12-08T01:30:00Z'),
+        run(5, 'failure', '2026-12-07T23:00:00Z'),
+        run(4, 'success', '2026-12-07T13:20:00Z'),
+        run(3, 'failure', '2026-12-07T12:20:00Z'),
+        run(2, 'failure', '2026-12-07T11:00:00Z'),
+        run(1, 'success', '2026-12-07T09:00:00Z'),
+      ],
+    }),
+  );
+  const cwd = gitRepo();
+  merged(cwd, 'issue-5', 7, 10, '2026-12-07T10:00:00Z');
+  const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture), GH_TOKEN: 'gho_throughput', TZ: 'UTC' });
+
+  const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'throughput', '--since', '2026-12-07', '--json'], { cwd, env, encoding: 'utf8' });
+  const report = JSON.parse(stdout);
+
+  expect(report.days).toMatchObject([
+    { day: '2026-12-07', merges: 1, failingMinutes: 200 },
+    { day: '2026-12-08', merges: 0, failingMinutes: 90 },
+  ]);
+  expect(report.failing).toEqual([
+    { from: '2026-12-07T11:00:00Z', to: '2026-12-07T13:20:00Z', minutes: 140 },
+    { from: '2026-12-07T23:00:00Z', to: '2026-12-08T01:30:00Z', minutes: 150 },
+  ]);
+}, 60_000);
 
 /**
  * Days run midnight to midnight in the machine's own time zone, not UTC: a merge at 9pm in New York on the 10th

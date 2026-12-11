@@ -240,6 +240,10 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   }
   addMachine(readsAt, reads?.machine);
   addIssues(readsAt, reads);
+  const failing = reads?.failing;
+  if (failing) {
+    readsAt.set('/failing', async url => ({ failing: await failing(url.searchParams.get('since') ?? '') }));
+  }
   const param = (url: URL, name: string) => url.searchParams.get(name) ?? '';
   const prompt = reads?.prompt;
   const agentPrompt = reads?.agentPrompt;
@@ -353,7 +357,7 @@ export const fromLoop = async (
   pathname:
     | `/${'state' | 'status' | 'settings' | 'pane' | 'openings' | 'bug-issues'}`
     | `/agents${string}`
-    | `/${'state' | 'pane' | 'issue' | 'issues' | 'prompt' | 'settings'}?${string}`,
+    | `/${'state' | 'pane' | 'issue' | 'issues' | 'prompt' | 'settings' | 'failing'}?${string}`,
   method: 'GET' | 'POST' = 'GET',
 ) => {
   const answer = await askLoop(await githubRepo(cwd), method, pathname).catch(() => undefined);
