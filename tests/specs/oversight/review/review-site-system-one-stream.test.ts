@@ -65,7 +65,7 @@ test('The system tab follows /api/machines and asks for no second stream', async
       body: `retry: 300\ndata: ${JSON.stringify({ machines: [], system: queuedOne(14) })}\n\n`,
     }),
   );
-  await page.goto(new URL('/system/', url).href);
+  await page.goto(new URL('/trains/', url).href);
 
   await page.locator('section.apart li.cell[data-pull="14"]').waitFor({ timeout: WAIT_MS });
   expect(asked).not.toContain('/api/system/stream');

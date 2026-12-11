@@ -1,0 +1,11 @@
+target = "pr"
+commit = "7c1a56c5c"
+level = 3
+comment = """
+Changed: The review site's analytics data now carries each day's trains, failures, splits and pass rate, but the site draws no chart of them yet.
+Why: The throughput charts the issue names come from #3207, which has not landed.
+Risk: A known gap: until a chart uses these numbers, they show only in `tf throughput`.
+Check: That #3207's charts, or a follow-up, draw the trains.
+"""
+source = "issue #3212"
+created = 2026-12-11T12:17:00Z
