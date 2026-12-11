@@ -69,14 +69,15 @@ describe('Issue-to-merge times on the analytics tab', () => {
     onTestFinished(() => page.close());
     await page.goto(new URL('/analytics/', url).href);
 
-    const bars = () =>
-      page
-        .locator('#analytics svg.chart[data-metric="lead"] rect[data-start]')
-        .evaluateAll(rects =>
-          rects.map(rect => [Number((rect as SVGElement).dataset.start), Number((rect as SVGElement).dataset.value)]).filter(([, value]) => value !== 0),
-        );
+    const pad = (value: number) => String(value).padStart(2, '0');
+    const local = (start: number) => {
+      const date = new Date(start);
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    };
+    const label = () => page.locator('#analytics figure[data-metric="lead"] canvas').getAttribute('aria-label', { timeout: WAIT_MS });
 
     await page.locator('#analytics button[data-zoom="hour"]').click({ timeout: WAIT_MS });
-    await expect.poll(bars, { timeout: WAIT_MS }).toEqual([[hour.getTime() - 60 * MINUTE, Math.round((at - Date.parse('2026-01-01T00:00:00Z')) / MINUTE)]]);
+    const lead = Math.round((at - Date.parse('2026-01-01T00:00:00Z')) / MINUTE);
+    await expect.poll(label, { timeout: WAIT_MS }).toBe(`lead per hour: ${local(hour.getTime() - 60 * MINUTE)} ${lead}`);
   }, 90_000);
 });
