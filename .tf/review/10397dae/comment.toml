@@ -1,0 +1,11 @@
+target = "pr"
+commit = "d2d7d77a"
+level = 4
+comment = """
+Changed: Nothing. The second agent on #3278 was started on purpose, not by a lost end.
+Why: Three comments landed on #3278 while its first agent worked (13:23, 13:24 and 13:29 UTC); its task had listed none. tf marked that run done when it handed back at 13:44:47, then saw comments newer than the run had read and started the agent again a second later, before opening a pull request. That is the rule from #2012: a comment on an issue reaches an agent before its pull request can merge and close the issue. The second agent's task carried all three comments.
+Risk: None from this change. The cost Kevin saw is that rule's price: a comment that only adds context to a running issue still costs a full agent start.
+Check: Whether comments posted on an issue mid-run, as the orchestrator's flake reports on #3278 were, should still restart its agent. If not, that is a new issue against #2012.
+"""
+source = "issue #3301"
+created = 2026-12-11T13:49:48Z
