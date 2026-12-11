@@ -1,12 +1,13 @@
 import * as gh from 'twilight-gh';
 import { NEXT_AFTER_MS } from 'twilight-train-machine';
 import { agentIssues, branchIssue } from './agent-worktree.js';
-import { type Input, readState } from './current-state.js';
+import type { Input } from './current-state.js';
+import { laneAgent, type SystemAgent, unwatchAgentsBut } from './system-agent.js';
 import { fixTrainState } from './fix-train.js';
 import { fixTrainInput } from './fix-train-input.js';
 import { type TrainBreaks, trainBreaks } from './train-breaks.js';
 import { comments } from './pull-request-comments.js';
-import { mainLabel, type Tone } from './main-label.js';
+import { mainState, type SystemMain } from './system-main.js';
 import { leftOutHeads } from './train.js';
 import { laneLineage, leftOutReasons, type SystemLineage } from './system-lineage.js';
 import { trainRows, trainRunRows } from './train-lineage.js';
@@ -55,6 +56,7 @@ export interface SystemLane {
   // Its running job on GitHub Actions, else its run (#2724).
   runUrl?: string;
   riders: SystemCell[];
+  agent?: SystemAgent;
   lineage?: SystemLineage;
 }
 
@@ -63,18 +65,6 @@ export interface SystemNextTrain {
   asked: boolean;
   runnersFull: boolean;
 }
-
-export interface SystemMain {
-  label: string;
-  tone?: Tone;
-}
-
-// Main's state as the pane shows it (#2408), and the system machine's; a failed read leaves the card without one.
-const mainState = (github: GitHub, repo: string, main: Input | undefined): Promise<{ shown?: SystemMain; state?: string }> =>
-  readState(github, repo, main).then(
-    ({ run: _run, ...state }) => ({ shown: mainLabel(state), state: state.state }),
-    () => ({}),
-  );
 
 const elapsed = (since: string | undefined, now: number) => {
   const minutes = since ? Math.max(0, Math.floor((now - Date.parse(since)) / 60_000)) : Number.NaN;
@@ -224,6 +214,7 @@ export const systemView = async (
   const feeders = pulls.filter(isFeeder);
   const trains = pulls.filter(isTrain).toSorted((a, b) => laneOrder(a) - laneOrder(b));
   const riding = new Set<number>();
+  const agentFiles = new Set<string>();
   const lanes: SystemLane[] = [];
   const ran: LaneRead[] = [];
   const rows = await trainRows(cwd).catch(() => []);
@@ -244,6 +235,7 @@ export const systemView = async (
     }));
     const { run } = input;
     const culprit = members.length === 1 && fixTrainState(input) === 'CULPRIT';
+    const agent = await laneAgent(run === 'failed', cwd, agentFiles, members, details.get(pull.number)?.body, feeders);
     runnersFull ||= found !== null && gh.waitingForRunner(found);
     for (const number of members) {
       riding.add(number);
@@ -257,11 +249,13 @@ export const systemView = async (
       ...runActivity(found, run, trainRun),
       riders: feeders.filter(({ number }) => members.includes(number)).map(rider => cell(rider, culprit ? { culprit: true } : {})),
       ...laneLineage(rows, pull, STATES[run], syncedRuns),
+      ...agent,
     });
   };
   for (const open of trains) {
     await laneOf(open);
   }
+  unwatchAgentsBut(agentFiles);
   const trainPull = trains.find(({ head }) => head === TRAIN_BRANCH);
   const leftOut = leftOutReasons(trains, rows, leftOutHeads((trainPull && details.get(trainPull.number)?.body) ?? ''));
   const regular = new Set(
