@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
-import { startClaude } from '../../claude-code.ts';
+import { claudeSession, startClaude } from '../../claude-code.ts';
 import { pressUntil } from '../../press-until.ts';
 
 const COLS = 160;
@@ -101,23 +101,32 @@ const openAgents = async (term: Term) => {
   await expectTerminal(term.getByText('Esc close')).toBeVisible({ timeout: 15_000 });
 };
 
-/** The repo holds two scheduled agents, qa and nightly; the button sits in a fixed place on the status row. */
-test('The status row shows a robot button between release and settings', async ({ terminal }) => {
+// One session for the tests that use the repo's agents as committed and close what they open (#2933).
+const shared = claudeSession(async terminal => {
   const { log } = await proxyRequests();
   const term = start(terminal, withAgents(), log);
+  await expectTerminal(term.getByText(/release +🤖 +⚙/)).toBeVisible({ timeout: 15_000 });
+  return { term };
+});
+
+/** The repo holds two scheduled agents, qa and nightly; the button sits in a fixed place on the status row. */
+test('The status row shows a robot button between release and settings', async () => {
+  const { term } = shared();
   await expectTerminal(term.getByText(/release +🤖 +⚙/)).toBeVisible({ timeout: 15_000 });
 }, 60_000);
 
 /** Each agent's next run is the next fire of its cron, shown in UTC. Esc closes the list and leaves the ring on the button. */
-test('Enter on the robot button lists each scheduled agent with its next run, and Esc closes it', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const term = start(terminal, withAgents(), log);
+test('Enter on the robot button lists each scheduled agent with its next run, and Esc closes it', async () => {
+  const { term } = shared();
   await openAgents(term);
   await expectTerminal(term.getByText(new RegExp(`nightly +${nextDaily(22)}`))).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(new RegExp(`qa +${nextDaily(3)}`))).toBeVisible();
   term.write('\x1b');
   await expectTerminal(term.getByText('Esc close')).notToBeVisible({ timeout: 15_000 });
   await until(ringHolds(term, ROBOT_RING));
+  // Hand the keys back to the prompt, as the shared session started.
+  term.write('\x1b');
+  await until(() => !ringHolds(term, ROBOT_RING)());
 }, 60_000);
 
 /** An agent with `"active": false` reads as off in the list, in place of a next run its cron won't start (#2347). */
