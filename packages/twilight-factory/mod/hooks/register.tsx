@@ -53,8 +53,9 @@ const REFOCUS_MS = 50;
 
 // The rows the issue list may take in a pane body of `bodyRows`, less the status row, the rule and the headers.
 // Sized to the terminal, a tall list overflowed the pane, which then scrolled itself under the keys and hid the bar (#2915).
-const listRoom = (bodyRows: number, shown: Snapshot, searching: boolean) =>
-  Math.max(1, bodyRows - 3 - failureRowCount(shown) - (session.bar ? 1 : 0) - Number(searching));
+// The bar counts only once drawn: before, the pane has not grown its row, and the list lost one it had room for.
+const listRoom = (bodyRows: number, shown: Snapshot, searching: boolean, bar: boolean) =>
+  Math.max(1, bodyRows - 3 - failureRowCount(shown) - Number(bar) - Number(searching));
 
 // The review or an opened issue take the pane over until back, as tf's own take its window: a pane opened
 // from a press here would open behind this one.
@@ -381,7 +382,7 @@ export const register: Register = on => {
       barFor = e.props.isFocused ? session.ringed : undefined;
       const commands = await ringedCommands($, shown, barFor);
       const [live, open, withClosed, searching] = [await read($, agents), await read($, expanded), await read($, closedShown), await searchOpen($)];
-      const room = listRoom(e.props.scroll.bodyRows, shown, searching);
+      const room = listRoom(e.props.scroll.bodyRows, shown, searching, commands !== undefined);
       const { shown: listed, faded } = await searched($, shown, await read($, fading));
       const { table: keys, cells, revealed } = scrollList(rowKeys(listed, faded, open, withClosed), room, searching ? [SEARCH] : []);
       table = keys;
