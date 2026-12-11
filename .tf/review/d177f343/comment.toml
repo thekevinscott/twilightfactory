@@ -1,0 +1,11 @@
+target = "pr"
+commit = "a8ec8bb5"
+level = 2
+comment = """
+Changed: The system tab now shows a running train's specs count, its failures so far with their first message line, and its time elapsed and left. The pane still shows nothing about trains.
+Why: #2725 asked for both; the pane has no place for a train today, so showing one there is a design of its own.
+Risk: The issue asked for the pane too, and this pull request closes it without that part.
+Check: Whether you want the pane to show the running train, and where; if so, file it as its own issue.
+"""
+source = "issue #2725"
+created = 2026-12-10T21:47:42Z
