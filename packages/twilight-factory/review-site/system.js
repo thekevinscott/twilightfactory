@@ -1,5 +1,6 @@
 import { escapeHtml } from '/html.js';
 import { machinesView } from './system-machines.js';
+import { breaksList } from './system-breaks.js';
 import { animate, snapshot, still } from './system-motion.js';
 
 const NO_RIDERS = 'No open pull request rides it.';
@@ -75,10 +76,10 @@ const throughputTable = days => {
 };
 
 // Main's state as tf's pane shows it (#2408); under trains that is always passing (#1924).
-const mainCard = (main, days) => {
+const mainCard = (main, days, breaks) => {
   const health = main ? `<p>${span('health', main.label)}</p>` : '';
   const tone = main?.tone ? ` data-tone="${escapeHtml(main.tone)}"` : '';
-  return `<section class="main"${tone}><h2>main</h2>${health}${throughputTable(days)}</section>`;
+  return `<section class="main"${tone}><h2>main</h2>${health}${throughputTable(days)}${breaksList(breaks)}</section>`;
 };
 
 // The system view's reason for a pull request no train holds yet.
@@ -101,14 +102,14 @@ const startTrain = (apart, { asked = false, runnersFull = false } = {}) => {
 
 // Columns are placed by the stylesheet: queued, trains, main left to right (#2210).
 // The machines' diagrams sit below the lanes and scroll with them (#2534).
-export const systemView = ({ lanes, apart, nextTrain, main, throughput, machines, counts }) => {
+export const systemView = ({ lanes, apart, nextTrain, main, throughput, breaks, machines, counts }) => {
   const trains = (lanes.length > 0 ? lanes.map(lane).join('') : empty(NO_TRAIN)) + machinesView({ machines, counts });
   const queue = [startTrain(apart, nextTrain)];
   if (apart.length > 0) {
     queue.push(`<section class="apart" aria-label="Queued">${cells(apart)}</section>`);
   }
   const shown = [`<div class="trains">${trains}</div>`, `<div class="queue">${queue.join('')}</div>`];
-  shown.push(mainCard(main, throughput));
+  shown.push(mainCard(main, throughput, breaks));
   return shown.join('');
 };
 

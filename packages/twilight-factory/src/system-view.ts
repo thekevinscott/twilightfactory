@@ -3,6 +3,7 @@ import { branchIssue } from './agent-worktree.js';
 import { type Input, readState } from './current-state.js';
 import { fixTrainState } from './fix-train.js';
 import { fixTrainInput } from './fix-train-input.js';
+import { type TrainBreaks, trainBreaks } from './train-breaks.js';
 import { comments } from './pull-request-comments.js';
 import { mainLabel, type Tone } from './main-label.js';
 import { leftOutHeads } from './train.js';
@@ -137,6 +138,7 @@ export const systemView = async (
   main?: Input,
   held: GitHub = github,
   trainRun: (runId: number) => gh.TrainRun | undefined = () => undefined,
+  finishedTrainRuns: () => gh.FinishedTrainRun[] | undefined = () => undefined,
   issues: () => Promise<string[]> = async () => [],
 ): Promise<{
   lanes: SystemLane[];
@@ -146,6 +148,7 @@ export const systemView = async (
   throughput?: Day[];
   machines: SystemMachine[];
   counts: Counts;
+  breaks?: TrainBreaks;
 }> => {
   const health = mainState(github, repo, main);
   // What `tf throughput` prints for its default week, read the same way (#2826).
@@ -153,6 +156,9 @@ export const systemView = async (
     ({ days }) => days,
     () => undefined,
   );
+  // Before gh's watch has read the runs, the first ask starts it, and main's card goes without the counts.
+  const finished = finishedTrainRuns();
+  const breaks = finished ? trainBreaks(cwd, finished).catch(() => undefined) : undefined;
   const listed = await gh.openPulls(github, repo);
   // In GitHub's order, as tf's state read asks, so the held client answers it.
   const details = new Map(
@@ -237,7 +243,7 @@ export const systemView = async (
     return 'waiting for the next train';
   };
   const apart = pulls.filter(pull => !(isTrain(pull) || riding.has(pull.number))).map(pull => cell(pull, { reason: reason(pull) }));
-  const [{ shown, state }, week] = await Promise.all([health, perDay]);
+  const [{ shown, state }, week, broke] = await Promise.all([health, perDay, breaks]);
   const train = trainRead(
     ran,
     feeders.filter(({ number }) => regular.has(number)),
@@ -253,5 +259,6 @@ export const systemView = async (
     ...(week ? { throughput: week } : {}),
     machines,
     counts,
+    ...(broke ? { breaks: broke } : {}),
   };
 };
