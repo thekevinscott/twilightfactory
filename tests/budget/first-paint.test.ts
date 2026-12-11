@@ -23,20 +23,24 @@ afterAll(async () => {
 
 const serve = () => {
   const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
   onTestFinished(() => {
     child.kill('SIGKILL');
   });
   return new Promise<string>((resolve, reject) => {
     let out = '';
+    let err = '';
+    child.stderr?.on('data', chunk => {
+      err += String(chunk);
+    });
     child.stdout?.on('data', chunk => {
       out += String(chunk);
       if (out.includes('\n')) {
         resolve(out.split('\n')[0] ?? '');
       }
     });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
+    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL: ${err}`)));
   });
 };
 
