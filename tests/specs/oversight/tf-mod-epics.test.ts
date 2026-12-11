@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
-import { expect, vi } from 'vitest';
-import { claudeVersion, loopJournal, startClaude } from '../../claude-code.ts';
+import { expect, onTestFinished, vi } from 'vitest';
+import { claudeSession, claudeVersion, loopJournal, startClaude } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -54,9 +54,36 @@ const ringStaysOn = (term: Term, text: string) =>
     }
   });
 
+const session = claudeSession(start);
+
+// The epic collapsed and the keys back at the prompt, as start left them, so each test starts there.
+const restore = async (term: Term) => {
+  if (['#120 Nest the pane', 'show 1 closed', '#121 First child task', '#122 Second child task', '#90 A plain issue'].every(row => !holdsFocus(term, row)())) {
+    return;
+  }
+  if (!holdsFocus(term, '#120 Nest the pane')()) {
+    term.write('g');
+    await ringStaysOn(term, '#120 Nest the pane');
+  }
+  if (term.getByText('#121 First child task').cells.length > 0) {
+    term.write('e');
+    await expectTerminal(term.getByText('#121 First child task')).notToBeVisible({ timeout: 5000 });
+  }
+  term.write('\x1b');
+  await vi.waitFor(
+    () => {
+      if (holdsFocus(term, '#120 Nest the pane')()) {
+        throw new Error('the pane still holds the keys');
+      }
+    },
+    { timeout: 5000 },
+  );
+};
+
 // ctrl+x tab gives the pane the keys, on its first row: the epic.
-const onEpic = async (terminal: Parameters<typeof startClaude>[0]) => {
-  const term = await start(terminal);
+const onEpic = async () => {
+  const term = session();
+  onTestFinished(() => restore(term));
   term.write('\x18');
   term.write('\t');
   await vi.waitFor(() => {
@@ -68,16 +95,16 @@ const onEpic = async (terminal: Parameters<typeof startClaude>[0]) => {
 };
 
 // e on the epic's row expands it, and the ring stays on the epic (#1030).
-const expanded = async (terminal: Parameters<typeof startClaude>[0]) => {
-  const term = await onEpic(terminal);
+const expanded = async () => {
+  const term = await onEpic();
   term.write('e');
   await expectTerminal(term.getByText('#121 First child task')).toBeVisible();
   return term;
 };
 
 /** A collapsed epic keeps a long list short; its sub-issues show only when asked for (#570). */
-test('An epic in the pane starts collapsed, with its sub-issues hidden', async ({ terminal }) => {
-  const term = await start(terminal);
+test('An epic in the pane starts collapsed, with its sub-issues hidden', async () => {
+  const term = session();
   await expectTerminal(term.getByText('#90 A plain issue')).toBeVisible();
   await expectTerminal(term.getByText('#121')).notToBeVisible();
   await expectTerminal(term.getByText('#123')).notToBeVisible();
@@ -87,8 +114,8 @@ test('An epic in the pane starts collapsed, with its sub-issues hidden', async (
  * Sub-issues sit indented right under their epic, so the nesting reads at a glance. Closed ones stay hidden under the
  * toggle row (#1834).
  */
-test("e on an epic's row expands it to show its sub-issues indented under it", async ({ terminal }) => {
-  const term = await expanded(terminal);
+test("e on an epic's row expands it to show its sub-issues indented under it", async () => {
+  const term = await expanded();
   await expectTerminal(term.getByText(/▾ .*#120 Nest the pane/)).toBeVisible();
   await expectTerminal(term.getByText('#122 Second child task')).toBeVisible();
   // Closed sub-issues stay hidden under the row that toggles them (#1834).
@@ -102,8 +129,8 @@ test("e on an epic's row expands it to show its sub-issues indented under it", a
 });
 
 /** Collapsing keeps the ring on the epic, so the next key acts where Kevin is looking (#1030). */
-test("e on an expanded epic's row collapses it", async ({ terminal }) => {
-  const term = await expanded(terminal);
+test("e on an expanded epic's row collapses it", async () => {
+  const term = await expanded();
   await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
   term.write('e');
   await expectTerminal(term.getByText('#121')).notToBeVisible();
@@ -112,8 +139,8 @@ test("e on an expanded epic's row collapses it", async ({ terminal }) => {
 });
 
 /** A sub-issue has no disclosure cell, and left no longer closes its epic (#980). */
-test('Left on a sub-issue in the pane keeps the ring on it and the epic open', async ({ terminal }) => {
-  const term = await expanded(terminal);
+test('Left on a sub-issue in the pane keeps the ring on it and the epic open', async () => {
+  const term = await expanded();
   await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
   term.write('\x1b[B');
   term.write('\x1b[B');
