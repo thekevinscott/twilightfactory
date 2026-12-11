@@ -3,6 +3,7 @@
  * the list's own code (#2370).
  */
 import { execFile } from 'node:child_process';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
 
@@ -13,11 +14,27 @@ interface Row {
   subIssues?: Row[];
 }
 
+// The loop fills its local copy of the issues once it starts, so a read waits, up to 30s, for `done` (#3399).
+const settled = async <T>(load: () => Promise<T>, done: (value: T) => boolean, until = Date.now() + 30_000): Promise<T> => {
+  const value = await load();
+  if (done(value) || Date.now() > until) {
+    return value;
+  }
+  await sleep(500);
+  return settled(load, done, until);
+};
+
+// An epic's sub-issues come from that copy.
+const filled = (issues: Row[]) => issues.every(({ progress, subIssues = [] }) => !progress || subIssues.length === progress.total);
+
 const listed = async (fixture: string) => {
   const cwd = gitRepo();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture), GH_TOKEN: 'gho_pane_issues' });
-  const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'state', '--json'], { cwd, env, encoding: 'utf8' });
-  return JSON.parse(stdout).issues as Row[];
+  const read = async () => {
+    const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'state', '--json'], { cwd, env, encoding: 'utf8' });
+    return JSON.parse(stdout).issues as Row[];
+  };
+  return settled(read, filled);
 };
 
 /**
