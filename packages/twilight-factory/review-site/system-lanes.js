@@ -71,11 +71,15 @@ const lineageOf = ({ origin, chain, leftOut }) => {
 };
 
 // What a running train's run is doing, else how it ended (#2574).
-// It links the running job, else the run (#2724).
-export const lane = ({ branch, number, url, state, doing, runUrl, riders, lineage }) => {
+// It links the running job, else the run (#2724), and counts down to when the run should end (#2952).
+export const lane = ({ branch, number, url, state, doing, runUrl, due, riders, lineage }) => {
   const shown = span('state', doing ?? state);
   const run = runUrl ? link(runUrl, shown, 'run') : `<span class="run">${shown}</span>`;
-  const header = [link(url, escapeHtml(branch), 'branch'), span('pull', numbered(number)), run].join(' ');
+  const parts = [link(url, escapeHtml(branch), 'branch'), span('pull', numbered(number)), run];
+  if (due) {
+    parts.push(countdown({ ...due, label: 'the run should end in' }));
+  }
+  const header = parts.join(' ');
   const body = riders.length > 0 ? cells(riders) : empty(NO_RIDERS);
   const from = lineage ? lineageOf(lineage) : '';
   return `<section class="lane" data-branch="${escapeHtml(branch)}" data-pull="${number}" data-state="${escapeHtml(state)}"><header>${header}</header>${from}${body}</section>`;
