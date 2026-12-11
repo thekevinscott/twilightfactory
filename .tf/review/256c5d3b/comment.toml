@@ -1,0 +1,14 @@
+target = "file"
+commit = "5dffccba"
+file = "packages/gh/src/lines.ts"
+line = 8
+column = 1
+level = 2
+comment = """
+Changed: Specs run tf with its GitHub writes and queries spaced 1 ms apart instead of a second. tf itself still spaces them a second apart; only the new TF_GITHUB_LINE_MS setting, which the spec setup sets, changes it. The timing budgets keep the real spacing.
+Why: Specs answer GitHub from a local proxy, and those one-second gaps were the unexplained 2.4 s gaps in train-tick-late and between agent runs in dispatch (#2748).
+Risk: A guess, not measured per spec. A spec that only passed because the spacing slowed tf down could start to flake.
+Check: That the first trains after this land without new spec flakes, and that spec time drops.
+"""
+source = "issue #2748"
+created = 2026-12-10T21:25:25Z

@@ -7,6 +7,7 @@ import { comments } from './pull-request-comments.js';
 import { mainLabel, type Tone } from './main-label.js';
 import { leftOutHeads } from './train.js';
 import { hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train-refs.js';
+import { type Day, throughput } from './throughput.js';
 import { regularTrainPulls } from './train-suspects.js';
 import { type Counts, type SystemMachine, systemCounts, systemMachines, type TrainRead } from './system-machines.js';
 import { trainAsked } from './train-ask.js';
@@ -142,10 +143,16 @@ export const systemView = async (
   apart: SystemCell[];
   nextTrain: SystemNextTrain;
   main?: SystemMain;
+  throughput?: Day[];
   machines: SystemMachine[];
   counts: Counts;
 }> => {
   const health = mainState(github, repo, main);
+  // What `tf throughput` prints for its default week, read the same way (#2826).
+  const perDay = throughput(cwd, new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10)).then(
+    ({ days }) => days,
+    () => undefined,
+  );
   const listed = await gh.openPulls(github, repo);
   // In GitHub's order, as tf's state read asks, so the held client answers it.
   const details = new Map(
@@ -230,7 +237,7 @@ export const systemView = async (
     return 'waiting for the next train';
   };
   const apart = pulls.filter(pull => !(isTrain(pull) || riding.has(pull.number))).map(pull => cell(pull, { reason: reason(pull) }));
-  const { shown, state } = await health;
+  const [{ shown, state }, week] = await Promise.all([health, perDay]);
   const train = trainRead(
     ran,
     feeders.filter(({ number }) => regular.has(number)),
@@ -238,6 +245,13 @@ export const systemView = async (
   );
   const placed = [...lanes.flatMap(({ state: at, riders }) => riders.map(() => at)), ...apart.map(({ reason: why = '' }) => why)];
   const [machines, counts] = await Promise.all([systemMachines(cwd, state, train), systemCounts(cwd, placed, issues)]);
-  const nextTrain = { asked: await trainAsked(cwd), runnersFull };
-  return { lanes, apart, nextTrain, ...(shown ? { main: shown } : {}), machines, counts };
+  return {
+    lanes,
+    apart,
+    nextTrain: { asked: await trainAsked(cwd), runnersFull },
+    ...(shown ? { main: shown } : {}),
+    ...(week ? { throughput: week } : {}),
+    machines,
+    counts,
+  };
 };
