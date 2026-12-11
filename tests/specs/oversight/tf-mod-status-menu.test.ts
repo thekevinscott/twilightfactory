@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
-import { claudeSession, startClaude } from '../../claude-code.ts';
+import { burnCore, claudeSession, startClaude } from '../../claude-code.ts';
 import { pressUntil } from '../../press-until.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -186,9 +186,9 @@ test('Esc closes the status row menu and keeps the ring on the status on a starv
     cols: 160,
     cwd: gitRepo(),
     loaded: true,
-    burners: 15,
   });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 30_000 });
+  burnCore(12);
   term.write('\x18');
   term.write('\t');
   await until(holdsFocus(term, '#91 Open and in review'), 15_000);

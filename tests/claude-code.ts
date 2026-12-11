@@ -119,15 +119,14 @@ interface StartOptions {
   loopWatch?: string;
   // Runs Claude Code on one core beside busy loops, as a loaded runner starves it (#2855).
   loaded?: boolean;
-  // How many busy loops share that core; more starve it further, as a runner busy with other specs does (#3190).
-  burners?: number;
 }
 
 const LOAD_CORE = '0';
 const BURNERS = 3;
 
-// Busy loops on the core Claude Code is pinned to, stopped when the test ends.
-const burnCore = (burners = BURNERS) => {
+// Busy loops on the core a loaded Claude Code is pinned to, stopped when the test ends. A spec adds more once Claude
+// Code is up, to starve it further than a start-up within its timeout allows (#3190).
+export const burnCore = (burners = BURNERS) => {
   for (let burner = 0; burner < burners; burner += 1) {
     const child = spawn('taskset', ['-c', LOAD_CORE, process.execPath, '-e', 'for(;;){}'], { stdio: 'ignore' });
     onTestFinished(() => {
@@ -179,10 +178,10 @@ const spaced = <Term extends { write: (text: string) => void }>(term: Term) => {
 // repository, a loop of the spec's own answers the mod's `tf state` (#1159).
 export const startClaude = (
   terminal: TerminalFactory,
-  { mod, env, cols = 120, cwd = mkdtempSync(path.join(tmpdir(), 'tf-claude-cwd-')), argv0, parent, loopWatch, loaded, burners }: StartOptions,
+  { mod, env, cols = 120, cwd = mkdtempSync(path.join(tmpdir(), 'tf-claude-cwd-')), argv0, parent, loopWatch, loaded }: StartOptions,
 ) => {
   if (loaded) {
-    burnCore(burners);
+    burnCore();
   }
   // A runtime folder of its own, so the mod never asks a real tf loop. The stub systemd logs the session's unit, so
   // the loop lets the mod write as the one session in the repository.
