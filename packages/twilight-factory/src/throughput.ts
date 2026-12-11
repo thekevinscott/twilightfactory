@@ -3,7 +3,8 @@ import { promisify } from 'node:util';
 import { isTrainBranch } from 'twilight-gh';
 import { agentStarts } from './agent-starts.js';
 import { localDay } from './local-day.js';
-import { byDay, withLeads } from './throughput-days.js';
+import { withLeads, byDay } from './throughput-days.js';
+import { waited } from './throughput-wait.js';
 import { type Spent, tokens } from './tokens.js';
 
 export { daysAgo, localDay, weekAgo } from './local-day.js';
@@ -15,6 +16,7 @@ export interface Merge {
   issue: number | null;
   lines: number;
   leadMinutes: number | null;
+  waitMinutes: number | null;
 }
 
 export interface Day {
@@ -24,6 +26,7 @@ export interface Day {
   lines: number;
   medianGapMinutes: number | null;
   medianLeadMinutes: number | null;
+  medianWaitMinutes: number | null;
   trains: number;
   failed: number;
   splits: number;
@@ -67,7 +70,9 @@ export interface BugDay {
 
 const git = async (cwd: string, args: string[]) => (await promisify(execFile)('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })).stdout;
 
-const parse = (chunk: string): Merge & { train: [string, string] | undefined; branch: string; parents: string[] } => {
+const parse = (
+  chunk: string,
+): Omit<Merge, 'waitMinutes'> & { head: string | undefined; train: [string, string] | undefined; branch: string; parents: string[] } => {
   const [header = '', ...rest] = chunk.trim().split('\n');
   const [sha = '', at = '', subject = '', parents = ''] = header.split('\t');
   const stat = rest.join(' ');
@@ -80,6 +85,7 @@ const parse = (chunk: string): Merge & { train: [string, string] | undefined; br
     issue: Number(subject.match(/ from (?:\S+\/)?issue-(?<number>\d+)$/)?.groups?.number) || null,
     lines: count('insertion') + count('deletion'),
     leadMinutes: null,
+    head: parents.split(' ')[1],
     branch,
     train: isTrainBranch(branch) ? (parents.split(' ') as [string, string]) : undefined,
     parents: parents.split(' '),
@@ -139,7 +145,7 @@ export const throughput = async (cwd: string, since: string, opened: Record<stri
       .map(parse);
   // A train lands its pull requests as merges on its own first-parent line; each counts, at the time the train landed (#1937).
   const landed = await read([`--since=${from}`, ...range]);
-  const merges: Merge[] = [];
+  const found: Omit<ReturnType<typeof parse>, 'train' | 'branch' | 'parents'>[] = [];
   const trains: Train[] = [];
   for (const { train, branch, parents: _, ...merge } of landed) {
     const riders = train ? await read(['--first-parent', '--merges', `${train[0]}..${train[1]}`]) : [];
@@ -148,11 +154,12 @@ export const throughput = async (cwd: string, since: string, opened: Record<stri
         Object.assign(rider, { at: merge.at, issue: rider.issue ?? (await riderIssue(cwd, parents)) }),
       ),
     );
-    merges.push(...(landedRiders.length > 0 ? landedRiders : [merge]));
+    found.push(...(landedRiders.length > 0 ? landedRiders : [merge]));
     if (train) {
       trains.push({ at: merge.at, branch, pullRequest: merge.pullRequest, pullRequests: riders.length });
     }
   }
+  const merges: Merge[] = await waited(cwd, found);
   withLeads(merges, opened);
   const failures = failuresOf(trains);
   // git's --until is inclusive, so a merge at exactly midnight would also count as the one before the range.
@@ -227,7 +234,7 @@ export const tokensTable = ({ days, agents }: { days: (Spent & { day: string })[
 export const throughputTable = (days: Day[]) => {
   const most = Math.max(1, ...days.map(day => day.merges));
   const rows = [
-    ['day', 'merges', 'issues', 'lines', 'gap', 'trains', 'failed', 'splits', 'pass', 'lead', ''],
+    ['day', 'merges', 'issues', 'lines', 'gap', 'trains', 'failed', 'splits', 'pass', 'lead', 'wait', ''],
     ...days.map(day => [
       day.day,
       String(day.merges),
@@ -239,6 +246,7 @@ export const throughputTable = (days: Day[]) => {
       String(day.splits),
       day.passRate === null ? '-' : `${Math.round(day.passRate * 100)}%`,
       gap(day.medianLeadMinutes),
+      gap(day.medianWaitMinutes),
       '#'.repeat(Math.ceil((40 * day.merges) / most)),
     ]),
   ];
