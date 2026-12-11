@@ -2,6 +2,7 @@ import * as gh from 'twilight-gh';
 import { NEXT_AFTER_MS } from 'twilight-train-machine';
 import { agentIssues, branchIssue } from './agent-worktree.js';
 import { type Input, readState } from './current-state.js';
+import { laneAgent, type SystemAgent, unwatchAgentsBut } from './system-agent.js';
 import { fixTrainState } from './fix-train.js';
 import { fixTrainInput } from './fix-train-input.js';
 import { type TrainBreaks, trainBreaks } from './train-breaks.js';
@@ -54,6 +55,7 @@ export interface SystemLane {
   // Its running job on GitHub Actions, else its run (#2724).
   runUrl?: string;
   riders: SystemCell[];
+  agent?: SystemAgent;
   lineage?: SystemLineage;
 }
 
@@ -217,6 +219,7 @@ export const systemView = async (
   const feeders = pulls.filter(isFeeder);
   const trains = pulls.filter(isTrain).toSorted((a, b) => laneOrder(a) - laneOrder(b));
   const rode: number[] = [];
+  const agentFiles = new Set<string>();
   const lanes: SystemLane[] = [];
   const rows = await trainRows(cwd).catch(() => []);
   let runnersFull = false;
@@ -235,6 +238,7 @@ export const systemView = async (
     }));
     const { run } = input;
     const culprit = members.length === 1 && fixTrainState(input) === 'CULPRIT';
+    const agent = await laneAgent(run === 'failed', cwd, agentFiles, members, details.get(pull.number)?.body, feeders);
     runnersFull ||= found !== null && gh.waitingForRunner(found);
     rode.push(...members);
     lanes.push({
@@ -245,11 +249,13 @@ export const systemView = async (
       ...runActivity(found, run, trainRun),
       riders: feeders.filter(({ number }) => members.includes(number)).map(rider => cell(rider, culprit ? { culprit: true } : {})),
       ...laneLineage(rows, pull, STATES[run]),
+      ...agent,
     });
   };
   for (const open of trains) {
     await laneOf(open);
   }
+  unwatchAgentsBut(agentFiles);
   const riding = new Set(rode);
   const trainPull = trains.find(({ head }) => head === TRAIN_BRANCH);
   const leftOut = leftOutReasons(trains, rows, leftOutHeads((trainPull && details.get(trainPull.number)?.body) ?? ''));
