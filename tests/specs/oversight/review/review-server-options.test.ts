@@ -31,6 +31,9 @@ const repoWith = (files: Record<string, string>) => {
   return repo;
 };
 
+// The plain address: the review site has no write key since #3228.
+const at = (host: string, listening: number | string) => new RegExp(`^http://${host.replaceAll('.', '\\.')}:${listening}/$`);
+
 // The first line `tf review-server` prints. The process lives on while it serves, so it ends with the test.
 const firstLine = (cwd: string) => {
   const child: ChildProcess = spawn('node', [cli, 'review-server'], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -54,10 +57,10 @@ const firstLine = (cwd: string) => {
  * can reach.
  */
 test('The review server listens on the host and port set under [review.server] and prints that URL', async () => {
-  const at = await port();
-  const cwd = repoWith({ '.twilightfactory.toml': `[review.server]\nhost = "${HOST}"\nport = ${at}\n` });
+  const free = await port();
+  const cwd = repoWith({ '.twilightfactory.toml': `[review.server]\nhost = "${HOST}"\nport = ${free}\n` });
   const url = await firstLine(cwd);
-  expect(url).toBe(`http://${HOST}:${at}/`);
+  expect(url).toMatch(at(HOST, free));
   expect((await fetch(url)).headers.get('x-tf-review')).toBe('1');
 }, 20_000);
 
@@ -68,7 +71,7 @@ test('The review server listens on the host and port set under [review.server] a
 test('With port 0 under [review.server], the review server listens on a free port and prints its URL', async () => {
   const cwd = repoWith({ '.twilightfactory.toml': `[review.server]\nhost = "${HOST}"\nport = 0\n` });
   const url = await firstLine(cwd);
-  expect(url).toMatch(new RegExp(`^http://${HOST.replaceAll('.', '\\.')}:[1-9]\\d*/$`));
+  expect(url).toMatch(at(HOST, '[1-9]\\d*'));
   expect((await fetch(url)).headers.get('x-tf-review')).toBe('1');
 }, 20_000);
 
@@ -77,11 +80,12 @@ test('With port 0 under [review.server], the review server listens on a free por
  * one.
  */
 test('A second review server finds the first on the configured host and prints its URL', async () => {
-  const at = await port();
-  const cwd = repoWith({ '.twilightfactory.toml': `[review.server]\nhost = "${HOST}"\nport = ${at}\n` });
-  await firstLine(cwd);
+  const free = await port();
+  const cwd = repoWith({ '.twilightfactory.toml': `[review.server]\nhost = "${HOST}"\nport = ${free}\n` });
+  const first = await firstLine(cwd);
   const { stdout } = await promisify(execFile)('node', [cli, 'review-server'], { cwd, timeout: 15_000 });
-  expect(stdout).toBe(`http://${HOST}:${at}/\n`);
+  expect(stdout).toBe(`${first}\n`);
+  expect(first).toMatch(at(HOST, free));
 }, 30_000);
 
 /**
@@ -89,10 +93,10 @@ test('A second review server finds the first on the configured host and prints i
  * port.
  */
 test('.twilightfactory.local.toml is read over the committed file key by key', async () => {
-  const at = await port();
+  const free = await port();
   const cwd = repoWith({
-    '.twilightfactory.toml': `[review.server]\nhost = "127.0.0.3"\nport = ${at}\n`,
+    '.twilightfactory.toml': `[review.server]\nhost = "127.0.0.3"\nport = ${free}\n`,
     '.twilightfactory.local.toml': `[review.server]\nhost = "${HOST}"\n`,
   });
-  expect(await firstLine(cwd)).toBe(`http://${HOST}:${at}/`);
+  expect(await firstLine(cwd)).toMatch(at(HOST, free));
 }, 20_000);
