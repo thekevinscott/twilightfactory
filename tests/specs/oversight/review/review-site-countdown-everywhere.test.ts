@@ -133,7 +133,7 @@ describe("The countdown clock on a testing train's run", () => {
     const url = await serve(cwd, env);
     const page = await browser.newPage({ reducedMotion: 'reduce' });
     onTestFinished(() => page.close());
-    await page.goto(new URL('/system/', url).href);
+    await page.goto(new URL('/trains/', url).href);
 
     const lane = page.locator('section.lane[data-branch="train"][data-state="testing"]');
     await lane.waitFor({ timeout: WAIT_MS });
