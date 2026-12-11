@@ -5,6 +5,7 @@ import type { Register, UiFocusInput } from 'claude-code';
 import { agentEnded, agentRequest, followTranscripts } from './agent-requests';
 import { agentRows } from './agent-row';
 import { serveStarts } from './agents';
+import { serveToggles } from './epics';
 import { columnHeight } from './column-height';
 import { commandBar, ringedCommands, sameBar } from './command-bar';
 import { FADE_MS, HOLD_MS, envMs } from './fade';
@@ -109,6 +110,7 @@ export const register: Register = on => {
     const home = await findHome($, e.cwd);
     session.cwd = home;
     void serveStarts($, home);
+    void serveToggles($);
     const cli = cliPath($.plugin.root);
     const journal = (repo: string) => {
       if (journaling) {
