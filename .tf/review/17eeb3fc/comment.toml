@@ -1,0 +1,14 @@
+target = "file"
+commit = "d63382116"
+file = "packages/twilight-factory/review-site/analytics.js"
+line = 98
+column = 1
+level = 2
+comment = """
+Changed: The analytics tab now shows both sets of charts: the zoomable per-metric bars from #3214 on top, and the Chart.js daily charts beside the table below them.
+Why: Main gained the zoomable charts (#3214) while this pull request added Chart.js charts (#3207); both have specs, so the merge kept both.
+Risk: Two chart sets on one tab may read as duplicates, and #3214's bars are hand-drawn SVG while #3207 asked for a chart library.
+Check: Whether one set should go, or the zoom charts move to Chart.js.
+"""
+source = "pr #3215"
+created = 2026-12-11T12:43:12Z
