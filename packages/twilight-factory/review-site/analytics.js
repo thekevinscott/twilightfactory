@@ -1,4 +1,6 @@
 import { escapeHtml } from '/html.js';
+import { machinesView } from './system-machines.js';
+import { followSystem, readSystem } from './system-stream.js';
 
 // As `tf throughput` prints a gap.
 const gap = minutes => {
@@ -30,10 +32,14 @@ const throughputTable = days => {
 
 export const analyticsView = ({ throughput }) => `<section class="card"><h2>throughput</h2>${throughputTable(throughput)}</section>`;
 
-// The numbers move only when something merges, so a slow poll is enough.
+// The throughput beside the machines' diagrams and counts, which left the trains tab (#3238). The numbers move only
+// when something merges, so a slow poll is enough; the machines follow the loop's one stream (#2701).
 export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
+  let throughput = '';
+  let machines = '';
   let drawn;
-  const show = html => {
+  const show = () => {
+    const html = throughput + machines;
     if (html !== drawn) {
       view.innerHTML = html;
       drawn = html;
@@ -45,11 +51,27 @@ export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
     if (!answer.ok) {
       throw new Error(body.error ?? `the analytics view answered ${answer.status}`);
     }
-    show(analyticsView(body));
+    throughput = analyticsView(body);
   };
   const poll = () =>
     load()
-      .catch(error => show(`<p class="empty">${escapeHtml(error.message)}</p>`))
+      .catch(error => {
+        throughput = `<p class="empty">${escapeHtml(error.message)}</p>`;
+      })
+      .then(show)
       .finally(() => setTimeout(poll, pollMs));
+  let streamed = false;
+  const drawMachines = body => {
+    machines = machinesView(body);
+    show();
+  };
   poll();
+  // The stream may have drawn something newer while the first read was out.
+  readSystem()
+    .then(body => streamed || drawMachines(body))
+    .catch(() => undefined);
+  followSystem(body => {
+    streamed = true;
+    drawMachines(body);
+  });
 };
