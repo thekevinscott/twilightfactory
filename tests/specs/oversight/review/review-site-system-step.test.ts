@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { RECORDS_OPERATION, recordsFromDetails } from '../../../pull-request-records.ts';
 
 const WAIT_MS = 20_000;
 const REPO = 'thekevinscott/twilightfactory';
@@ -81,15 +82,14 @@ const fixture = (cwd: string, steps: string[], step: string) => {
   const id = Number.parseInt(train.slice(0, 6), 16);
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-system-step-'));
   const repo = `repos/${REPO}`;
-  write(dir, `${repo}/pulls.json`, [pull(11, 'Add the rider', 'issue-11', rider), pull(20, 'Train', 'train', train)]);
-  write(dir, 'graphql#PullRequestDetails.json', {
-    data: {
-      repository: {
-        pr11: { number: 11, title: 'Add the rider', body: '', mergeable: 'MERGEABLE', closingIssuesReferences: { nodes: [] } },
-        pr20: { number: 20, title: 'Train', body: `A train.\n\nRiders:\n- #11 at ${rider}`, mergeable: 'MERGEABLE', closingIssuesReferences: { nodes: [] } },
-      },
-    },
-  });
+  const pulls = [pull(11, 'Add the rider', 'issue-11', rider), pull(20, 'Train', 'train', train)];
+  write(dir, `${repo}/pulls.json`, pulls);
+  const details = {
+    pr11: { number: 11, title: 'Add the rider', body: '', mergeable: 'MERGEABLE', closingIssuesReferences: { nodes: [] } },
+    pr20: { number: 20, title: 'Train', body: `A train.\n\nRiders:\n- #11 at ${rider}`, mergeable: 'MERGEABLE', closingIssuesReferences: { nodes: [] } },
+  };
+  write(dir, 'graphql#PullRequestDetails.json', { data: { repository: details } });
+  write(dir, `${RECORDS_OPERATION}.json`, recordsFromDetails(REPO, pulls, details));
   write(dir, `${repo}/actions/workflows/train-tests.yml/runs?head_sha=${train}.json`, {
     total_count: 1,
     workflow_runs: [

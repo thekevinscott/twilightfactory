@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { RECORDS_OPERATION, recordsFromDetails } from '../../../pull-request-records.ts';
 
 const WAIT_MS = 20_000;
 const REPO = 'thekevinscott/twilightfactory';
@@ -117,11 +118,12 @@ const fixture = () => {
   cpSync(RED_MAIN, dir, { recursive: true });
   const repo = `repos/${REPO}`;
   const titles: Record<number, string> = { 11: 'First rider', 12: 'Second rider', 13: 'After the build', 14: 'Conflict', 16: 'Break the tests' };
-  write(dir, `${repo}/pulls.json`, [
+  const pulls = [
     ...Object.entries(titles).map(([number, title]) => pull(Number(number), title, `issue-${number}`, heads[Number(number)] ?? '')),
     pull(20, 'Train', 'train', train),
     pull(21, 'Fix train train-fix-16', 'train-fix-16', fix),
-  ]);
+  ];
+  write(dir, `${repo}/pulls.json`, pulls);
   const details = Object.fromEntries(
     [...Object.entries(titles), ['20', 'Train'], ['21', 'Fix train train-fix-16']].map(([number, title]) => [
       `pr${number}`,
@@ -135,6 +137,7 @@ const fixture = () => {
     ]),
   );
   write(dir, 'graphql#PullRequestDetails.json', { data: { repository: details } });
+  write(dir, `${RECORDS_OPERATION}.json`, recordsFromDetails(REPO, pulls, details));
   write(dir, `${repo}/actions/workflows/train-tests.yml/runs?head_sha=${train}.json`, run(train, 'in_progress', null));
   write(dir, `${repo}/actions/workflows/train-tests.yml/runs?head_sha=${fix}.json`, run(fix, 'completed', 'failure'));
   // tf already filed a fixer for main's failed run, so the system machine stops instead of filing another (#2464).
