@@ -1,0 +1,14 @@
+target = "file"
+commit = "150a9fce"
+file = "packages/twilight-factory/package.json"
+line = 47
+column = 1
+level = 0
+comment = """
+Changed: The review site draws each machine's README flowchart with mermaid, now a dependency of the tf package.
+Why: #2705 asks for the README flowchart with the current state lit, drawn by an existing library rather than a layout of our own.
+Risk: It adds a package to package.json. mermaid is large; the review site loads it only when a diagram opens, but its dev server prepares it on first start, which can slow the first page load in a fresh checkout.
+Check: That the first review site load after an install stays quick enough.
+"""
+source = "issue #2705"
+created = 2026-12-10T23:27:05Z

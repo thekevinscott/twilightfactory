@@ -4,8 +4,8 @@
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
-import { expect, vi } from 'vitest';
-import { claudeVersion, startClaude } from '../../claude-code.ts';
+import { expect, onTestFinished, vi } from 'vitest';
+import { claudeSession, claudeVersion, startClaude } from '../../claude-code.ts';
 
 const COLS = 160;
 
@@ -45,13 +45,46 @@ const giveKeys = async (term: Term, first: RegExp) => {
   });
 };
 
+const FIRST = /#91 Open and in review/;
+
 // The claude-code/issue-table fixture: #91 with pull request #95, #90 with none, #89 with pull request #96.
 const startTable = async (terminal: Parameters<typeof startClaude>[0]) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-table', log), GH_TOKEN: 'gho_mod' }, cols: COLS, cwd: gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('#89 Open with a pull request')).toBeVisible({ timeout: 15_000 });
-  await giveKeys(term, /#91 Open and in review/);
+  await giveKeys(term, FIRST);
+  return term;
+};
+
+const table = claudeSession(startTable);
+
+// Back to the list with the ring on #91's issue cell, where startTable left it, so each test starts there.
+const restore = async (term: Term) => {
+  if (term.getByText('Esc back').cells.length > 0) {
+    term.write('\x1b');
+    await expectTerminal(term.getByText('Esc back')).notToBeVisible({ timeout: 5000 });
+  }
+  const prompt = rowOf(term, '❯');
+  if (ringed(term)().every(({ row }) => row === prompt)) {
+    await giveKeys(term, FIRST);
+  }
+  if (!ringOn(term, FIRST)()) {
+    term.write('g');
+  }
+  await vi.waitFor(
+    () => {
+      if (!ringOn(term, FIRST)()) {
+        throw new Error(`the ring is not on ${FIRST}`);
+      }
+    },
+    { timeout: 5000 },
+  );
+};
+
+const shared = () => {
+  const term = table();
+  onTestFinished(() => restore(term));
   return term;
 };
 
@@ -66,8 +99,8 @@ const startEpics = async (terminal: Parameters<typeof startClaude>[0]) => {
 };
 
 /** The PR column lines up at the right edge, so an issue with a pull request reads apart from one without (#980). */
-test('A row with an open pull request ends in its number at the right, and one without has none', async ({ terminal }) => {
-  const term = await startTable(terminal);
+test('A row with an open pull request ends in its number at the right, and one without has none', async () => {
+  const term = shared();
   // The pane's border closes each row.
   const marks = (row: number | undefined) =>
     line(term, row ?? -1)
@@ -81,8 +114,8 @@ test('A row with an open pull request ends in its number at the right, and one w
 }, 60_000);
 
 /** Each row has two targets, so Enter can open the issue or go straight to its PR tab (#980). */
-test("Left and right move the ring between a row's issue and pull request cells, and Enter on the PR cell opens the PR tab", async ({ terminal }) => {
-  const term = await startTable(terminal);
+test("Left and right move the ring between a row's issue and pull request cells, and Enter on the PR cell opens the PR tab", async () => {
+  const term = shared();
   const row = rowOf(term, '#91 Open and in review');
   term.write('\x1b[C');
   await expect.poll(ringOn(term, '#95', row)).toBe(true);
@@ -96,8 +129,8 @@ test("Left and right move the ring between a row's issue and pull request cells,
 }, 60_000);
 
 /** From a PR cell, Up and Down jump to the next row that has a PR, so the ring never lands on an empty cell (#980). */
-test('Up and down keep the column, and from a PR cell skip rows without one', async ({ terminal }) => {
-  const term = await startTable(terminal);
+test('Up and down keep the column, and from a PR cell skip rows without one', async () => {
+  const term = shared();
   const [first, plain, last] = [rowOf(term, '#91 Open and in review'), rowOf(term, '#90 Open since last week'), rowOf(term, '#89 Open with a pull request')];
   term.write('\x1b[C');
   await expect.poll(ringOn(term, '#95', first)).toBe(true);
@@ -112,8 +145,8 @@ test('Up and down keep the column, and from a PR cell skip rows without one', as
 }, 60_000);
 
 /** The status row has no PR cell, so the ring must not get stuck in the PR column above the list (#980). */
-test('Up past the top row rests on the status row, never on a PR cell', async ({ terminal }) => {
-  const term = await startTable(terminal);
+test('Up past the top row rests on the status row, never on a PR cell', async () => {
+  const term = shared();
   const first = rowOf(term, '#91 Open and in review') ?? 0;
   const onStatusRow = () => ringed(term)().every(cell => cell.row < first && cell.text !== '✓') && ringed(term)().length > 0;
   term.write('\x1b[A');
@@ -151,8 +184,8 @@ test("An epic's row leads with its disclosure cell, which the ring never lands o
  * The header labels the columns without being a stop for the ring, so the arrows still go from the first row to the
  * status row (#980).
  */
-test('A header row above the issue rows names the issue and PR columns, aligned to their cells, and the arrows skip it', async ({ terminal }) => {
-  const term = await startTable(terminal);
+test('A header row above the issue rows names the issue and PR columns, aligned to their cells, and the arrows skip it', async () => {
+  const term = shared();
   const first = rowOf(term, '#91 Open and in review') ?? 0;
   const header = line(term, first - 1)
     .map(cell => cell.data)

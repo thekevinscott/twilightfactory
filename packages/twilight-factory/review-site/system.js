@@ -1,6 +1,7 @@
 import { escapeHtml } from '/html.js';
-import { breaksList } from './system-breaks.js';
+import { countdown, runCountdowns, tickCountdowns } from './countdown.js';
 import { mountPicking } from './system-drag.js';
+import { mainCard } from './system-main.js';
 import { animate, snapshot, still } from './system-motion.js';
 import { followSystem, readSystem } from './system-stream.js';
 
@@ -24,7 +25,8 @@ const WAITING = 'waiting for the next train';
 
 // A circle: its issue's number over a PR button, or its own number when it has no issue, with the title and why it
 // waits in the hover (#2213, #2571). A waiting one can be picked for a new train (#2872).
-const cell = ({ number, title, url, issue, culprit, reason }) => {
+// One waiting for the next train has a clock at its top left until that train leaves (#2944).
+const cell = ({ number, title, url, issue, culprit, reason, departs }) => {
   const parts = issue
     ? [link(issue.url, span('number', numbered(issue.number)), 'issue'), link(url, 'PR', 'pull')]
     : [link(url, span('number', numbered(number)), 'pull')];
@@ -34,6 +36,9 @@ const cell = ({ number, title, url, issue, culprit, reason }) => {
   }
   if (reason) {
     parts.push(span('reason', reason));
+  }
+  if (departs) {
+    parts.push(countdown({ ...departs, label: 'the next train leaves in' }));
   }
   const names = ['cell', issue ? 'paired' : '', culprit ? 'culprit' : ''].filter(Boolean).join(' ');
   const hint = [title, reason].filter(Boolean).join(': ');
@@ -52,39 +57,6 @@ const lane = ({ branch, number, url, state, doing, runUrl, riders }) => {
   const header = [link(url, escapeHtml(branch), 'branch'), span('pull', numbered(number)), run].join(' ');
   const body = riders.length > 0 ? cells(riders) : empty(NO_RIDERS);
   return `<section class="lane" data-branch="${escapeHtml(branch)}" data-pull="${number}" data-state="${escapeHtml(state)}"><header>${header}</header>${body}</section>`;
-};
-
-// As `tf throughput` prints a gap.
-const gap = minutes => {
-  if (minutes === null) {
-    return '-';
-  }
-  return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, '0')}m`;
-};
-
-const KINDS = ['merges', 'issues', 'lines', 'gap'];
-
-const th = text => `<th>${text}</th>`;
-
-// What `tf throughput` prints, newest day first (#2826).
-const throughputTable = days => {
-  if (!days || days.length === 0) {
-    return '';
-  }
-  const header = ['day', ...KINDS].map(th).join('');
-  const row = day => {
-    const values = [day.merges, day.issues, day.lines, gap(day.medianGapMinutes)];
-    const counts = KINDS.map((kind, index) => `<td data-kind="${kind}">${escapeHtml(String(values[index]))}</td>`).join('');
-    return `<tr data-day="${escapeHtml(day.day)}"><td>${escapeHtml(day.day.slice(5))}</td>${counts}</tr>`;
-  };
-  return `<table class="throughput"><tr>${header}</tr>${days.toReversed().map(row).join('')}</table>`;
-};
-
-// Main's state as tf's pane shows it (#2408); under trains that is always passing (#1924).
-const mainCard = (main, days, breaks) => {
-  const health = main ? `<p>${span('health', main.label)}</p>` : '';
-  const tone = main?.tone ? ` data-tone="${escapeHtml(main.tone)}"` : '';
-  return `<section class="main"${tone}><h2>main</h2>${health}${throughputTable(days)}${breaksList(breaks)}</section>`;
 };
 
 const RUNNERS_FULL = 'The runners are full: it starts once they have room.';
@@ -234,6 +206,7 @@ export const mountSystem = view => {
     if (html !== drawn && !held) {
       const before = drawn === undefined || still() ? undefined : snapshot(main);
       redraw(main, html);
+      tickCountdowns(main);
       drawn = html;
       picking.mark();
       if (before) {
@@ -287,4 +260,5 @@ export const mountSystem = view => {
     }
   });
   followSystem(draw);
+  runCountdowns(main);
 };
