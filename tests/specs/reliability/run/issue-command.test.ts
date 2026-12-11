@@ -56,13 +56,19 @@ const withLoop = async () => {
 
 const numbers = (issues: { number: number }[]) => issues.map(({ number }) => number);
 
-/** Reading issues goes through tf's loop, as `tf issue <number>` does (#1391), and pull requests never count as issues. */
+// The list reads tf's local copy of the issues, which the loop fills from GitHub once it starts (#3273).
+const filled = { timeout: 30_000, interval: 500 };
+
+/**
+ * Reading issues goes through tf's loop, as `tf issue <number>` does (#1391), and pull requests never count as issues.
+ * The loop answers from its local copy of the issues, so each list waits for the copy to fill (#3273).
+ */
 describe('tf issue list', () => {
   /** With no state named, the open issues, newest first, each with its title, state, labels and link. */
   test('lists the open issues and no pull requests', async () => {
     const { tf, commandLog } = await withLoop();
+    await expect.poll(async () => numbers(await tf('issue', 'list', '--json')), filled).toEqual([91, 90]);
     const issues = await tf('issue', 'list', '--json');
-    expect(numbers(issues)).toEqual([91, 90]);
     expect(issues[1]).toEqual({
       number: 90,
       title: 'Open since last week',
@@ -77,13 +83,13 @@ describe('tf issue list', () => {
   /** `--state closed` lists only closed issues. */
   test('lists the closed issues', async () => {
     const { tf } = await withLoop();
-    expect(numbers(await tf('issue', 'list', '--state', 'closed', '--json'))).toEqual([89, 87, 86, 85, 83, 82]);
+    await expect.poll(async () => numbers(await tf('issue', 'list', '--state', 'closed', '--json')), filled).toEqual([89, 87, 86, 85, 83, 82]);
   }, 90_000);
 
   /** `--search` keeps the issues whose title or body holds the text, ignoring case, open or closed. */
   test('searches the issues by text', async () => {
     const { tf } = await withLoop();
-    expect(numbers(await tf('issue', 'list', '--state', 'all', '--search', 'CLOSED ON THE 2', '--json'))).toEqual([89, 87, 85]);
+    await expect.poll(async () => numbers(await tf('issue', 'list', '--state', 'all', '--search', 'CLOSED ON THE 2', '--json')), filled).toEqual([89, 87, 85]);
   }, 90_000);
 });
 
