@@ -1,0 +1,11 @@
+target = "pr"
+commit = "e7c24855"
+level = 3
+comment = """
+Changed: Nothing on screen beyond the redraw change; this is about two open pull requests.
+Why: The hand-rolled code the issue names, the start-train button keeper (#3017) and the unchanged-card skip (#2568), sits on those open pull requests and never reached main, so this change could not remove it.
+Risk: If those pull requests land as they are, they bring back per-control redraw code next to the library, and may conflict with this change in the system and review tabs.
+Check: That #3017 and #2568 drop their redraw code, keeping only their specs.
+"""
+source = "issue #3021"
+created = 2026-12-11T04:56:18Z
