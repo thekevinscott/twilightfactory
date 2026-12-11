@@ -4,6 +4,7 @@ import { issueWatcher } from './issue-watchers.js';
 import { mainWatcher } from './main-watcher.js';
 import { runsWatcher } from './runs-watcher.js';
 import { pullRequestHeadWatcher } from './pull-request-head-watchers.js';
+import { pullRequestRecordWatcher } from './pull-request-records.js';
 import { activityWatcher, conflictWatcher, pullRequestWatcher } from './pull-request-watchers.js';
 import { trainRunWatcher } from './train-run-watcher.js';
 import { workflowRunWatcher } from './workflow-run-watcher.js';
@@ -19,5 +20,6 @@ export const definitions: (() => Watcher)[] = [
   runsWatcher as () => Watcher,
   pullRequestHeadWatcher as () => Watcher,
   trainRunWatcher as () => Watcher,
+  pullRequestRecordWatcher as () => Watcher,
   finishedTrainRunsWatcher as () => Watcher,
 ];
