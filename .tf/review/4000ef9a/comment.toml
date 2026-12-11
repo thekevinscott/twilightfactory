@@ -1,0 +1,14 @@
+target = "file"
+commit = "44b214f19"
+file = "tests/specs/oversight/review/review-site-pane-read-failure.test.ts"
+line = 41
+column = 1
+level = 2
+comment = """
+Changed: The pane read failure spec now lets the system pick the review server's port, instead of a random one between 45000 and 50000.
+Why: That spec failed this pull request's train because the server could not get its random port; this pull request only changes browser motion code (#2807).
+Risk: It changes a spec outside this pull request's issue. About twenty other review specs still pick random ports in the same range, which Linux also hands out to outgoing connections, so they can fail the same way.
+Check: Whether those specs should move to port 0 too, in their own issue.
+"""
+source = "pr #2811"
+created = 2026-12-11T01:18:59Z

@@ -3,25 +3,19 @@
  * rode a train, how many were named culprits, and how many trains failed. tf derives these from the trains' runs and
  * the train merges in git, with nothing stored, so Kevin can see at a glance whether broken pull requests are rising.
  * The runs come from tf's local copy of every Actions run, read through dirsql, not from a watch of their own (#2827).
+ * The counts no longer sit on main's column, which is a bare line (#3232); the review site's `/api/system` still
+ * answers them.
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { type Browser, chromium } from 'playwright-core';
-import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { chromium } from 'playwright-core';
+import { describe, expect, onTestFinished, test } from 'vitest';
 
 const WAIT_MS = 20_000;
 const REPO = 'thekevinscott/twilightfactory';
 const HOUR_MS = 60 * 60 * 1000;
-
-let browser: Browser;
-beforeAll(async () => {
-  browser = await chromium.launch();
-});
-afterAll(async () => {
-  await browser?.close();
-});
 
 const serve = (cwd: string, env: Record<string, string | undefined>) => {
   const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -120,32 +114,29 @@ const setUp = () => {
   return { cwd, dir };
 };
 
-/** The counts sit on main's card, so they read beside main's state. */
+/** The counts come from the review site's system answer, with nothing on main's line (#3232). */
 describe('How often pull requests break trains, on the system tab', () => {
   /**
    * Over the last day, four pull requests rode a train, one was named the culprit, and one train failed. The run from
    * before the day and the feeder's own run don't count. tf reads no list of finished train runs of its own (#2827).
    */
-  test('Main shows how many pull requests rode trains, how many were culprits and how many trains failed in the last 24 hours', async () => {
+  test('The system answer counts how many pull requests rode trains, were culprits and failed trains in the last 24 hours, and main shows none of it', async () => {
     const { cwd, dir } = setUp();
     const { log } = await proxyRequests();
     const env = startLoop(cwd, { ...process.env, ...proxyEnv(dir, log), GH_TOKEN: 'gho_review' });
     const url = await serve(cwd, env);
-    const page = await browser.newPage();
-    onTestFinished(() => page.close());
-    await page.goto(new URL('/system/', url).href);
+    const breaks = async () => {
+      const answer = await fetch(new URL('/api/system', url));
+      return ((await answer.json()) as { breaks?: unknown }).breaks;
+    };
+    await expect.poll(breaks, { timeout: WAIT_MS }).toEqual({ hours: 24, rode: 4, culprits: 1, failed: 1 });
 
+    const browser = await chromium.launch();
+    onTestFinished(() => browser.close());
+    const page = await browser.newPage();
+    await page.goto(new URL('/system/', url).href);
     await page.locator('section.main').waitFor({ timeout: WAIT_MS });
-    const shown = () =>
-      page
-        .locator('section.main .breaks [data-kind]')
-        .evaluateAll(rows => rows.map(row => [(row as HTMLElement).dataset.kind, row.querySelector('dd')?.textContent]));
-    await expect.poll(shown, { timeout: WAIT_MS }).toEqual([
-      ['rode', '4'],
-      ['culprits', '1'],
-      ['failed', '1'],
-    ]);
-    expect(await page.locator('section.main .breaks .period').textContent()).toBe('last 24h');
+    expect(await page.locator('section.main').textContent()).toBe('');
     const finishedTrainReads = requestLog(log)
       .map(request => new URL(request.url))
       .filter(read => read.pathname.endsWith('/actions/workflows/train-tests.yml/runs') && read.searchParams.get('status') === 'completed');

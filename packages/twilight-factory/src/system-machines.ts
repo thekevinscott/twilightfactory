@@ -5,15 +5,16 @@ import * as gh from 'twilight-gh';
 import { type Feeder, type Train, trainState } from 'twilight-train-machine';
 import { agentTable } from './agent-table.js';
 import { git } from './implementors/action.js';
-import { type MachineGraph, machineGraph } from './machine-diagrams.js';
+import { mermaidLines } from './machine-diagrams.js';
 import { leftOutHeads } from './train.js';
 import { TRAIN_BRANCH } from './train-refs.js';
 
 // The system tab's state diagrams (#2534): the system and train machines as their READMEs draw them, each with the
 // state it is in now, and how many issues, pull requests and agents are in each of their states.
 
-export interface SystemMachine extends MachineGraph {
+export interface SystemMachine {
   name: string;
+  diagram?: string;
   current?: string;
 }
 
@@ -25,10 +26,14 @@ const readme = async (name: string) => {
   return readFile(path.join(path.dirname(entry), '..', 'README.md'), 'utf8');
 };
 
+// The README's flowchart, which the review site draws with mermaid as it does every machine (#2713).
 const graph = (name: string, current: string | undefined): Promise<SystemMachine> =>
   readme(name).then(
-    text => ({ name, ...machineGraph(text), ...(current ? { current } : {}) }),
-    () => ({ name, nodes: [], edges: [] }),
+    text => {
+      const lines = mermaidLines(text);
+      return { name, ...(lines.length > 0 ? { diagram: lines.join('\n') } : {}), ...(current ? { current } : {}) };
+    },
+    () => ({ name }),
   );
 
 export interface TrainRead {
