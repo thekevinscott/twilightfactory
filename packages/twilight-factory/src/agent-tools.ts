@@ -2,6 +2,7 @@ import { type ExtensionAPI, isToolCallEventType } from '@earendil-works/pi-codin
 import * as gh from 'twilight-gh';
 import { Type } from 'typebox';
 import { githubRepo } from './github-repo.js';
+import { storeCheckout, storedJobLogs } from './job-logs.js';
 import { githubToken } from './token.js';
 
 // Loaded into each of tf's subagents, so their GitHub calls go through twilight-gh's throttled pool, not the gh CLI.
@@ -65,7 +66,7 @@ export default function agentTools(pi: ExtensionAPI) {
     parameters: Type.Object({ run_id: Type.Number({ description: "The run's id" }) }),
     execute: async (_id, params, _signal, _onUpdate, ctx) => {
       const { github, repo } = await target(ctx.cwd);
-      return text(await gh.failedRunLogs(github, repo, params.run_id));
+      return text(await gh.failedRunLogs(github, repo, params.run_id, { log: storedJobLogs(await storeCheckout(ctx.cwd), github, repo) }));
     },
   });
   pi.registerTool({

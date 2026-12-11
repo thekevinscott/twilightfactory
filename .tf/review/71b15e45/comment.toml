@@ -1,0 +1,11 @@
+target = "pr"
+commit = "17f18c875"
+level = 2
+comment = """
+Changed: This pull request no longer changes how the review server binds a free port; it keeps main's retry when another process takes the port.
+Why: Binding Vite's HTTP server directly skipped Vite's own start-up, and review-site specs timed out on the train; main had meanwhile landed a retry for the same race (#3364).
+Risk: A retry narrows the race rather than closing it, so a busy box could still lose the port five times in a row.
+Check: That review-site specs stop failing with a port already in use.
+"""
+source = "pr #3367"
+created = 2026-12-11T20:00:47Z

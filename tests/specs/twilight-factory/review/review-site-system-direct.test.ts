@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { RECORDS_OPERATION, recordsFromDetails } from '../../../pull-request-records.ts';
 
 const WAIT_MS = 20_000;
 const REPO = 'thekevinscott/twilightfactory';
@@ -81,11 +82,8 @@ const setUp = () => {
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const fixture = (open: number[]) => {
     const dir = mkdtempSync(path.join(tmpdir(), 'tf-system-direct-fixture-'));
-    write(
-      dir,
-      `repos/${REPO}/pulls.json`,
-      open.map(number => pull(number, heads[number] ?? '')),
-    );
+    const pulls = open.map(number => pull(number, heads[number] ?? ''));
+    write(dir, `repos/${REPO}/pulls.json`, pulls);
     const details = Object.fromEntries(
       open.map(number => [
         `pr${number}`,
@@ -93,6 +91,7 @@ const setUp = () => {
       ]),
     );
     write(dir, 'graphql#PullRequestDetails.json', { data: { repository: details } });
+    write(dir, `${RECORDS_OPERATION}.json`, recordsFromDetails(REPO, pulls, details));
     return dir;
   };
   return { cwd, fixture };

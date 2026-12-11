@@ -11,6 +11,7 @@ import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
 import { claudeSession, startClaude } from '../../claude-code.ts';
 import { pressUntil } from '../../press-until.ts';
+import { answerDialog } from '../../dialog-grace.ts';
 
 const COLS = 160;
 
@@ -36,18 +37,15 @@ const ringed = (term: Term) => () =>
 
 const ringHolds = (term: Term, pattern: RegExp) => () => ringed(term)().some(text => pattern.test(text));
 
-const until = (check: () => boolean, timeout = 15_000) =>
+const until = (check: () => boolean) =>
   vi.waitFor(
     () => {
       if (!check()) {
         throw new Error('not yet');
       }
     },
-    { timeout },
+    { timeout: 15_000 },
   );
-
-// biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the whole screen.
-const dialogUp = (term: Term) => term._getScreenText().includes('Run qa now?');
 
 const settle = () =>
   new Promise(resolve => {
@@ -174,14 +172,7 @@ test("Down rings a scheduled agent, and Enter on it asks to run it now; Run mark
   term.write('\r');
   await expectTerminal(term.getByText('Run qa now?')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('❯ 1. Run')).toBeVisible();
-  // The dialog drops keys for a moment after it shows, and a loaded runner stretched that past the 1 s poll that pressed
-  // Down and Up around it, or let a late Down wrap past Cancel (#3460). Enter on Run until the dialog goes: a dropped
-  // Enter leaves it up, and a spare one lands on the robot button and opens the list again.
-  for (let press = 0; press < 10 && dialogUp(term); press += 1) {
-    term.write('\r');
-    await until(() => !dialogUp(term), 2000).catch(() => undefined);
-  }
-  await expectTerminal(term.getByText('Run qa now?')).notToBeVisible({ timeout: 15_000 });
+  await answerDialog(term);
   // A state file with no `due` counts as due, so the scheduled machine starts the run on tf's next tick.
   await expect.poll(() => JSON.parse(readFileSync(qaState, 'utf8')), { timeout: 15_000 }).toEqual({ state: 'complete', tries: 0 });
   await settle();
