@@ -3,7 +3,7 @@ import type { Found, PollContext } from './events.js';
 import { defineWatcher } from './events.js';
 import { commitsSince, fixPassed } from './fix.js';
 import { headSha, isGreen, isRed, listRuns, openRedIssues, picker, type Run, tested } from './runs.js';
-import { fixerFiled, testsDispatchFailed } from './statuses.js';
+import { type CommitStatus, dispatchFailedIn, fixerFiledIn, listStatuses } from './statuses.js';
 
 // What tf's main machine reads, each the current value rather than a change.
 export interface MainValues {
@@ -27,6 +27,8 @@ export interface MainValues {
   'main.fix_passed': boolean;
   // Whether GitHub refused tf's last dispatch of tests on main's head (#1343).
   'main.dispatch_failed': boolean;
+  // The statuses of main's head, and of the newest completed run's commit when that run failed, for tf's store (#3396).
+  'main.statuses': { sha: string; statuses: CommitStatus[] }[];
 }
 
 // One base...head pair never changes its count, so each pair is compared once.
@@ -40,21 +42,31 @@ const once = <T>(load: () => Promise<T>) => {
   };
 };
 
-// The reads one poll shares: the run listing, main's head and the red issues.
+// The reads one poll shares: the run listing, main's head, the red issues and each commit's statuses.
 const shared = ({ github, repo }: PollContext) => {
   const listing = once(() => listRuns(github, repo).then(listed => picker(github, repo, listed)));
+  const statuses = new Map<string, Promise<CommitStatus[]>>();
   return {
     pick: (keep: (run: Run) => boolean, title?: string) => listing().then(picked => picked(keep, title)),
     head: once(() => headSha(github, repo)),
     redIssues: once(() => openRedIssues(github, repo)),
+    statusesOf: (sha: string) => {
+      const known = statuses.get(sha) ?? listStatuses(github, repo, sha);
+      statuses.set(sha, known);
+      return known;
+    },
   };
 };
 
 // Reads only the values something listens to, so a caller that needs one input pays for that one alone.
 const read = async (context: PollContext, reads: ReturnType<typeof shared>, wanted: (type: string) => boolean): Promise<Partial<MainValues>> => {
   const { github, repo } = context;
-  const { pick, head, redIssues } = reads;
+  const { pick, head, redIssues, statusesOf } = reads;
   const run = once(() => pick(tested));
+  const failedHead = async () => {
+    const last = await pick(listed => listed.status === 'completed' && tested(listed));
+    return last !== null && isRed(last) ? last.headSha : undefined;
+  };
   const commits = async () => {
     const [last, sha] = await Promise.all([run(), head()]);
     if (last === null || last.status !== 'completed') {
@@ -86,13 +98,27 @@ const read = async (context: PollContext, reads: ReturnType<typeof shared>, want
     'main.head': head,
     'main.red_issues': redIssues,
     'main.fixer_filed': async () => {
-      const last = await pick(listed => listed.status === 'completed' && tested(listed));
-      return last !== null && isRed(last) && fixerFiled(github, repo, last.headSha).catch(() => false);
+      const sha = await failedHead();
+      return sha !== undefined && statusesOf(sha).then(fixerFiledIn, () => false);
     },
     'main.commits_since_run': commits,
     'main.fix_passed': fixed,
     // Only a GO state shows it, which the watcher can't tell, so a failed read shows no flag rather than failing the poll.
-    'main.dispatch_failed': async () => testsDispatchFailed(github, repo, await head()).catch(() => false),
+    'main.dispatch_failed': async () => statusesOf(await head()).then(dispatchFailedIn, () => false),
+    // Only tf's store reads it, so a failed read skips that commit rather than failing the poll.
+    'main.statuses': async () => {
+      const found: (string | undefined)[] = await Promise.all([head(), failedHead()]).catch(() => []);
+      const shas = [...new Set(found.filter((sha): sha is string => sha !== undefined && sha !== ''))];
+      const lists = await Promise.all(
+        shas.map(sha =>
+          statusesOf(sha).then(
+            listed => [{ sha, statuses: listed }],
+            () => [],
+          ),
+        ),
+      );
+      return lists.flat();
+    },
   };
   const types = (Object.keys(values) as (keyof MainValues)[]).filter(wanted);
   const found = await Promise.all(types.map(type => values[type]()));
@@ -139,6 +165,7 @@ export const mainWatcher = () => {
       'main.commits_since_run',
       'main.fix_passed',
       'main.dispatch_failed',
+      'main.statuses',
     ],
     webhook: {
       event: ['workflow_run', 'push', 'issues', 'pull_request.opened', 'pull_request.edited', 'pull_request.closed'],
