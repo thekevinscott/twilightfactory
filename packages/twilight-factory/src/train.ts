@@ -19,7 +19,8 @@ import { fixTrainInput } from './fix-train-input.js';
 import { heldBranches, heldCulprits, holdCulprit, releaseHeld } from './held-culprit.js';
 import { fetchRefs, git, hasRef, isAncestor, isFeeder, isTrain, lines, MAIN, membersOf, TRAIN, TRAIN_BRANCH, TRAIN_CHECK } from './train-refs.js';
 import { regularTrainPulls } from './train-suspects.js';
-import { dropTrainAsk, trainAsked } from './train-ask.js';
+import { decided } from './machine-states.js';
+import { askedPulls, dropTrainAsk, trainAsked } from './train-ask.js';
 import { heldPulls } from './train-holder.js';
 
 // One tick of the train machine under merge = "train" (packages/state-machines/train/README.md).
@@ -276,7 +277,9 @@ export const trainTick = async ({
   const train =
     open && (await hasRef(cwd, TRAIN)) ? await trainOf({ cwd, github, repo }, open, runs.get(open.number) ?? null, conflicting.has(open.number)) : null;
   const asked = await trainAsked(cwd);
-  const state = trainState({ feeders, train, runnersFull, asked });
+  const input = { feeders, train, runnersFull, asked };
+  const state = trainState(input);
+  decided('train', 'train', state, input);
   await act(context, state, { feeders, train, open, listed, runnersFull });
   // An ask is kept only while the runners hold back the train it would start.
   if (asked && !(state === 'WAIT' && trainState({ feeders, train, asked }) === 'NEXT')) {
@@ -298,7 +301,7 @@ const act = async (context: Context, state: TrainState, { feeders, train, open, 
     await build(context, candidates, open);
   }
   if (state === 'NEXT' && train) {
-    await startNextTrain(context, feeders, train.riders);
+    await startNextTrain(context, feeders, train.riders, await askedPulls(context.cwd));
   }
   if (state === 'AUTO_MERGE' && open) {
     await gh.enableAutoMerge(context.github, { nodeId: open.nodeId, draft: open.draft });
@@ -309,10 +312,12 @@ const act = async (context: Context, state: TrainState, { feeders, train, open, 
 };
 
 // The pull requests waiting behind a train in flight ride their own, on main, as a fix train does (#2217). Once it
-// opens they count as suspects, so the regular train leaves them out until it lands or they leave it.
-const startNextTrain = async ({ cwd, github, repo, onFixTrainError = () => undefined }: Context, feeders: Pull[], onTrain: string[]) => {
+// opens they count as suspects, so the regular train leaves them out until it lands or they leave it. Pull requests
+// Kevin picked and dropped on the system tab ride it alone (#2872).
+const startNextTrain = async ({ cwd, github, repo, onFixTrainError = () => undefined }: Context, feeders: Pull[], onTrain: string[], picked: number[]) => {
   const riding = new Set(onTrain);
-  const waiting = feeders.filter(f => !(f.merged || f.conflicting || riding.has(f.head)));
+  const chosen = new Set(picked);
+  const waiting = feeders.filter(f => !(f.merged || f.conflicting || riding.has(f.head)) && (chosen.size === 0 || chosen.has(f.number)));
   if (waiting.length === 0) {
     return;
   }

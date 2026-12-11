@@ -1,15 +1,12 @@
 /**
  * The internals section of the docs site, built from a fixture tests folder so the spec doesn't depend on the real suite (#1526).
  */
-import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
+import { buildDocs } from '../../docs-build.ts';
 
-const root = fileURLToPath(new URL('../../../', import.meta.url));
-const docs = path.join(root, 'packages/docs');
 const blob = 'https://github.com/thekevinscott/twilightfactory/blob/main/tests';
 
 const specs: Record<string, string> = {
@@ -45,11 +42,7 @@ test('The docs site has an internals page per spec, grouped by its folder, listi
     writeFileSync(path.join(tests, file), source);
   }
   const out = mkdtempSync(path.join(tmpdir(), 'tf-docs-'));
-  execFileSync(path.join(docs, 'node_modules/.bin/vitepress'), ['build', '--outDir', out], {
-    cwd: docs,
-    stdio: 'pipe',
-    env: { ...process.env, TF_DOCS_TESTS: tests },
-  });
+  buildDocs(out, { TF_DOCS_TESTS: tests });
 
   const sources: Record<string, string> = {
     'main-is-green/gate': 'specs/main-is-green/gate.test.ts',

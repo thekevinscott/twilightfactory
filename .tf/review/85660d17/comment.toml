@@ -1,0 +1,11 @@
+target = "pr"
+commit = "0fba3651"
+level = 2
+comment = """
+Changed: The review site has a new analytics tab, last in the tab row, that holds the seven-day throughput table; the system tab's main card now shows only main's state.
+Why: Kevin asked for throughput to stop being part of main and to live on its own tab (#2866).
+Risk: Picked without Kevin: the tab is named "analytics", reads its own `/api/analytics` rather than the system tab's answer, refreshes once a minute, and says "Nothing merged on main this week." when the week is empty.
+Check: That the tab's name, place and refresh rate suit you.
+"""
+source = "issue #2866"
+created = 2026-12-11T01:23:56Z

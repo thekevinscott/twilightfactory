@@ -1,5 +1,5 @@
 /**
- * The review site's right pane has its own tabs, `mod`, `review`, `files` and `system`, in its top row, with the
+ * The review site's right pane has its own tabs, `mod`, `review`, `files`, `system` and `analytics` (#2866), in its top row, with the
  * selected tab's content below them (#2182). The tabs left the page header for the pane, so switching tabs redraws
  * only the pane and the chat column beside it stays as it was.
  */
@@ -44,10 +44,10 @@ const tabs = (page: Page) => page.locator('section.pane[aria-label="tf"] > nav.p
 const current = (page: Page) => tabs(page).locator('a[aria-current="page"]').textContent();
 
 /** The tabs are the pane's top row, in Kevin's order, and the old page header with its own links is gone. */
-test("The tf pane's top row holds the mod, review, files and system tabs", async () => {
+test("The tf pane's top row holds the mod, review, files, system and analytics tabs", async () => {
   const page = await openSite();
   await tabs(page).waitFor({ timeout: WAIT_MS });
-  expect(await tabs(page).locator('a').allInnerTexts()).toEqual(['mod', 'review', 'files', 'system']);
+  expect(await tabs(page).locator('a').allInnerTexts()).toEqual(['mod', 'review', 'files', 'system', 'analytics']);
   expect(await page.evaluate(() => document.querySelector('section.pane')?.firstElementChild?.matches('nav.pages'))).toBe(true);
   expect(await page.locator('.masthead').count()).toBe(0);
   expect(await current(page)).toBe('review');
