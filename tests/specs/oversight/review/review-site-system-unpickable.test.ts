@@ -72,7 +72,7 @@ describe('A queued pull request the tab cannot pick for a train', () => {
     const page: Page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, reducedMotion: 'reduce' });
     onTestFinished(() => page.close());
     await page.route('**/api/system*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SYSTEM) }));
-    await page.goto(new URL('/system/', url).href);
+    await page.goto(new URL('/trains/', url).href);
     await page.locator('section.apart li.cell[data-pull="18"]').waitFor({ timeout: WAIT_MS });
 
     const shown = await page.locator('section.apart li.cell').evaluateAll(cells =>

@@ -97,7 +97,7 @@ test('Switching tabs changes only the page area: the chat keeps its draft and sc
   const seen: Record<string, unknown> = {};
   const tabs = page.getByRole('navigation').filter({ has: page.getByRole('link', { name: 'review' }) });
   for (const [name, pathname, content] of [
-    ['system', '/system/', 'main#system'],
+    ['trains', '/trains/', 'main#trains'],
     ['files', '/files/', '#workbench'],
     ['review', '/', '#reviews'],
   ] as const) {
@@ -110,5 +110,5 @@ test('Switching tabs changes only the page area: the chat keeps its draft and sc
   await page.locator('#workbench').waitFor({ timeout: WAIT_MS });
   seen.back = { ...(await chatState(page)), pathname: new URL(page.url()).pathname };
 
-  expect(seen).toEqual({ system: before, files: before, review: before, back: { ...before, pathname: '/files/' } });
+  expect(seen).toEqual({ trains: before, files: before, review: before, back: { ...before, pathname: '/files/' } });
 }, 120_000);

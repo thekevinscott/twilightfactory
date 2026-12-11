@@ -4,7 +4,7 @@
 
 const NO_INPUT = { type: 'object', properties: {} };
 const NUMBER = { type: 'integer', minimum: 1 };
-const TABS = ['mod', 'review', 'files', 'system', 'analytics'];
+const TABS = ['mod', 'review', 'files', 'trains', 'system'];
 
 const answer = (body, isError = false) => ({ content: [{ type: 'text', text: JSON.stringify(body ?? null) }], isError });
 
@@ -30,12 +30,12 @@ const READS = [
   },
   {
     name: 'read_system',
-    description: "What the system tab shows: the train lanes and the pull requests on each, the machines' counts and states, and main's runs.",
+    description: "What the trains and system tabs show: the train lanes and the pull requests on each, the machines' counts and states, and main's runs.",
     execute: () => get('/api/system'),
   },
   {
     name: 'read_analytics',
-    description: 'What the analytics tab shows: throughput of issues and pull requests over time.',
+    description: 'What the system tab shows: throughput of issues and pull requests over time.',
     execute: () => get('/api/analytics'),
   },
   {
@@ -99,7 +99,7 @@ const PAGE = [
 const WRITES = [
   {
     name: 'start_train',
-    description: 'Starts a train now, as the system tab\'s "Start a train now" does. Names the pull requests to put on it, or none for every one waiting.',
+    description: 'Starts a train now, as the trains tab\'s "Start a train now" does. Names the pull requests to put on it, or none for every one waiting.',
     inputSchema: { type: 'object', properties: { pullRequests: { type: 'array', items: NUMBER } } },
     execute: ({ pullRequests } = {}) => {
       const pulls = list(pullRequests);
