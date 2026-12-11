@@ -1,10 +1,18 @@
 import { readFileSync } from 'node:fs';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import * as gh from 'twilight-gh';
+import { SETTINGS_DIR } from './dirsql.js';
 
-// Every Actions run gh hears of, one file each for dirsql's runs tables (#2688). Derived from GitHub, so ignored by git.
-export const RUNS_DIR = path.join('.tf', 'runs');
+// Every Actions run in the repository, one file each for dirsql's runs tables, beside the issues and pull requests
+// (#2688, #2707). Derived from GitHub, so ignored by git.
+export const RUNS_DIR = path.join(SETTINGS_DIR, 'runs');
+
+const RETRY_MS = 10 * 60_000;
+
+const FILE = /^\d+\.json$/;
+
+type GitHub = ReturnType<typeof gh.client>;
 
 const read = async (file: string): Promise<gh.ActionsRun | undefined> => {
   try {
@@ -14,70 +22,131 @@ const read = async (file: string): Promise<gh.ActionsRun | undefined> => {
   }
 };
 
-// gh reads a run's jobs only when it sees it end, so a later change to the same attempt keeps the jobs already written.
-const merged = (run: gh.ActionsRun, known: gh.ActionsRun | undefined): gh.ActionsRun =>
-  run.jobs === undefined && run.status === 'completed' && known?.jobs !== undefined && known.attempt === run.attempt ? { ...run, jobs: known.jobs } : run;
+// Where the listing stops. The back-fill writes oldest first, so every run up to the newest on disk is there, but a
+// run without jobs yet is listed again until it has them.
+const cursor = async (dir: string): Promise<number | undefined> => {
+  const names = await readdir(dir).catch(() => []);
+  const runs = (await Promise.all(names.filter(name => FILE.test(name)).map(name => read(path.join(dir, name))))).filter(run => Number.isInteger(run?.id));
+  const ids = runs.map(run => run?.id ?? 0);
+  const open = runs.filter(run => run?.jobs === undefined).map(run => run?.id ?? 0);
+  if (open.length > 0) {
+    return Math.min(...open) - 1;
+  }
+  return ids.length > 0 ? Math.max(...ids) : undefined;
+};
 
-const writer = (cwd: string) => {
-  const dir = path.join(cwd, RUNS_DIR);
-  let queue = Promise.resolve();
+const files = (github: GitHub, repo: string, dir: string) => {
   const write = async (run: gh.ActionsRun) => {
     await mkdir(dir, { recursive: true });
     await writeFile(path.join(dir, '.gitignore'), '*\n');
     const file = path.join(dir, `${run.id}.json`);
-    const text = `${JSON.stringify(merged(run, await read(file)), null, 2)}\n`;
     const temp = `${file}.${process.pid}`;
-    await writeFile(temp, text);
+    await writeFile(temp, `${JSON.stringify(run, null, 2)}\n`);
     await rename(temp, file);
   };
-  return (run: gh.ActionsRun) => {
-    queue = queue.then(() => write(run)).catch(() => undefined);
+  // A finished run's jobs are read once per attempt: by gh when it sees the run end, else here when tf first sees it
+  // finished without them.
+  const withJobs = async (run: gh.ActionsRun): Promise<gh.ActionsRun> => {
+    if (run.status !== 'completed' || run.jobs !== undefined) {
+      return run;
+    }
+    const known = await read(path.join(dir, `${run.id}.json`));
+    if (known?.jobs !== undefined && known.status === 'completed' && known.attempt === run.attempt) {
+      return { ...run, jobs: known.jobs };
+    }
+    return { ...run, jobs: await gh.runJobDetails(github, repo, run.id) };
+  };
+  return {
+    // A failed jobs read throws, so the back-fill stops below it and starts there again.
+    put: async (run: gh.ActionsRun) => write(await withJobs(run)),
+    // A failed jobs read leaves the run without jobs, so the next start lists it again.
+    putQuietly: async (run: gh.ActionsRun) => write(await withJobs(run).catch(() => run)).catch(() => undefined),
   };
 };
 
-const RETRY_MS = 10 * 60_000;
-
-// Once per start, the failing tests of failed runs that ended before tf saw them, skipping any whose jobs are on disk
-// (#2913). After an error it starts over, after the rate limit's reset or ten minutes.
-const backfill = (github: ReturnType<typeof gh.client>, repo: string, cwd: string, write: (run: gh.ActionsRun) => void) => {
+// On the runs list's GH, which `tf test` shares. Each start first lists the runs newer than the copy, every run on the
+// first, and writes them oldest first, so a stop mid-way leaves no gap. The watch's runs wait until then. Then it reads
+// the failed runs that ended before tf saw them. After an error each step starts over, after the rate limit's reset or
+// ten minutes. Failures stay quiet: the copy is for queries, and nothing in tf waits on it.
+export const syncRuns = (events: Pick<gh.GH, 'on'>, github: GitHub, repo: string, cwd: string) => {
+  const dir = path.join(cwd, RUNS_DIR);
+  const { put, putQuietly } = files(github, repo, dir);
   let stopped = false;
   let retry: NodeJS.Timeout | undefined;
-  const known = (id: number) => {
-    try {
-      return (JSON.parse(readFileSync(path.join(cwd, RUNS_DIR, `${id}.json`), 'utf8')) as gh.ActionsRun).jobs !== undefined;
-    } catch {
-      return false;
+  let held: Map<number, gh.ActionsRun> | undefined = new Map();
+  let queue = Promise.resolve();
+  const live = (run: gh.ActionsRun) => {
+    if (held) {
+      const prior = held.get(run.id);
+      held.set(run.id, run.jobs === undefined && prior?.jobs !== undefined && prior.attempt === run.attempt ? { ...run, jobs: prior.jobs } : run);
+      return;
+    }
+    queue = queue.then(() => putQuietly(run));
+  };
+  // Each run once, by its first listing.
+  const newer = async () => {
+    const listed = new Map<number, gh.ActionsRun>();
+    const pages = gh.runHistory(github, repo, await cursor(dir));
+    for await (const page of pages) {
+      if (stopped) {
+        break;
+      }
+      for (const run of page) {
+        if (!listed.has(run.id)) {
+          listed.set(run.id, run);
+        }
+      }
+    }
+    return [...listed.values()].toSorted((a, b) => a.id - b.id);
+  };
+  const backfill = async () => {
+    const runs = await newer();
+    for (const run of runs) {
+      if (stopped) {
+        return;
+      }
+      await put(run);
     }
   };
-  const fill = async () => {
+  const later = (again: () => void) => (error: unknown) => {
+    if (!stopped) {
+      retry = setTimeout(again, gh.isRateLimit(error) ? Math.max(0, error.reset.getTime() - Date.now()) : RETRY_MS);
+    }
+  };
+  // Failed runs older than the copy's first listing, which a later start's listing never reaches (#2913).
+  const pastFailed = async () => {
+    const known = (id: number) => {
+      try {
+        return (JSON.parse(readFileSync(path.join(dir, `${id}.json`), 'utf8')) as gh.ActionsRun).jobs !== undefined;
+      } catch {
+        return false;
+      }
+    };
     for await (const run of gh.pastFailedRuns(github, repo, known)) {
       if (stopped) {
         return;
       }
-      write(run);
+      await put(run);
     }
   };
+  const fillPast = () => void pastFailed().catch(later(fillPast));
   const start = () =>
-    void fill().catch((error: unknown) => {
-      if (!stopped) {
-        retry = setTimeout(start, gh.isRateLimit(error) ? Math.max(0, error.reset.getTime() - Date.now()) : RETRY_MS);
+    void backfill().then(() => {
+      if (stopped) {
+        return;
       }
-    });
+      const waiting = [...(held?.values() ?? [])].toSorted((a, b) => a.id - b.id);
+      held = undefined;
+      for (const run of waiting) {
+        live(run);
+      }
+      fillPast();
+    }, later(start));
+  const off = events.on('runs.run', ({ data }) => live(data));
   start();
   return () => {
     stopped = true;
     clearTimeout(retry);
-  };
-};
-
-// On the runs list's GH, which `tf test` shares. A failed read is tried again on the next poll, and a failed write on
-// the run's next change.
-export const syncRuns = (events: Pick<gh.GH, 'on'>, github: ReturnType<typeof gh.client>, repo: string, cwd: string) => {
-  const write = writer(cwd);
-  const off = events.on('runs.run', ({ data }) => write(data));
-  const offBackfill = backfill(github, repo, cwd, write);
-  return () => {
     off();
-    offBackfill();
   };
 };
