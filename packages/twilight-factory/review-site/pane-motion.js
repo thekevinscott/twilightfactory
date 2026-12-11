@@ -1,7 +1,15 @@
 // The mod's spin and fade, from its own module so the two can't drift (#2155).
-import { SPIN_MS, spinFrame } from '../mod/hooks/fade.ts';
+import { FADE_MS as DEFAULT_FADE_MS, HOLD_MS as DEFAULT_HOLD_MS, envMs, fadeColor as color, SPIN_MS, spinFrame } from '../mod/hooks/fade.ts';
 
-export { FADE_MS, fadeColor, HOLD_MS, SPIN_MS, spinFrame } from '../mod/hooks/fade.ts';
+export { SPIN_MS, spinFrame } from '../mod/hooks/fade.ts';
+
+// The review server's TF_FADE_HOLD_MS and TF_FADE_MS, as the mod reads them (#3051).
+// biome-ignore lint/correctness/noUndeclaredVariables: the review server's Vite config defines it.
+const fade = __TF_FADE__;
+const hold = envMs(fade.hold, DEFAULT_HOLD_MS);
+const duration = Number(fade.duration) || DEFAULT_FADE_MS;
+export const fadeGone = (start, now) => now - start >= hold + duration;
+export const fadeColor = (start, now) => color(start, now, hold, duration);
 
 export const spinDots = (root, now) => {
   for (const dot of root.querySelectorAll('[data-spin]')) {
