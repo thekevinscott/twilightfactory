@@ -1,6 +1,7 @@
 /**
  * The analytics tab shows what `tf throughput` prints (#2826, from #1646): per day, the merges on main, the issues they
- * delivered, the lines they changed and the median gap between merges. Both read the merges on main the same way,
+ * delivered, the lines they changed, the median gap between merges and the median wait from a pull request's last
+ * push to its landing (#3217). Both read the merges on main the same way,
  * with nothing stored, so the tab and the command never disagree. The numbers live on their own tab, not on the
  * system tab's main card, which shows only main's state (#2866).
  */
@@ -54,9 +55,10 @@ const merged = (cwd: string, branch: string, pullRequest: number, lines: number,
 describe("tf throughput's numbers on the analytics tab", () => {
   /**
    * Yesterday two pull requests merged 90 minutes apart, one from an issue's branch and one not: two merges, one issue,
-   * their lines added up and a 1h30m gap, as `tf throughput` prints them. The system tab's main card shows no table.
+   * their lines added up, a 1h30m gap and no wait, since each merged as it was pushed, as `tf throughput` prints them.
+   * The system tab's main card shows no table.
    */
-  test('Analytics shows merges, issues, lines and the median gap between merges per day, and main does not', async () => {
+  test('Analytics shows merges, issues, lines, the median gap between merges and the median wait per day, and main does not', async () => {
     const cwd = gitRepo();
     const day = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
     merged(cwd, 'issue-5', 7, 10, `${day}T10:00:00Z`);
@@ -77,7 +79,7 @@ describe("tf throughput's numbers on the analytics tab", () => {
             ...[...row.querySelectorAll('[data-kind]')].map(cell => [(cell as HTMLElement).dataset.kind, cell.textContent]),
           ]),
         );
-    await expect.poll(shown, { timeout: WAIT_MS }).toEqual([[day, ['merges', '2'], ['issues', '1'], ['lines', '14'], ['gap', '1h30m']]]);
+    await expect.poll(shown, { timeout: WAIT_MS }).toEqual([[day, ['merges', '2'], ['issues', '1'], ['lines', '14'], ['gap', '1h30m'], ['wait', '0m']]]);
 
     await page.locator('nav[aria-label="tabs"] a[data-tab="system"]').click();
     await page.locator('section.main').waitFor({ timeout: WAIT_MS });
