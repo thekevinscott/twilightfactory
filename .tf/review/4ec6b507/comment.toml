@@ -1,5 +1,5 @@
 target = "commit"
-commit = "934c5d1b"
+commit = "c19e566a"
 level = 4
 comment = "Scope is the status row. Stale age stays derived in the mod from the API's builtAt, the robot popover already reads `tf agents --json`, and the stuck pull request reason is #1274."
 source = "issue #1451"

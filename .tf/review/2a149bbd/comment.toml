@@ -1,5 +1,5 @@
 target = "pr"
-commit = "05c4962b"
+commit = "c19e566a"
 level = 2
 comment = """
 Changed: `tf issue create` now searches the issues by similarity first and asks haiku whether one already covers the new one. On yes it files nothing, prints the similar issues and exits 1 until it is run again with `--confirm`.

@@ -1,5 +1,5 @@
 target = "pr"
-commit = "ea7833363"
+commit = "c19e566a"
 level = 2
 comment = """
 Changed: Issues tf keeps a copy of can be searched by similarity with dirsql's embeddings plugin, through a query written in tf's one dirsql config, above its issues table. tf ships no second config and its loop embeds nothing.

@@ -1,5 +1,5 @@
 target = "pr"
-commit = "baeb526e"
+commit = "c19e566a"
 level = 3
 comment = """
 The train with only this pull request failed one spec, `tf-mod-no-footer`: after a refresh the pane said tf's loop did not answer (run 48341617044). I changed no code for it. This pull request only gates writes that come in on the loop's port; the pane reads through the loop's socket, and those reads pass straight through as before. The same spec passed on Actions at this branch merged with main (run 48342723610).

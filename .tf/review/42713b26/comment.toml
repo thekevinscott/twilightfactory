@@ -1,5 +1,5 @@
 target = "pr"
-commit = "13658bd6e"
+commit = "c19e566a"
 level = 2
 comment = """
 Changed: The pane-scroll spec stops walking once the list first scrolls, about one pane's height of keys, and reaches the last issue with G instead of walking all 60 rows.

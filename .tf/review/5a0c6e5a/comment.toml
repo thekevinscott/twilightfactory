@@ -1,5 +1,5 @@
 target = "pr"
-commit = "2da3d691"
+commit = "c19e566a"
 level = 0
 comment = """
 Changed: When a train, main's tests or a pull request's tests start while the flaky run tf dispatched is going, tf cancels the flaky run, then dispatches it again once CI has been quiet 30 minutes, without waiting a day. The agent's state file now also holds the ID of the run tf cancelled.

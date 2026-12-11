@@ -1,5 +1,5 @@
 target = "commit"
-commit = "151c25f0"
+commit = "c19e566a"
 level = 4
 comment = "lefthook.yml is still read from the branch, so a branch that drops the pre-push entry still skips the check."
 source = "issue #1451"

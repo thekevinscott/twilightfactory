@@ -1,5 +1,5 @@
 target = "pr"
-commit = "430b29ef"
+commit = "c19e566a"
 level = 2
 comment = """
 Changed: tf's review view in Claude Code has a copy link button that copies the review site's whole keyed link, and a review page with no key now says to use it.

@@ -1,5 +1,5 @@
 target = "file"
-commit = "56833368"
+commit = "c19e566a"
 file = ".github/workflows/main-is-green.yml"
 line = 25
 column = 1

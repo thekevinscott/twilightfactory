@@ -1,5 +1,5 @@
 target = "file"
-commit = "4ede5f47"
+commit = "c19e566a"
 file = "packages/gh/src/issue-watchers.ts"
 level = 3
 comment = """

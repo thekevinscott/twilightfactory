@@ -1,5 +1,5 @@
 target = "file"
-commit = "0c52824b"
+commit = "c19e566a"
 file = "packages/twilight-factory/review-site/tsconfig.json"
 line = 1
 column = 1

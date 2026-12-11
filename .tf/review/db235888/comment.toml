@@ -1,5 +1,5 @@
 target = "pr"
-commit = "10064218"
+commit = "c19e566a"
 level = 2
 comment = """
 This pull request no longer changes how tf decides an issue is blocked. It now only adds a spec in gh: an issue tf first reads as blocked, as right after a restart, gets an event saying so once its blocker closes (#2235).

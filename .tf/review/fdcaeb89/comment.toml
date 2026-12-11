@@ -1,5 +1,5 @@
 target = "pr"
-commit = "8515038d"
+commit = "c19e566a"
 level = 1
 comment = """
 A train tick that runs past its five-minute bound now stops touching GitHub and pushing branches once it wakes. Before, it carried on from what it had read earlier and could push `train` or open and split fix trains beside the newer tick (#2384).

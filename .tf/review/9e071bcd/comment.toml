@@ -1,5 +1,5 @@
 target = "pr"
-commit = "437cce02"
+commit = "c19e566a"
 level = 0
 comment = """
 The tests-flaky agent no longer runs on a daily cron reading the trains' logs. tf now starts flaky.yml itself, which runs the whole suite 10 times at one commit, and starts the agent on that run once it finishes (#2643). It does so only when a day has passed since its last run and no CI run has started or finished in the last 30 minutes. Run in the robot button and `tf run-agent tests-flaky` still start one run at once, skipping both conditions. flaky.yml lost its own GitHub schedule, so only tf starts it. The agent stays inactive until you flip `active`.

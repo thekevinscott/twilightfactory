@@ -1,5 +1,5 @@
 target = "commit"
-commit = "eb216036"
+commit = "c19e566a"
 level = 4
 comment = "guard exception for agent-speed, read-only run commands only."
 source = "issue #1451"

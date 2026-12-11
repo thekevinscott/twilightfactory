@@ -1,5 +1,5 @@
 target = "pr"
-commit = "3e34e7b9"
+commit = "c19e566a"
 level = 2
 comment = """
 The review site's key cookie now lasts 400 days instead of ending when the browser closes. Once you open the URL tf prints in a browser, the plain review address (what the address bar shows, and what a bookmark or restored tab holds) can chat and act in that browser until the GitHub token changes. A failed chat send now shows the reason the server gave, such as "Open the review site from the URL tf prints to act on it", instead of always saying no session runs.

@@ -1,5 +1,5 @@
 target = "pr"
-commit = "2117a5cf"
+commit = "c19e566a"
 level = 0
 comment = """
 An issue whose agent said it is blocked by `#N` now waits until tf sees `#N` close, even if GitHub reports the issue as no longer blocked before then (#2162). Four issues each burned a second agent run while their blockers were still open.

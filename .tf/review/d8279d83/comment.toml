@@ -1,5 +1,5 @@
 target = "pr"
-commit = "fffafe74"
+commit = "c19e566a"
 level = 2
 comment = """
 The system canvas now draws each pull request as a small circle: its issue's number on top, its own number below (#2213). The title, why a queued one waits, and the culprit mark no longer show as text on the canvas. They sit in the circle's hover tooltip, and a culprit gets a thicker red ring.

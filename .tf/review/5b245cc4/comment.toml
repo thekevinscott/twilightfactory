@@ -1,5 +1,5 @@
 target = "pr"
-commit = "985bb5d7e"
+commit = "c19e566a"
 level = 0
 comment = """
 Changed: tf now keeps a copy of every GitHub Actions run in the checkout it runs in, one JSON file per run under `.tf/runs/`, with each finished run's jobs and failing tests. dirsql reads them as the `runs`, `run_jobs` and `run_failures` tables.

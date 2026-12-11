@@ -1,5 +1,5 @@
 target = "file"
-commit = "f3043f1f"
+commit = "c19e566a"
 file = "packages/gh/src/agent-prompts.ts"
 line = 17
 column = 1

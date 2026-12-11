@@ -1,5 +1,5 @@
 target = "file"
-commit = "24ea24a9"
+commit = "c19e566a"
 file = "packages/twilight-factory/src/pull-request-tick.ts"
 line = 139
 column = 1

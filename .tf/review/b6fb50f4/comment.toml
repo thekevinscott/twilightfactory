@@ -1,5 +1,5 @@
 target = "pr"
-commit = "4b7e3b3c"
+commit = "c19e566a"
 level = 4
 comment = """
 Nothing changes: main already does what #2275 asks. #2235's pull request (#2276) dropped the timestamped blocker count before it landed, so tf keeps no in-memory record of when it read GitHub's count.

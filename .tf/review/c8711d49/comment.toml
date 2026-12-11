@@ -1,5 +1,5 @@
 target = "pr"
-commit = "24ea24a9"
+commit = "c19e566a"
 level = 0
 comment = "Changes the pull-request machine: a new `culprit` input starts the PR's agent, like a conflict or new comments."
 source = "issue #1805"

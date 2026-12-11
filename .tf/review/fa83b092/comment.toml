@@ -1,5 +1,5 @@
 target = "pr"
-commit = "6ca8ea178"
+commit = "c19e566a"
 level = 2
 comment = """
 Changed: Nothing. The pane-scroll spec stays as it is on main, and this pull request holds only this note.

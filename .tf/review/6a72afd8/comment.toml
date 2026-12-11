@@ -1,5 +1,5 @@
 target = "file"
-commit = "397c5099"
+commit = "c19e566a"
 file = "packages/twilight-factory/src/throughput.ts"
 line = 34
 column = 1

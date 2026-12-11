@@ -1,5 +1,5 @@
 target = "file"
-commit = "1d4c08f4"
+commit = "c19e566a"
 file = "packages/twilight-factory/mod/hooks/worker-guard.ts"
 line = 10
 column = 1

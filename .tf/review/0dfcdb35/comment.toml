@@ -1,5 +1,5 @@
 target = "commit"
-commit = "477f5992"
+commit = "c19e566a"
 level = 4
 comment = "Scheduled machine README: unchanged; its inputs are the same."
 source = "issue #1451"

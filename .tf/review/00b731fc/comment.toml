@@ -1,5 +1,5 @@
 target = "file"
-commit = "5ec6ba6e"
+commit = "c19e566a"
 file = "packages/test-proxy/src/fixtures.ts"
 line = 108
 column = 1

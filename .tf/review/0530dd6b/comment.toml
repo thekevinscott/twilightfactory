@@ -1,5 +1,5 @@
 target = "file"
-commit = "01aba79b"
+commit = "c19e566a"
 file = "packages/twilight-factory/src/main-tick-bound.ts"
 line = 4
 column = 1

@@ -1,5 +1,5 @@
 target = "pr"
-commit = "75baf1926"
+commit = "c19e566a"
 level = 0
 comment = """
 Changed: GitHub no longer asks you to review any pull request for a package.json change. Instead, an agent that adds or changes a package in a package.json's dependencies flags it at level 0, and you find it on the review site once.

@@ -1,5 +1,5 @@
 target = "commit"
-commit = "b3f041ee"
+commit = "c19e566a"
 level = 4
 comment = "a required check that never reports leaves no required context, so a PR blocked on it counts as stuck too."
 source = "issue #1451"

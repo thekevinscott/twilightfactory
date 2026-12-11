@@ -1,5 +1,5 @@
 target = "file"
-commit = "3f28b9c8"
+commit = "c19e566a"
 file = "packages/twilight-factory/mod/hooks/search.tsx"
 line = 1
 column = 1

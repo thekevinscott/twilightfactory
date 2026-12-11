@@ -1,5 +1,5 @@
 target = "pr"
-commit = "26f32e55e"
+commit = "c19e566a"
 level = 2
 comment = """
 Changed: On the review site's system tab, what a train's run is doing now links to the job running it on GitHub Actions, or to the run before a job starts. A finished train's state links to its run.

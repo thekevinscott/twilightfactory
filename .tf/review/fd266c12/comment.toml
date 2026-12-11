@@ -1,5 +1,5 @@
 target = "file"
-commit = "63149520"
+commit = "c19e566a"
 file = "biome.jsonc"
 line = 9
 column = 1

@@ -1,5 +1,5 @@
 target = "pr"
-commit = "ea6f33b6b"
+commit = "c19e566a"
 level = 3
 comment = """
 Changed: to decide when to dispatch flaky.yml, tf now reads the repository's 100 newest runs once per poll, as part of gh's watch, instead of listing flaky.yml's, tests.yml's, train-tests.yml's and pr-tests.yml's runs itself on every tick.

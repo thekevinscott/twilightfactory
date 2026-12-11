@@ -1,5 +1,5 @@
 target = "file"
-commit = "12588c0c"
+commit = "c19e566a"
 file = "packages/twilight-factory/mod/hooks/state-file.ts"
 line = 1
 column = 1

@@ -1,5 +1,5 @@
 target = "file"
-commit = "bc7a96f5c"
+commit = "c19e566a"
 file = "tests/specs/twilight-factory/delivery/closed-issue.test.ts"
 line = 33
 column = 3

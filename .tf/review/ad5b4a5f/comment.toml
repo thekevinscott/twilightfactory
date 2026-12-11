@@ -1,5 +1,5 @@
 target = "pr"
-commit = "0e806889"
+commit = "c19e566a"
 level = 2
 comment = """
 Changed: The review site's mod tab has a third toggle, board, beside table and graph. It shows open and iceboxed issues as cards in five columns: Icebox, Waiting, Agent working, Pull request open, Riding a train, with an epic's sub-issues grouped under its name.

@@ -1,5 +1,5 @@
 target = "file"
-commit = "4111d32a"
+commit = "c19e566a"
 file = "packages/gh/src/train-rules.ts"
 line = 1
 column = 1

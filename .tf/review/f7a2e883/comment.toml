@@ -1,5 +1,5 @@
 target = "pr"
-commit = "9a61376f"
+commit = "c19e566a"
 level = 0
 comment = """
 A train or fix train whose tests pass now lands even if main moved after it was built. tf rebuilds and retests one only when GitHub says it conflicts with main. tf also turns off "require branches to be up to date" on main's ruleset every tick, where it used to turn it on (#2462).

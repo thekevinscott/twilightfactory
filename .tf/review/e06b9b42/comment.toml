@@ -1,5 +1,5 @@
 target = "file"
-commit = "3d5b6452"
+commit = "c19e566a"
 file = "packages/state-machines/train/src/train.ts"
 line = 42
 column = 1

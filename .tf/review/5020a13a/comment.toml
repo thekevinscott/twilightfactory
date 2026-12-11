@@ -1,5 +1,5 @@
 target = "pr"
-commit = "5dffccba"
+commit = "c19e566a"
 level = 3
 comment = """
 Changed: Only the worst fixed waits went: train-tick-late, tf-mod-adopted-agent, the harness's wait for two loops when the old one is already dead (15 s in review-site-chat-loop-restart and any spec that restarts a dead loop), and the one-second GitHub spacing in specs.

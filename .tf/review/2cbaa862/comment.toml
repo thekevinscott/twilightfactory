@@ -1,5 +1,5 @@
 target = "pr"
-commit = "e89fee81b"
+commit = "c19e566a"
 level = 2
 comment = """
 Changed: 34 fixed sleeps in specs became waits on events: a later key's effect on the pane, a count of polls or ticks, a socket returning, the review page's refused stream. A few "nothing happened" windows got shorter by running tf faster (main-one-gh, main-tick-reads, state-no-reads) rather than by an event, since tf prints nothing per tick there.

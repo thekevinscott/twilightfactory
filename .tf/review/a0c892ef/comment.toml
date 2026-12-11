@@ -1,5 +1,5 @@
 target = "pr"
-commit = "34922cd5"
+commit = "c19e566a"
 level = 3
 comment = """
 This pull request adds two outside-in specs: tf merges a pull request GitHub calls unstable, and it turns auto-merge off on one that conflicts with main. Its body lists every behaviour the package unit tests cover, with where it is already tested from outside, or why it isn't.

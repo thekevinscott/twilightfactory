@@ -1,5 +1,5 @@
 target = "pr"
-commit = "647d7704"
+commit = "c19e566a"
 level = 1
 comment = """
 tf now deletes a fix train's branch, which closes its pull request, in two new cases (#2389). First, when GitHub won't open the pull request for a fix train tf just built: its pull requests go back to riding the regular train, and the pane shows "a fix train has no pull request". Second, when the lowest pull request on a failed or outdated fix train has left it, for example by a push: tf splits or rebuilds the rest under a new branch, then deletes the old one. A split that opened no pull request no longer counts as a started run, so it no longer holds back the other trains.

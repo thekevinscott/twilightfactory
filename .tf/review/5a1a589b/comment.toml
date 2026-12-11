@@ -1,5 +1,5 @@
 target = "pr"
-commit = "5650cfac"
+commit = "c19e566a"
 level = 0
 comment = """Changes two state machines. The pull-request machine loses its own-tests-failed input, and the agent machine loses its PUSH state (a run-ci fixer pushing before it finished). With no run-ci pull requests left, neither has a source."""
 source = "issue #1808"

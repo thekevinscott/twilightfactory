@@ -1,5 +1,5 @@
 target = "file"
-commit = "bf16c4f0"
+commit = "c19e566a"
 file = "packages/twilight-factory/mod/hooks/register.tsx"
 line = 290
 column = 5

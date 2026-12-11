@@ -1,5 +1,5 @@
 target = "file"
-commit = "eb38df51"
+commit = "c19e566a"
 file = "packages/docs/.vitepress/internals.ts"
 line = 1
 column = 1

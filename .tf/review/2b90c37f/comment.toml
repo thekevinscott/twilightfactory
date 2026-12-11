@@ -1,5 +1,5 @@
 target = "pr"
-commit = "bb7a8cd2"
+commit = "c19e566a"
 level = 2
 comment = """
 When a fix train is rebuilt on a newer main and one of its pull requests no longer merges, tf now keeps that pull request off the regular train until its agent pushes. Before, it rode the next train with no verdict (#2234): on 2026-12-09 #2145 and #2191 did, and two trains failed with both aboard.

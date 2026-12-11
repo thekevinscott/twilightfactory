@@ -1,5 +1,5 @@
 target = "commit"
-commit = "fb05b748"
+commit = "c19e566a"
 level = 4
 comment = "Background mutations still share the pool's writes line; GitHub asks for writes one at a time."
 source = "issue #1451"

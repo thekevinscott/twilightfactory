@@ -1,5 +1,5 @@
 target = "file"
-commit = "b02fdd72"
+commit = "c19e566a"
 file = ".lefthook/lint-staged.sh"
 line = 4
 column = 1

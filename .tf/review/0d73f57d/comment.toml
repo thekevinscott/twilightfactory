@@ -1,5 +1,5 @@
 target = "commit"
-commit = "eb216036"
+commit = "c19e566a"
 level = 4
 comment = "the mod guard has no spec of its own, as before; only the tf-worker hook is specced."
 source = "issue #1451"

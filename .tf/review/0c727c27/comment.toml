@@ -1,5 +1,5 @@
 target = "pr"
-commit = "4111d32a"
+commit = "c19e566a"
 level = 2
 comment = "setUpTrainRules is in packages/gh but nothing calls it yet: main has no train mode or train check name to pass. Whoever wires it should call it through dispatchClient; the current App's Administration permission is unverified, and on a 403 dispatchClient retries with the user's token."
 source = "issue #1801"

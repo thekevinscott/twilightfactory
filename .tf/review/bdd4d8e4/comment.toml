@@ -1,5 +1,5 @@
 target = "pr"
-commit = "a92e3efc"
+commit = "c19e566a"
 level = 1
 comment = """
 "Mark reviewed" on the review site no longer opens a pull request per click. Every mark goes on one branch, `review-marks`, behind one pull request; later marks add commits to it until it merges, and then the next mark starts a new one (#2592). The new "Mark all on this pull request reviewed" button marks several flags in one commit on that same pull request. With 806 unreviewed flags, a pull request per click would have flooded the trains.
