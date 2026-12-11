@@ -14,17 +14,20 @@ export const PATH_HEADER = 'x-tf-path';
 
 export type RequestPath = 'event' | 'write' | 'read';
 
-const events = new AsyncLocalStorage<boolean>();
+// The caller of the event path's requests, which the call log names (#2954); `false` outside it.
+const events = new AsyncLocalStorage<string | false>();
 
 // Requests sent while `read` runs are a subscription's poll or a webhook's follow-up.
-export const asEvent = <T>(read: () => T): T => events.run(true, read);
+export const asEvent = <T>(read: () => T, caller = 'event'): T => events.run(caller, read);
 
 // Listeners a poll calls are not part of it: their own requests are plain reads.
 export const outsideEvent = <T>(listener: () => T): T => events.run(false, listener);
+
+export const callerOf = (): string => events.getStore() || 'read';
 
 export const pathOf = (sent: Sent): RequestPath => {
   if (isWrite(sent)) {
     return 'write';
   }
-  return events.getStore() === true ? 'event' : 'read';
+  return events.getStore() ? 'event' : 'read';
 };

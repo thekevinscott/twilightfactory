@@ -11,8 +11,6 @@ import { promisify } from 'node:util';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 
-const WAIT_MS = 15_000;
-
 let browser: Browser;
 beforeAll(async () => {
   browser = await chromium.launch();
@@ -55,12 +53,18 @@ const drawn = async (issues: ReturnType<typeof issue>[]) => {
   const url = await serve(cwd);
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
+  // A cold dev server can take longer than any guess to serve the page, so each wait is for its event and only the
+  // test's own timeout bounds it (#2869).
+  page.setDefaultTimeout(0);
+  page.setDefaultNavigationTimeout(0);
   const state = { builtAt: new Date().toISOString(), main: { state: 'GO', label: 'tests due', tone: 'blue' }, issues };
   await page.route('**/api/pane*', route =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state, settings: {}, agents: [] }) }),
   );
+  const read = page.waitForResponse('**/api/pane*');
   await page.goto(new URL('mod/', url).href);
-  await page.locator(`.mod-pane .issue-row[data-number="${issues[0]?.number}"]`).waitFor({ timeout: WAIT_MS });
+  await read;
+  await page.locator(`.mod-pane .issue-row[data-number="${issues[0]?.number}"]`).waitFor();
   const rows = await page
     .locator('.mod-pane .issue-row')
     .evaluateAll(each => each.map(row => ({ number: (row as HTMLElement).dataset.number, sub: row.classList.contains('sub') })));

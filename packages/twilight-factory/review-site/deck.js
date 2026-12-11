@@ -22,3 +22,9 @@ export const order = reviews => {
 };
 
 export const step = (index, delta, length) => Math.min(Math.max(index + delta, 0), Math.max(length - 1, 0));
+
+// Flags filed by one issue's or pull request's agent ride that one pull request, whatever their level.
+export const siblings = (all, review) =>
+  /^(?:issue|pr) #\d+$/.test(review.source ?? '') && !done(review)
+    ? all.filter(other => other.source === review.source && !done(other)).map(other => other.hash)
+    : [];

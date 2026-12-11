@@ -19,6 +19,7 @@ import { fixTrainInput } from './fix-train-input.js';
 import { heldBranches, heldCulprits, holdCulprit, releaseHeld } from './held-culprit.js';
 import { fetchRefs, git, hasRef, isAncestor, isFeeder, isTrain, lines, MAIN, membersOf, TRAIN, TRAIN_BRANCH, TRAIN_CHECK } from './train-refs.js';
 import { regularTrainPulls } from './train-suspects.js';
+import { decided } from './machine-states.js';
 import { dropTrainAsk, trainAsked } from './train-ask.js';
 import { heldPulls } from './train-holder.js';
 
@@ -276,7 +277,9 @@ export const trainTick = async ({
   const train =
     open && (await hasRef(cwd, TRAIN)) ? await trainOf({ cwd, github, repo }, open, runs.get(open.number) ?? null, conflicting.has(open.number)) : null;
   const asked = await trainAsked(cwd);
-  const state = trainState({ feeders, train, runnersFull, asked });
+  const input = { feeders, train, runnersFull, asked };
+  const state = trainState(input);
+  decided('train', 'train', state, input);
   await act(context, state, { feeders, train, open, listed, runnersFull });
   // An ask is kept only while the runners hold back the train it would start.
   if (asked && !(state === 'WAIT' && trainState({ feeders, train, asked }) === 'NEXT')) {
