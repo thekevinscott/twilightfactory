@@ -178,8 +178,8 @@ test('tf throughput tracks how long each pull request waited for the train that 
     [8, 30],
   ]);
   expect(report.days).toMatchObject([{ day: '2026-12-07', medianWaitMinutes: 75 }]);
-  expect(await throughput(cwd, '--since', '2026-12-07')).toMatch(/^day\s+merges\s+issues\s+lines\s+gap\s+wait\b/m);
-  expect(await throughput(cwd, '--since', '2026-12-07')).toMatch(/^2026-12-07\s+2\s+2\s+2\s+0m\s+1h15m\b/m);
+  expect(await throughput(cwd, '--since', '2026-12-07')).toMatch(/^day\s+merges\s+issues\s+lines\s+gap\s+trains\s+failed\s+splits\s+pass\s+wait\b/m);
+  expect(await throughput(cwd, '--since', '2026-12-07')).toMatch(/^2026-12-07\s+2\s+2\s+2\s+0m\s+1\s+0\s+0\s+100%\s+1h15m\b/m);
 });
 
 /**
