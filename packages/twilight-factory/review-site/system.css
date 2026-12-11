@@ -58,7 +58,7 @@
     overflow: hidden;
   }
 
-  /* Queued circles float in one column with no card around them (#2573), under the button that starts a train (#2732). */
+  /* Queued circles float two to a row with no card around them (#2573, #2882), under the button that starts a train (#2732). */
   .queue {
     display: flex;
     grid-area: queued;
@@ -192,6 +192,39 @@
     font: 0.9rem var(--mono);
   }
 
+  .main .breaks {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0;
+    padding-block: 0.75rem;
+    padding-inline: 1rem;
+    font: 0.75rem var(--mono);
+  }
+
+  .main .breaks .period {
+    color: var(--muted);
+  }
+
+  .main .breaks div {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .main .breaks dl {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0;
+  }
+
+  .main .breaks dt {
+    color: var(--muted);
+  }
+
+  .main .breaks dd {
+    margin: 0;
+  }
+
   .riders {
     display: flex;
     flex-wrap: wrap;
@@ -202,9 +235,11 @@
     list-style: none;
   }
 
+  /* Two to a row, inside the queue's width (#2882). */
   .apart .riders {
-    flex-direction: column;
-    flex-wrap: nowrap;
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    gap: 0.75rem;
     padding: 0;
   }
 
