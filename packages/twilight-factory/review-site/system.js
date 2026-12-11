@@ -59,10 +59,14 @@ const cells = list => `<ul class="riders">${list.map(cell).join('')}</ul>`;
 
 const builtAt = at => (at ? span('built', new Date(at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })) : '');
 
-// One build of a train's chain: its branch and pull request, when it was built, how it ended and what it became.
-const build = ({ branch, number, builtAt: at, members, result, run, became }) => {
+// One build of a train's chain: its branch and pull request, when it was built, how its run ended and how long it took,
+// and what it became.
+const build = ({ branch, number, builtAt: at, members, result, run, minutes, became }) => {
   const parts = [branch ? span('branch', branch) : '', number ? span('pull', numbered(number)) : '', builtAt(at)];
   parts.push(run ? link(run.url, escapeHtml(`${result}, run ${run.id}`), 'result') : span('result', result));
+  if (minutes !== undefined) {
+    parts.push(span('minutes', `${minutes} min`));
+  }
   if (members.length > 0) {
     parts.push(span('members', members.map(numbered).join(' ')));
   }
