@@ -245,7 +245,7 @@ export const reviewServer = async (checkout: string) => {
       plugins: [filesPage, noRepo(repo)],
       // A cold cache found by discovery held the page's first load about 600ms after the URL printed; the page's
       // libraries named up front are built before it prints. A new library the page imports goes in this list.
-      optimizeDeps: { noDiscovery: true, include: ['idiomorph', 'marked'] },
+      optimizeDeps: { noDiscovery: true, include: ['idiomorph', 'marked', 'mermaid', 'chart.js/auto'] },
       server: {
         proxy: repo === undefined ? {} : { '/api': toLoop(repo) },
         // "localhost" can bind ::1 alone, while clients that resolve localhost to 127.0.0.1 get refused (#1216).
