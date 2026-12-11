@@ -35,7 +35,7 @@ const landed = (cwd: string, branch: string, pullRequest: number, riders: [numbe
 /**
  * A train of two lands. Train #30 fails and splits: its half `a` lands, its half `b` fails again and splits, and that
  * half's `ba` lands. Throughput counts three trains landed and two failed, the first split into `a` and `b` and the
- * second into `ba`, each with the pull requests it carried.
+ * second into `ba`, each with the pull requests it carried. Three of the five trains passed: a pass rate of 0.6.
  */
 test('tf throughput counts the trains that landed, the trains that failed and the fix trains each split into', async () => {
   const cwd = gitRepo();
@@ -54,7 +54,7 @@ test('tf throughput counts the trains that landed, the trains that failed and th
 
   const report = JSON.parse(await throughput(cwd, '--since', '2026-12-07', '--json'));
 
-  expect(report.days).toMatchObject([{ day: '2026-12-07', merges: 4, trains: 3, failed: 2, splits: 3 }]);
+  expect(report.days).toMatchObject([{ day: '2026-12-07', merges: 4, trains: 3, failed: 2, splits: 3, passRate: 0.6 }]);
   expect(report.trains).toEqual([
     { at: '2026-12-07T10:00:00.000Z', branch: 'train', pullRequest: 20, pullRequests: 2 },
     { at: '2026-12-07T11:00:00.000Z', branch: 'split-30-a', pullRequest: 31, pullRequests: 1 },
