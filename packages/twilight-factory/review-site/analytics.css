@@ -43,22 +43,19 @@
     font-weight: 700;
   }
 
-  .analytics h3 {
-    margin-block: 0.5rem 0.25rem;
+  .analytics figure:is([data-metric], [data-chart]) {
+    margin-block: 0.5rem;
     margin-inline: 0;
+  }
+
+  .analytics figcaption {
     color: var(--muted);
     font: 0.75rem var(--mono);
   }
 
-  .analytics svg.chart {
-    display: block;
-    inline-size: 100%;
-    block-size: 4rem;
-    margin-block-end: 0.5rem;
-  }
-
-  .analytics svg.chart rect {
-    fill: var(--muted);
+  .analytics .plot {
+    position: relative;
+    block-size: 6rem;
   }
 
   .analytics .bone.zoom {
