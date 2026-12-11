@@ -28,7 +28,28 @@ const throughputTable = days => {
   return `<table class="throughput"><tr>${header}</tr>${days.toReversed().map(row).join('')}</table>`;
 };
 
-export const analyticsView = ({ throughput }) => `<section class="card"><h2>throughput</h2>${throughputTable(throughput)}</section>`;
+const SPENT = ['input', 'output', 'cacheRead', 'cacheWrite'];
+const SPENT_HEADERS = ['input', 'output', 'cache read', 'cache write'];
+
+// The tokens tf's agents spent this week, per day and per issue or pull request, as `tf throughput` prints them (#3213).
+const spentTable = (rows, key, label) => {
+  const header = [label, ...SPENT_HEADERS].map(th).join('');
+  const row = entry => {
+    const cells = SPENT.map(kind => `<td data-kind="${kind}">${escapeHtml(String(entry[kind]))}</td>`).join('');
+    return `<tr data-${key}="${escapeHtml(entry[key])}"><td>${escapeHtml(entry[key])}</td>${cells}</tr>`;
+  };
+  return `<table class="spent"><tr>${header}</tr>${rows.map(row).join('')}</table>`;
+};
+
+const tokensCard = tokens => {
+  if (!tokens || tokens.days.length === 0) {
+    return `<section class="card tokens"><h2>tokens</h2><p class="empty">No agent spent tokens this week.</p></section>`;
+  }
+  return `<section class="card tokens"><h2>tokens</h2>${spentTable(tokens.days.toReversed(), 'day', 'day')}${spentTable(tokens.agents, 'agent', 'agent')}</section>`;
+};
+
+export const analyticsView = ({ throughput, tokens }) =>
+  `<section class="card"><h2>throughput</h2>${throughputTable(throughput)}</section>${tokensCard(tokens)}`;
 
 // The numbers move only when something merges, so a slow poll is enough.
 export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
