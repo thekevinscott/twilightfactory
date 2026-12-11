@@ -222,18 +222,24 @@ const startTf = async (terminal: TerminalFactory, { fixture, log, env = {}, cols
 // tf's loop with no screen, for specs that watch only what it sends GitHub and pushes, not what it shows. A screen costs
 // about 1.8s to start (#2921). In a runtime folder of its own unless `env` names one, so loops of specs running at once
 // never find each other's socket (#1920).
+// `ticks` counts the ticks a machine has finished, from the loop's own tick lines (#2757).
 const runTf = ({ fixture, log, env = {}, cwd = gitRepo() }: Omit<StartOptions, 'cols' | 'rows'>) => {
   fetchHeads(cwd, fixtures(fixture));
   const session = proxy.session(fixtures(fixture), log);
-  const loop = spawn(cli[0], [...cli.slice(1), 'run'], {
+  const loop = spawn(cli[0], [...cli.slice(1), 'run', '--ticks'], {
     cwd,
     env: { ...process.env, XDG_RUNTIME_DIR: runtimeDir(), ...session.env, ...env },
-    stdio: 'ignore',
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
+  let output = '';
+  loop.stdout.on('data', (chunk: Buffer) => {
+    output += chunk.toString();
   });
   onTestFinished(() => {
     loop.kill('SIGKILL');
   });
-  return { log: session.id, cwd };
+  const ticks = (machine = 'train') => output.match(new RegExp(`^tick: ${machine} \\d+$`, 'gm'))?.length ?? 0;
+  return { log: session.id, cwd, ticks };
 };
 
 const requestLog = (log: string) => proxy.session(undefined, log).requests;

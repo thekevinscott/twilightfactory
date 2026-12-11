@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import * as gh from 'twilight-gh';
 import { type Feeder, type Train, type TrainState, trainState } from 'twilight-train-machine';
-import { type Config, loadConfig } from './config.js';
+import { type Config, loadConfig, timing } from './config.js';
 import {
   buildFixTrain,
   fixTrainState,
@@ -20,9 +20,11 @@ import { heldBranches, heldCulprits, holdCulprit, releaseHeld } from './held-cul
 import { fetchRefs, git, hasRef, isAncestor, isFeeder, isTrain, lines, MAIN, membersOf, TRAIN, TRAIN_BRANCH, TRAIN_CHECK } from './train-refs.js';
 import { kindOf, type Origin, recordTrain } from './train-lineage.js';
 import { regularTrainPulls } from './train-suspects.js';
+import { copyRulesets, storedRulesets, writeRulesets } from './ruleset-files.js';
 import { decided, forgetAll } from './machine-states.js';
 import { askedPulls, dropTrainAsk, trainAsked } from './train-ask.js';
 import { heldPulls } from './train-holder.js';
+import { outsideTrainTick } from './train-tick-scope.js';
 
 // One tick of the train machine under merge = "train" (packages/state-machines/train/README.md).
 type GitHub = ReturnType<typeof gh.client>;
@@ -231,6 +233,21 @@ export const trainCulprits = async ({ cwd, github, repo }: Context, { onOldMain 
   return new Map([...culprits, ...(await heldCulprits(cwd, github, repo, held, members, onOldMain))]);
 };
 
+// Main's rules from tf's copy of the rulesets (#3398). The tick that starts the copy waits for its first poll, so the
+// rules are set before the first train; a later tick with no copy yet skips them. What tf writes goes into the copy at
+// once, so the next tick doesn't write it again before the copy's next poll.
+const setUpRules = async (cwd: string, github: GitHub, repo: string) => {
+  await outsideTrainTick(async () => copyRulesets(cwd, github, repo, (await timing(cwd)).poll));
+  const rulesets = await storedRulesets(cwd);
+  if (rulesets === undefined) {
+    return;
+  }
+  const written = await gh.setUpTrainRules(github, repo, TRAIN_CHECK, rulesets);
+  if (written !== undefined) {
+    writeRulesets(cwd, [...rulesets.filter(({ id }) => id !== written.id), written]);
+  }
+};
+
 export interface TrainTick extends Context {
   config?: () => Promise<Config>;
   // A failure to set up main's train rules, reported without stopping the tick.
@@ -251,7 +268,7 @@ export const trainTick = async ({
     return;
   }
   // Without the rules, a pull request can land on main beside the train (#1877).
-  await gh.setUpTrainRules(github, repo, TRAIN_CHECK).catch(onRulesError);
+  await setUpRules(cwd, github, repo).catch(onRulesError);
   const pulls = await gh.openPulls(github, repo);
   const open = pulls.find(pull => pull.head === TRAIN_BRANCH && pull.base === 'main');
   const openFeeders = pulls.filter(isFeeder);
