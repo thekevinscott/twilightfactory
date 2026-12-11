@@ -177,10 +177,12 @@ for (const file of process.argv.slice(1)) {
 }"'''
 
 # A copy of every pull request in the repository, .twilightfactory/pull-requests/<number>.json (#2694). No machine
-# reads it; the review site's pr card does, for its title, body and url (#3276). `head` and `head_sha` join with runs by branch and commit; `state` is open, closed or merged.
+# reads it; the review site's pr card does, for its title, body and url (#3276), and its system tab, for the open ones (#3390).
+# `head` and `head_sha` join with runs by branch and commit; `state` is open, closed or merged. `draft` is 1 for a draft;
+# `mergeable` is mergeable, conflicting or unknown, as GitHub last computed it when the copy was read.
 [[table]]
 name = "pull_requests"
-ddl = "CREATE TABLE pull_requests (number INTEGER PRIMARY KEY, title TEXT, body TEXT, url TEXT, author TEXT, head TEXT, base TEXT, head_sha TEXT, state TEXT, created_at TEXT, updated_at TEXT, merged_at TEXT, merge_commit TEXT)"
+ddl = "CREATE TABLE pull_requests (number INTEGER PRIMARY KEY, title TEXT, body TEXT, url TEXT, author TEXT, head TEXT, base TEXT, head_sha TEXT, state TEXT, draft INTEGER, mergeable TEXT, created_at TEXT, updated_at TEXT, merged_at TEXT, merge_commit TEXT)"
 glob = "pull-requests/*.json"
 on-file = '''node -e "
 for (const file of process.argv.slice(1)) {
@@ -198,6 +200,8 @@ for (const file of process.argv.slice(1)) {
     base: text(pr.base),
     head_sha: text(pr.headSha),
     state: text(pr.state),
+    draft: pr.draft === true ? 1 : 0,
+    mergeable: text(pr.mergeable),
     created_at: text(pr.createdAt),
     updated_at: text(pr.updatedAt),
     merged_at: text(pr.mergedAt),
@@ -365,6 +369,37 @@ for (const file of process.argv.slice(1)) {
       bot: comment.bot === true ? 1 : 0,
     }));
   }
+}"'''
+
+# Every open pull request's merge state from gh's last poll, .twilightfactory/merge-states.json (#3400). The pull-request
+# and train machines read it: `mergeable` is CONFLICTING for a conflict, `merge_state_status` BLOCKED for a blocked one.
+[[table]]
+name = "merge_states"
+ddl = "CREATE TABLE merge_states (number INTEGER PRIMARY KEY, mergeable TEXT, merge_state_status TEXT)"
+glob = "merge-states.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let read;
+  try { read = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Array.isArray(read?.pullRequests)) { continue; }
+  const text = value => (typeof value === 'string' ? value : null);
+  for (const pr of read.pullRequests) {
+    if (!Number.isInteger(pr?.number)) { continue; }
+    console.log(JSON.stringify({ number: pr.number, mergeable: text(pr.mergeable), merge_state_status: text(pr.mergeStateStatus) }));
+  }
+}"'''
+
+# One row once gh has read the merge states, so a machine can tell an empty list from none read yet.
+[[table]]
+name = "merge_state_reads"
+ddl = "CREATE TABLE merge_state_reads (file TEXT PRIMARY KEY, read_at TEXT)"
+glob = "merge-states.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let read;
+  try { read = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Array.isArray(read?.pullRequests)) { continue; }
+  console.log(JSON.stringify({ file: 'merge-states.json', read_at: typeof read.readAt === 'string' ? read.readAt : null }));
 }"'''
 
 # A copy of GitHub's newest 100 releases, .twilightfactory/releases/releases.json, replaced whole on each change (#3397).

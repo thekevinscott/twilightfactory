@@ -4,6 +4,7 @@ import path from 'node:path';
 import * as gh from 'twilight-gh';
 import { type Feeder, type Train, type TrainState, trainState } from 'twilight-train-machine';
 import { storedHeadRun } from './actions-runs.js';
+import { storedMergeStates } from './merge-states.js';
 import { type Config, loadConfig } from './config.js';
 import {
   buildFixTrain,
@@ -76,13 +77,29 @@ interface Context {
   onFixTrainError?: (error: Error) => void;
 }
 
+// Whether GitHub closes a pull request whose head is pushed to equal its base is unconfirmed; left open, it would have
+// nothing to test and hold back the next train (#2065). A failed train rebuilt with the next batch gets a new pull
+// request, so the failed one's splits are named after it alone (#3510); the old one closes before the push, so it starts
+// no run on the new head. A cancelled, conflicting or forked train is the same batch tested again and keeps its own, as
+// does one that merged nothing but left heads out: its body records them, so the next tick doesn't rebuild (#2053).
+const retire = async ({ github, repo }: Context, open: gh.OpenPull, renew: boolean, empty: boolean) => {
+  if (empty) {
+    await gh.closePullRequest(github, repo, open.number, 'Closed: nothing is left on this train. The next pull request starts a new one.');
+  } else if (renew) {
+    await gh.closePullRequest(github, repo, open.number, 'Closed: this train failed, and tf rebuilt it with the next batch as a new pull request.');
+  }
+};
+
+const renews = (failed: boolean, merged: Built[]) => failed && merged.length > 0;
+
 // Merges each candidate's head onto main with --no-ff; a head that doesn't merge cleanly is aborted and left out.
-const build = async ({ cwd, github, repo }: Context, candidates: Built[], open: gh.OpenPull | undefined) => {
+const build = async ({ cwd, github, repo }: Context, candidates: Built[], open: gh.OpenPull | undefined, failed = false) => {
   const dir = await mkdtemp(path.join(tmpdir(), 'tf-train-'));
   await git(cwd, 'worktree', 'add', '-q', '--detach', dir, MAIN);
   const merged: Built[] = [];
   const leftOut: Built[] = [];
   let empty = false;
+  let renew = false;
   let sha = '';
   let base = '';
   try {
@@ -106,11 +123,9 @@ const build = async ({ cwd, github, repo }: Context, candidates: Built[], open: 
       leftOut.push(pull);
     }
     empty = merged.length === 0 && leftOut.length === 0;
-    // Whether GitHub closes a pull request whose head is pushed to equal its base is unconfirmed; left open, it
-    // would have nothing to test and hold back the next train (#2065). One with left-out heads stays open: its body
-    // records them, so the next tick doesn't rebuild (#2053).
-    if (open && empty) {
-      await gh.closePullRequest(github, repo, open.number, 'Closed: nothing is left on this train. The next pull request starts a new one.');
+    renew = renews(failed, merged);
+    if (open) {
+      await retire({ cwd, github, repo }, open, renew, empty);
     }
     await git(dir, 'push', '-q', '--force', 'origin', `HEAD:refs/heads/${TRAIN_BRANCH}`);
     sha = await git(dir, 'rev-parse', 'HEAD');
@@ -129,7 +144,7 @@ const build = async ({ cwd, github, repo }: Context, candidates: Built[], open: 
       members: members(merged),
       leftOut: members(leftOut),
     });
-  if (open) {
+  if (open && !renew) {
     await gh.updatePullRequestBody(github, repo, open.number, body);
     record(open.number);
   } else {
@@ -270,7 +285,13 @@ export const trainTick = async ({
   // A run that waits for a runner means the runners are full, whatever their limit in this repository. A run started
   // this tick has no runner yet either, so a tick starts at most one action's runs (#2330).
   let runnersFull = [...runs.values()].some(run => run !== null && gh.waitingForRunner(run));
-  const { conflicting } = await gh.mergeStates(github, repo);
+  // From tf's copy, which gh's poll keeps (#3400). Until its first poll no feeder is known to merge cleanly, so no
+  // train is built.
+  const states = await storedMergeStates(cwd);
+  if (!states) {
+    return;
+  }
+  const { conflicting } = states;
   // Released before the build, so a culprit freed by main moving on rides the train rebuilt for that main.
   await releaseHeld(cwd, await heldBranches(cwd, new Set(fixTrains.map(({ head }) => head))), ref => membersOf(cwd, ref, listed));
   const forked = await forkFixers(context, open, listed, conflicting, runnersFull);
@@ -332,7 +353,7 @@ interface Read {
 const act = async (context: Context, state: TrainState, { feeders, train, open, listed, runnersFull, run }: Read) => {
   if (state === 'BUILD') {
     const candidates = feeders.filter(f => !(f.merged || f.conflicting)).toSorted((a, b) => a.number - b.number);
-    await build(context, train === null ? picksOf(candidates, await askedPulls(context.cwd)) : candidates, open);
+    await build(context, train === null ? picksOf(candidates, await askedPulls(context.cwd)) : candidates, open, train?.ci === 'failure' && !train.conflicting);
   }
   if (state === 'NEXT' && train) {
     await startNextTrain(context, feeders, train.riders, await askedPulls(context.cwd), open?.number);

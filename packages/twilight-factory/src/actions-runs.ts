@@ -65,7 +65,7 @@ const files = (github: GitHub, repo: string, cwd: string, dir: string, onNew: (r
   };
   // A finished run's jobs are read once per attempt: by gh when it sees the run end, else here when tf first sees it
   // finished without them.
-  const withJobs = async (run: gh.ActionsRun): Promise<gh.ActionsRun> => {
+  const withJobs = async (run: gh.ActionsRun, fetch = true): Promise<gh.ActionsRun> => {
     if (run.status !== 'completed' || run.jobs !== undefined) {
       return run;
     }
@@ -73,15 +73,19 @@ const files = (github: GitHub, repo: string, cwd: string, dir: string, onNew: (r
     if (known?.jobs !== undefined && known.status === 'completed' && known.attempt === run.attempt) {
       return { ...run, jobs: known.jobs };
     }
+    if (!fetch) {
+      return run;
+    }
     return { ...run, jobs: await gh.runJobDetails(github, repo, run.id, storedJobLogs(cwd, github, repo)) };
   };
   return {
     put: async (run: gh.ActionsRun) => write(await withJobs(run)),
     // A failed jobs read leaves the run without jobs, so the next start lists it again. The rate limit stops the
-    // back-fill instead, so it waits for the reset.
+    // back-fill instead, so it waits for the reset. A run that ended in the last hour is left to the watch, which reads
+    // its jobs when it first sees it, so they are not read twice; jobs already on disk are kept.
     putListed: async (run: gh.ActionsRun) =>
       write(
-        await withJobs(run).catch((error: unknown) => {
+        await withJobs(run, !gh.recent(run)).catch((error: unknown) => {
           if (gh.isRateLimit(error)) {
             throw error;
           }
