@@ -2,11 +2,9 @@
  * The review site's mod pane shows its own failed reads in its ERROR rows (#2152), as the terminal pane shows its own
  * failed `tf` reads there. The loop's snapshot never carries that text, so the browser has to set it from its /api read.
  */
-import { type ChildProcess, spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
-import path from 'node:path';
 import { type Browser, chromium, type Page, type Route } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { freeReviewPort, serveReview } from '../../../review-server.ts';
 
 const WAIT_MS = 15_000;
 
@@ -18,27 +16,12 @@ afterAll(async () => {
   await browser?.close();
 });
 
-const serve = (cwd: string) => {
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
-  });
-};
+const serve = (cwd: string) => serveReview(cwd);
 
 // The loop is stubbed at the browser, so the page's read of /api/pane answers as `answer` does.
 const openSite = async (answer: (route: Route) => Promise<void>) => {
   const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  freeReviewPort(cwd);
   const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
