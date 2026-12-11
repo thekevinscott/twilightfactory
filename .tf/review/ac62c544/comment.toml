@@ -1,0 +1,14 @@
+target = "file"
+commit = "11726f968"
+file = "packages/twilight-factory/review-site/machine-transitions.js"
+line = 7
+column = 1
+level = 3
+comment = """
+Changed: The review site lists a machine's transitions only from the moment an issue is opened, no longer from when the page loaded.
+Why: A second live stream per tab used up the browser's connections to the site, so the chat's send hung in a second tab (failed train on #3077).
+Risk: Transitions that happened before you opened the issue are not shown.
+Check: That seeing transitions only after opening is enough; if not, the page needs one shared stream for all its views.
+"""
+source = "pr #3077"
+created = 2026-12-11T11:05:18Z

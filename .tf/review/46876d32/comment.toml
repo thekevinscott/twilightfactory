@@ -1,0 +1,11 @@
+target = "pr"
+commit = "c47d1864"
+level = 4
+comment = """
+Changed: The analytics and system tabs show grey placeholders in the shape of their cards, charts and lanes while their data loads. The system tab's "Loading…" line is gone in favour of its placeholders.
+Why: A 21 second analytics load showed a blank page that looked broken (#3326). The "Loading…" line from #3225 was only ever on the system tab, so it could not show on analytics.
+Risk: Only analytics and system got placeholders; the slow reads themselves are untouched.
+Check: Whether the 21 second /api/analytics read deserves an issue of its own.
+"""
+source = "issue #3326"
+created = 2026-12-11T14:45:28Z
