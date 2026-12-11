@@ -1,0 +1,11 @@
+target = "pr"
+commit = "dfa2ac92"
+level = 3
+comment = """
+Changed: Nothing. The failed train's one failure, the analytics tab's filed-chart spec, was left as it is.
+Why: That spec opens `/analytics/` and looks in the `#analytics` panel, but main already renamed that tab to System (`/system/`, `#system`) when the diagrams moved there. It fails the same way alone on Actions (run 48842110628), and this pull request touches only the mod's status menu and its spec.
+Risk: The rules say not to fix main inside another pull request, so every train carrying that spec fails until tf's fixer for main updates it.
+Check: That main's fixer points the filed-chart spec at the System tab.
+"""
+source = "pr #3194"
+created = 2026-12-11T18:00:40Z
