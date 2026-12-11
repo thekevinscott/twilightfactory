@@ -45,24 +45,6 @@ const parse = (block: string[]) => {
   return { nodes, edges };
 };
 
-export interface MachineGraph {
-  nodes: { id: string; label: string; decision: boolean }[];
-  edges: { from: string; to: string; label: string }[];
-}
-
-const shapeLabel = (shape: string) => (shape.trim().match(/^[[{(]+"?(?<label>.*?)"?[\]})]+$/)?.groups?.label ?? '').replaceAll(/<br\s*\/?>/g, '\n');
-
-const arrowLabel = (arrow: string) => (arrow.match(/^--\s(?<label>.*?)\s-->$/) ?? arrow.match(/\|(?<label>[^|]*)\|/))?.groups?.label?.trim() ?? '';
-
-// A machine's diagram as its README draws it, for the system tab to lay out (#2534).
-export const machineGraph = (readme: string): MachineGraph => {
-  const { nodes, edges } = parse(mermaidLines(readme));
-  return {
-    nodes: [...nodes].map(([id, shape]) => ({ id, label: shapeLabel(shape) || id, decision: shape.startsWith('{') })),
-    edges: edges.map(({ from, to, arrow }) => ({ from, to, label: arrowLabel(arrow) })),
-  };
-};
-
 const quote = (item: string) => `\`${item}\``;
 
 const fence = (lines: string[]) => ['```mermaid', ...lines, '```'].join('\n');
