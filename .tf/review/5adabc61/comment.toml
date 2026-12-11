@@ -1,0 +1,14 @@
+target = "file"
+commit = "a667ac97e"
+file = "tests/specs/oversight/review/review-server-options.test.ts"
+line = 34
+column = 1
+level = 2
+comment = """
+Changed: The review server settings spec expects the plain address again, with no key after host and port.
+Why: Main added the key to that spec (#3147) while this pull request drops the key (#3228), so the merge had to pick one.
+Risk: It changes an existing spec's assertions. If #3228 is wrong to drop the key, this spec no longer guards it.
+Check: Nothing, for the record.
+"""
+source = "pr #3239"
+created = 2026-12-11T12:31:47Z
