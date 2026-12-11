@@ -222,6 +222,10 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       };
       return (await import('./system-view.js')).systemView(cwd, github, repo, main, signedIn.github, trainRun, issues);
     },
+    failing: async since => {
+      const [{ github, repo }, { dayStart, failingSpells }] = await Promise.all([core.gitHub(), import('./failing.js')]);
+      return failingSpells(await gh.mainVerdicts(github, repo, dayStart(since)), since);
+    },
     analytics: async () => {
       // Four weeks of merges at their own minute, so the charts zoom out to weeks; the tables and agent starts keep their week (#3214, #3219).
       const [{ throughput, daysAgo }, { bugIssues, issueOpenings }] = await Promise.all([import('./throughput.js'), import('./issue-files.js')]);

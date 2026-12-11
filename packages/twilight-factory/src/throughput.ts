@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { isTrainBranch } from 'twilight-gh';
 import { agentStarts } from './agent-starts.js';
+import { failingByDay, type Spell } from './failing.js';
 import { localDay } from './local-day.js';
 import { byDay, withLeads } from './throughput-days.js';
 import { type Spent, tokens } from './tokens.js';
@@ -24,6 +25,8 @@ export interface Day {
   lines: number;
   medianGapMinutes: number | null;
   medianLeadMinutes: number | null;
+  // Absent when tf's loop didn't answer with main's tests runs (#3218).
+  failingMinutes?: number;
   trains: number;
   failed: number;
   splits: number;
@@ -168,6 +171,18 @@ export const throughput = async (cwd: string, since: string, opened: Record<stri
   };
 };
 
+// Adds each day's minutes of main failing; a day main failed with no merges shows too (#3218).
+export const withFailing = (days: Day[], spells: Spell[], since: string, now = Date.now()): Day[] => {
+  const failing = failingByDay(spells, since, now);
+  const all = new Map(days.map(day => [day.day, day]));
+  for (const day of failing.keys()) {
+    if (!all.has(day)) {
+      all.set(day, { day, merges: 0, issues: 0, lines: 0, medianGapMinutes: null, medianLeadMinutes: null, trains: 0, failed: 0, splits: 0, passRate: null });
+    }
+  }
+  return [...all.values()].sort((a, b) => a.day.localeCompare(b.day)).map(day => Object.assign(day, { failingMinutes: failing.get(day.day) ?? 0 }));
+};
+
 // Bugs and red issues count apart: filed on the day each was opened, fixed on the day a merge from its issue branch landed.
 const bugDays = (issues: BugIssue[], from: string, merges: Merge[]) => {
   const kinds = new Map(issues.map(({ number, kind }) => [number, kind]));
@@ -227,7 +242,7 @@ export const tokensTable = ({ days, agents }: { days: (Spent & { day: string })[
 export const throughputTable = (days: Day[]) => {
   const most = Math.max(1, ...days.map(day => day.merges));
   const rows = [
-    ['day', 'merges', 'issues', 'lines', 'gap', 'trains', 'failed', 'splits', 'pass', 'lead', ''],
+    ['day', 'merges', 'issues', 'lines', 'gap', 'trains', 'failed', 'splits', 'pass', 'lead', 'failing', ''],
     ...days.map(day => [
       day.day,
       String(day.merges),
@@ -239,6 +254,7 @@ export const throughputTable = (days: Day[]) => {
       String(day.splits),
       day.passRate === null ? '-' : `${Math.round(day.passRate * 100)}%`,
       gap(day.medianLeadMinutes),
+      day.failingMinutes === undefined || day.failingMinutes === 0 ? '-' : gap(day.failingMinutes),
       '#'.repeat(Math.ceil((40 * day.merges) / most)),
     ]),
   ];

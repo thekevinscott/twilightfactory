@@ -37,5 +37,9 @@ export const loopOpenings = async (cwd: string) => (await fromLoop(cwd, '/openin
 
 export const loopReport = async (cwd: string) => (await fromLoop(cwd, '/status')).lines as string[];
 
+// Main's spells of failing since `since`, from tests runs the loop reads (#3218).
+export const loopFailing = async (cwd: string, since: string) =>
+  (await fromLoop(cwd, `/failing?${new URLSearchParams({ since })}`)).failing as import('./failing.js').Spell[];
+
 // `tf throughput`'s bugs come from the issue copy, which only the loop's dirsql reads (#3211).
 export const loopBugIssues = async (cwd: string) => (await fromLoop(cwd, '/bug-issues')).issues as BugIssue[];
