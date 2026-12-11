@@ -58,7 +58,7 @@ export const subscriptions = ({ github, repo, onError = () => undefined }: Subsc
       try {
         const [owner = '', name = ''] = (await repoName()).split('/');
         const client = await github();
-        const response = await asEvent(() => client.request(`GET ${entry.endpoint.route}`, { owner, repo: name, ...entry.endpoint.params }));
+        const response = await asEvent(() => client.request(`GET ${entry.endpoint.route}`, { owner, repo: name, ...entry.endpoint.params }), 'subscription');
         const next = fingerprint(response.headers, response.data);
         if (next === entry.seen) {
           return;

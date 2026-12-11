@@ -14,7 +14,7 @@ const split = (repo: string) => {
 // It starts gh's runs feed, so it goes as an event read, as the watch's listing of the same runs does (#2652).
 export const runHistory = async function* runHistory(github: Octokit, repo: string, after?: number): AsyncGenerator<ActionsRun[]> {
   for (let page = 1; ; page += 1) {
-    const { data } = await asEvent(() => github.rest.actions.listWorkflowRunsForRepo({ ...split(repo), per_page: PER_PAGE, page }));
+    const { data } = await asEvent(() => github.rest.actions.listWorkflowRunsForRepo({ ...split(repo), per_page: PER_PAGE, page }), 'runs history');
     const runs = (data.workflow_runs as ListedRun[]).map(actionsRun);
     const newer = after === undefined ? runs : runs.filter(run => run.id > after);
     yield newer;

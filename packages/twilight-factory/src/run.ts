@@ -9,6 +9,7 @@ import { timing } from './config.js';
 import { tfCore } from './core.js';
 import { onRan } from './entity.js';
 import { githubRepo } from './github-repo.js';
+import { followMachines } from './machine-states.js';
 import { type IssueQuery, issueBackend } from './issue-backend.js';
 import { orMissing } from './missing.js';
 import { PAUSED } from './rate-limit.js';
@@ -33,6 +34,11 @@ const logCalls = (when: string, onError: (error: unknown) => void) =>
   githubToken(() => undefined).then(token => {
     const { pr, issue, run, graphql, other } = gh.takeCalls(token);
     process.stdout.write(`github calls: ${when}: pr ${pr}, issue ${issue}, run ${run}, graphql ${graphql}, other ${other}\n`);
+    const callers = gh.takeCallers(token);
+    if (callers.length > 0) {
+      const spent = callers.map(([caller, count]) => [caller, count].join(' ')).join(', ');
+      process.stdout.write(`github calls by caller: ${when}: ${spent}\n`);
+    }
   }, onError);
 
 // Each `changed:` line makes the mod read all of GitHub again in a new process, with no ETags to make it free. So a
@@ -198,6 +204,7 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       noticeListeners.add(listener);
       return () => noticeListeners.delete(listener);
     },
+    machines: followMachines,
     system: async () => {
       const [{ github, repo, main, trainRun, finishedTrainRuns }, { github: held }] = await Promise.all([core.heldGitHub('first'), core.heldGitHub()]);
       return (await import('./system-view.js')).systemView(cwd, github, repo, main, held, trainRun, finishedTrainRuns);

@@ -1,7 +1,6 @@
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import * as gh from 'twilight-gh';
-import { timing } from './config.js';
 import { SETTINGS_DIR } from './dirsql.js';
 
 // Every Actions run in the repository, one file each for dirsql's runs tables, beside the issues and pull requests
@@ -44,9 +43,10 @@ const files = (github: GitHub, repo: string, dir: string) => {
     await writeFile(temp, `${JSON.stringify(run, null, 2)}\n`);
     await rename(temp, file);
   };
-  // A finished run's jobs are read once per attempt, whenever tf first sees it finished without them.
+  // A finished run's jobs are read once per attempt: by gh when it sees the run end, else here when tf first sees it
+  // finished without them.
   const withJobs = async (run: gh.ActionsRun): Promise<gh.ActionsRun> => {
-    if (run.status !== 'completed') {
+    if (run.status !== 'completed' || run.jobs !== undefined) {
       return run;
     }
     const known = await read(path.join(dir, `${run.id}.json`));
@@ -63,11 +63,11 @@ const files = (github: GitHub, repo: string, dir: string) => {
   };
 };
 
-// Its own GH, polled at tf's slow interval, whose failures stay quiet: the copy is for queries, and nothing in tf waits
-// on it. Each start first lists the runs newer than the copy, every run on the first, and writes them oldest first, so
-// a stop mid-way leaves no gap. The watch's runs wait until then. After an error it starts over, after the rate limit's
-// reset or ten minutes.
-export const syncRuns = (github: GitHub, repo: string, cwd: string) => {
+// On the runs list's GH, which `tf test` shares. Each start first lists the runs newer than the copy, every run on the
+// first, and writes them oldest first, so a stop mid-way leaves no gap. The watch's runs wait until then. After an error
+// it starts over, after the rate limit's reset or ten minutes. Failures stay quiet: the copy is for queries, and nothing
+// in tf waits on it.
+export const syncRuns = (events: Pick<gh.GH, 'on'>, github: GitHub, repo: string, cwd: string) => {
   const dir = path.join(cwd, RUNS_DIR);
   const { put, putQuietly } = files(github, repo, dir);
   let stopped = false;
@@ -76,7 +76,8 @@ export const syncRuns = (github: GitHub, repo: string, cwd: string) => {
   let queue = Promise.resolve();
   const live = (run: gh.ActionsRun) => {
     if (held) {
-      held.set(run.id, run);
+      const prior = held.get(run.id);
+      held.set(run.id, run.jobs === undefined && prior?.jobs !== undefined && prior.attempt === run.attempt ? { ...run, jobs: prior.jobs } : run);
       return;
     }
     queue = queue.then(() => putQuietly(run));
@@ -124,22 +125,11 @@ export const syncRuns = (github: GitHub, repo: string, cwd: string) => {
         }
       },
     );
-  let stopWatch: (() => void) | undefined;
-  void timing(cwd).then(({ poll }) => {
-    if (stopped) {
-      return;
-    }
-    const events = new gh.GH({ github, repo, interval: poll, onError: () => undefined });
-    const off = events.on('runs.run', ({ data }) => live(data));
-    stopWatch = () => {
-      off();
-      void events.stop();
-    };
-    start();
-  });
+  const off = events.on('runs.run', ({ data }) => live(data));
+  start();
   return () => {
     stopped = true;
     clearTimeout(retry);
-    stopWatch?.();
+    off();
   };
 };

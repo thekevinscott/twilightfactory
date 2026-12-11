@@ -7,6 +7,7 @@ import * as gh from 'twilight-gh';
 import type { Implementor } from 'twilight-state-machine';
 import { agentWorktree, ensureWorktree } from '../agent-worktree.js';
 import { loadConfig } from '../config.js';
+import { decided } from '../machine-states.js';
 import { type Launch, processAlive } from '../agent-requests.js';
 import { type Action, type GitHub, git, MergeConflict, nothing, pushed } from './action.js';
 import { parseReport } from '../reported-issues.js';
@@ -244,6 +245,10 @@ const commitsAhead = async (dir: string, { from }: Pick<AgentTarget, 'from'>) =>
 const merged = async (dir: string, { number, branch, from }: Pick<AgentTarget, 'number' | 'branch' | 'from'>) =>
   number !== undefined && branch !== from && (await pushed(dir, branch));
 
+// Named as tf names the subagent: `issue #N`, `pr #N`, or a scheduled agent's branch.
+const agentId = ({ number, branch, stateFile }: AgentTarget) =>
+  number === undefined ? branch : `${stateFile.startsWith('.state/pr/') ? 'pr' : 'issue'} #${number}`;
+
 // One tick of the agent machine with the parent's parameters: reads the rest of its inputs from the worktree, the state
 // file and the OS, then acts on the state. Resolves with the state it acted on.
 export const agentStep = async (target: AgentTarget, { lastChange }: TargetInput): Promise<AgentState> => {
@@ -262,6 +267,7 @@ export const agentStep = async (target: AgentTarget, { lastChange }: TargetInput
     restartBeforeDelivery: target.restarts,
   };
   const state = agentState(input);
+  decided('agent', agentId(target), state, input);
   holdMachine(agentKey(target.stateFile, target.number), state, input);
   await agentImplementor(target, lastChange)[state]();
   return state;
