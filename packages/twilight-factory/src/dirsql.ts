@@ -1,7 +1,7 @@
 import { mkdirSync, readlinkSync, realpathSync, renameSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DirSQL } from 'dirsql';
+import { DirSQL, type RowEvent } from 'dirsql';
 
 // Per-checkout settings, kept apart from actions (#959). The folder is gitignored, so they have no history.
 export const SETTINGS_DIR = '.twilightfactory';
@@ -60,4 +60,34 @@ export const database = (root: string) => {
     db.close();
   });
   return db;
+};
+
+// The instance's one watch, shared by every reader of its tables: each watch holds a libuv pool thread, and a fourth
+// took the pool's last one and starved the loop's file reads (#1209, #3400). Never stopped: return() on dirsql's stream
+// waits for its next event, and each stopped one kept polling (#1227).
+const watchers = new Map<DirSQL, Set<(event: RowEvent) => void>>();
+
+export const onRowEvents = (db: DirSQL, listener: (event: RowEvent) => void) => {
+  let listeners = watchers.get(db);
+  if (!listeners) {
+    const all = new Set<(event: RowEvent) => void>();
+    watchers.set(db, all);
+    listeners = all;
+    void (async () => {
+      for await (const event of db.watch()) {
+        for (const heard of all) {
+          heard(event);
+        }
+      }
+    })().catch(() => {
+      if (watchers.get(db) === all) {
+        watchers.delete(db);
+      }
+    });
+  }
+  const all = listeners;
+  all.add(listener);
+  return () => {
+    all.delete(listener);
+  };
 };

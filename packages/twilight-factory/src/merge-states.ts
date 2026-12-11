@@ -1,8 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { DirSQL } from 'dirsql';
 import type * as gh from 'twilight-gh';
-import { database, SETTINGS_DIR } from './dirsql.js';
+import { database, onRowEvents, SETTINGS_DIR } from './dirsql.js';
 
 // The open pull requests' merge states from gh's last poll, for dirsql to index (#3400).
 const FILE = path.join(SETTINGS_DIR, 'merge-states.json');
@@ -51,34 +50,10 @@ export const storedMergeStates = async (cwd: string): Promise<StoredMergeStates 
   return { conflicting: where(({ mergeable }) => mergeable === 'CONFLICTING'), blocked: where(({ merge_state_status }) => merge_state_status === 'BLOCKED') };
 };
 
-// The checkout's one watch for these tables, never stopped: return() on dirsql's stream waits for its next event (#1227).
-const watches = new Map<DirSQL, Set<() => void>>();
-
 // Each time the copy changes, once dirsql has indexed it, so a machine reads the new states.
-export const onMergeStates = (cwd: string, changed: () => void) => {
-  const db = database(cwd);
-  let all = watches.get(db);
-  if (!all) {
-    const listeners = new Set<() => void>();
-    watches.set(db, listeners);
-    all = listeners;
-    void (async () => {
-      for await (const { table } of db.watch()) {
-        if (table !== null && TABLES.has(table)) {
-          for (const listener of listeners) {
-            listener();
-          }
-        }
-      }
-    })().catch(() => {
-      if (watches.get(db) === listeners) {
-        watches.delete(db);
-      }
-    });
-  }
-  const listener = () => changed();
-  all.add(listener);
-  return () => {
-    all.delete(listener);
-  };
-};
+export const onMergeStates = (cwd: string, changed: () => void) =>
+  onRowEvents(database(cwd), ({ table }) => {
+    if (table !== null && TABLES.has(table)) {
+      changed();
+    }
+  });
