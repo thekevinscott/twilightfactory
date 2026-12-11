@@ -210,6 +210,39 @@
     font: 0.9rem var(--mono);
   }
 
+  .main .breaks {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0;
+    padding-block: 0.75rem;
+    padding-inline: 1rem;
+    font: 0.75rem var(--mono);
+  }
+
+  .main .breaks .period {
+    color: var(--muted);
+  }
+
+  .main .breaks div {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .main .breaks dl {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0;
+  }
+
+  .main .breaks dt {
+    color: var(--muted);
+  }
+
+  .main .breaks dd {
+    margin: 0;
+  }
+
   .riders {
     display: flex;
     flex-wrap: wrap;

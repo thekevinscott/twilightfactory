@@ -7,6 +7,7 @@ import { type Input, readState } from './current-state.js';
 import { fixTrainState } from './fix-train.js';
 import { fixTrainInput } from './fix-train-input.js';
 import { PULL_REQUEST_STATE_FILE } from './implementors/pull-request.js';
+import { type TrainBreaks, trainBreaks } from './train-breaks.js';
 import { comments } from './pull-request-comments.js';
 import { mainLabel, type Tone } from './main-label.js';
 import { leftOutHeads } from './train.js';
@@ -145,6 +146,12 @@ const culpritAgent = async (cwd: string, members: number[], body: string | undef
   }
 };
 
+// Only a failed train's card names an agent.
+const laneAgent = async (failed: boolean, ...args: Parameters<typeof culpritAgent>): Promise<{ agent?: SystemAgent }> => {
+  const agent = failed ? await culpritAgent(...args) : undefined;
+  return agent ? { agent } : {};
+};
+
 // The regular train first, then the others by pull request.
 const laneOrder = ({ head, number }: gh.OpenPull) => (head === TRAIN_BRANCH ? -1 : number);
 
@@ -155,13 +162,24 @@ export const systemView = async (
   main?: Input,
   held: GitHub = github,
   trainRun: (runId: number) => gh.TrainRun | undefined = () => undefined,
-): Promise<{ lanes: SystemLane[]; apart: SystemCell[]; nextTrain: SystemNextTrain; main?: SystemMain; throughput?: Day[] }> => {
+  finishedTrainRuns: () => gh.FinishedTrainRun[] | undefined = () => undefined,
+): Promise<{
+  lanes: SystemLane[];
+  apart: SystemCell[];
+  nextTrain: SystemNextTrain;
+  main?: SystemMain;
+  throughput?: Day[];
+  breaks?: TrainBreaks;
+}> => {
   const health = mainState(github, repo, main);
   // What `tf throughput` prints for its default week, read the same way (#2826).
   const perDay = throughput(cwd, new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10)).then(
     ({ days }) => days,
     () => undefined,
   );
+  // Before gh's watch has read the runs, the first ask starts it, and main's card goes without the counts.
+  const finished = finishedTrainRuns();
+  const breaks = finished ? trainBreaks(cwd, finished).catch(() => undefined) : undefined;
   const listed = await gh.openPulls(github, repo);
   // In GitHub's order, as tf's state read asks, so the held client answers it.
   const details = new Map(
@@ -204,7 +222,7 @@ export const systemView = async (
     }));
     const { run } = input;
     const culprit = members.length === 1 && fixTrainState(input) === 'CULPRIT';
-    const agent = run === 'failed' ? await culpritAgent(cwd, members, details.get(open.number)?.body, feeders) : undefined;
+    const agent = await laneAgent(run === 'failed', cwd, members, details.get(open.number)?.body, feeders);
     runnersFull ||= found !== null && gh.waitingForRunner(found);
     for (const number of members) {
       riding.add(number);
@@ -216,7 +234,7 @@ export const systemView = async (
       state: STATES[run],
       ...runActivity(found, run, trainRun),
       riders: feeders.filter(({ number }) => members.includes(number)).map(pull => cell(pull, culprit ? { culprit: true } : {})),
-      ...(agent ? { agent } : {}),
+      ...agent,
     });
   }
   const trainPull = trains.find(({ head }) => head === TRAIN_BRANCH);
@@ -246,12 +264,13 @@ export const systemView = async (
     return 'waiting for the next train';
   };
   const apart = pulls.filter(pull => !(isTrain(pull) || riding.has(pull.number))).map(pull => cell(pull, { reason: reason(pull) }));
-  const [shown, week] = await Promise.all([health, perDay]);
+  const [shown, week, broke] = await Promise.all([health, perDay, breaks]);
   return {
     lanes,
     apart,
     nextTrain: { asked: await trainAsked(cwd), runnersFull },
     ...(shown ? { main: shown } : {}),
     ...(week ? { throughput: week } : {}),
+    ...(broke ? { breaks: broke } : {}),
   };
 };
