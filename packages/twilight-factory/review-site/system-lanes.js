@@ -1,4 +1,5 @@
 import { escapeHtml } from '/html.js';
+import { countdown } from './countdown.js';
 import { empty, link, numbered, span } from './system-html.js';
 
 const NO_RIDERS = 'No open pull request rides it.';
@@ -9,7 +10,8 @@ const DRIFT_STEP_S = 0.9;
 
 // A circle: its issue's number over a PR button, or its own number when it has no issue, with the title and why it
 // waits in the hover (#2213, #2571).
-const cell = ({ number, title, url, issue, culprit, reason }) => {
+// One waiting for the next train has a clock at its top left until that train leaves (#2944).
+const cell = ({ number, title, url, issue, culprit, reason, departs }) => {
   const parts = issue
     ? [link(issue.url, span('number', numbered(issue.number)), 'issue'), link(url, 'PR', 'pull')]
     : [link(url, span('number', numbered(number)), 'pull')];
@@ -19,6 +21,9 @@ const cell = ({ number, title, url, issue, culprit, reason }) => {
   }
   if (reason) {
     parts.push(span('reason', reason));
+  }
+  if (departs) {
+    parts.push(countdown({ ...departs, label: 'the next train leaves in' }));
   }
   const names = ['cell', issue ? 'paired' : '', culprit ? 'culprit' : ''].filter(Boolean).join(' ');
   const hint = [title, reason].filter(Boolean).join(': ');

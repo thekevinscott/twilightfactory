@@ -1,6 +1,7 @@
 import { escapeHtml } from '/html.js';
-import { cells, lane } from './system-lanes.js';
+import { runCountdowns, tickCountdowns } from './countdown.js';
 import { empty } from './system-html.js';
+import { cells, lane } from './system-lanes.js';
 import { mainCard } from './system-main.js';
 import { animate, snapshot, still } from './system-motion.js';
 import { followSystem, readSystem } from './system-stream.js';
@@ -63,6 +64,7 @@ export const mountSystem = view => {
     if (html !== drawn) {
       const before = drawn === undefined || still() ? undefined : snapshot(main);
       redraw(main, html);
+      tickCountdowns(main);
       drawn = html;
       if (before) {
         animate(main, before);
@@ -100,4 +102,5 @@ export const mountSystem = view => {
     }
   });
   followSystem(draw);
+  runCountdowns(main);
 };
