@@ -222,7 +222,7 @@ export async function resize($: EngineInterface) {
   resizes += 1;
   const mine = resizes;
   const shownIssue = await read($, opened);
-  // The review is one row: back and the URL.
+  // The review is one row: back, copy link and the URL.
   const next = (await read($, review)).open ? 1 : wanted(await read($, snapshot), shownIssue) + (await extraRows($, shownIssue.number));
   const panes = await $.ui.panes();
   // A refresh's resize that read before a key's change must not land after it and shrink the pane back (#2810).
