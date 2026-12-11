@@ -2,6 +2,7 @@ import type { Watcher } from './events.js';
 import { issueWatcher } from './issue-watchers.js';
 import { mainWatcher } from './main-watcher.js';
 import { rulesetWatcher } from './rulesets.js';
+import { mergeStateWatcher } from './merge-state-watcher.js';
 import { runsWatcher } from './runs-watcher.js';
 import { pullRequestHeadWatcher } from './pull-request-head-watchers.js';
 import { pullRequestRecordWatcher } from './pull-request-records.js';
@@ -23,5 +24,6 @@ export const definitions: (() => Watcher)[] = [
   trainRunWatcher as () => Watcher,
   pullRequestRecordWatcher as () => Watcher,
   rulesetWatcher as () => Watcher,
+  mergeStateWatcher as () => Watcher,
   releaseWatcher as () => Watcher,
 ];

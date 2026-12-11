@@ -1,0 +1,11 @@
+target = "pr"
+commit = "7642510be"
+level = 3
+comment = """
+Changed: Nothing in this pull request's code; it merged main and rides the next train.
+Why: Its lone train failed the status-menu pane spec and the analytics filed-chart spec again. Both passed on Actions at this head (run 48866640135), and neither reads the train-suspects code this pull request changes.
+Risk: Those two specs look flaky under the train's load. If they fail on the next train, this pull request is named culprit again for a failure it did not cause.
+Check: Whether those two specs flake on other trains, and that tf's fixer for main picks them up if so.
+"""
+source = "pr #2825"
+created = 2026-12-11T20:16:56Z
