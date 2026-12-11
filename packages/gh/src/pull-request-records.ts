@@ -30,6 +30,8 @@ export interface PullRequestRecord {
   draft: boolean;
   autoMerge: boolean;
   labels: string[];
+  // As GitHub last computed it when the record was read; main moving on doesn't update a pull request (#3390).
+  mergeable: 'mergeable' | 'conflicting' | 'unknown';
   createdAt: string;
   updatedAt: string;
   mergedAt: string | null;
@@ -62,9 +64,10 @@ interface RecordNode {
   baseRefName: string;
   headRefOid: string;
   state: 'OPEN' | 'CLOSED' | 'MERGED';
-  isDraft: boolean;
-  autoMergeRequest: { enabledAt: string | null } | null;
-  labels: { nodes: { name: string }[] };
+  isDraft?: boolean;
+  autoMergeRequest?: { enabledAt: string | null } | null;
+  labels?: { nodes: { name: string }[] };
+  mergeable?: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN';
   createdAt: string;
   updatedAt: string;
   mergedAt: string | null;
@@ -81,7 +84,7 @@ interface RecordsPage {
 
 // Connections past these sizes are cut short: GitHub prices a query by them.
 const fields = `
-  id number title body url author { login } headRefName baseRefName headRefOid state isDraft createdAt updatedAt mergedAt
+  id number title body url author { login } headRefName baseRefName headRefOid state isDraft mergeable createdAt updatedAt mergedAt
   mergeCommit { oid }
   autoMergeRequest { enabledAt }
   labels(first: 20) { nodes { name } }
@@ -130,9 +133,10 @@ const toRecord = (node: RecordNode): PullRequestRecord => ({
   base: node.baseRefName,
   headSha: node.headRefOid,
   state: node.state.toLowerCase() as PullRequestRecord['state'],
-  draft: node.isDraft,
-  autoMerge: node.autoMergeRequest !== null,
-  labels: node.labels.nodes.map(label => label.name),
+  draft: node.isDraft === true,
+  autoMerge: Boolean(node.autoMergeRequest),
+  labels: node.labels?.nodes.map(label => label.name) ?? [],
+  mergeable: (node.mergeable?.toLowerCase() ?? 'unknown') as PullRequestRecord['mergeable'],
   createdAt: node.createdAt,
   updatedAt: node.updatedAt,
   mergedAt: node.mergedAt,

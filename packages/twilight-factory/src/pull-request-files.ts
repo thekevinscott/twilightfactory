@@ -50,8 +50,12 @@ export const pullRequestFiles = (
     renameSync(temp, file);
     onWritten(data);
   });
-  return () => {
-    stop();
-    void events.stop();
+  return {
+    stop: () => {
+      stop();
+      void events.stop();
+    },
+    // The system tab reads the open ones from the copy, so a change to the open list reads it again (#3390).
+    refresh: () => events.poll('pull_request_record.changed'),
   };
 };

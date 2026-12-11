@@ -1,4 +1,5 @@
 import type { Octokit } from '@octokit/rest';
+import { isRateLimit } from './client.js';
 import type { GitHubEvent, Watcher } from './events.js';
 import type { GHEvents } from './gh-events.js';
 
@@ -47,3 +48,12 @@ export interface Watch {
 export const listenersOf = (type: string) => type.split('.').map((_, index, parts) => parts.slice(0, index + 1).join('.'));
 
 export const covers = (listened: string, type: string) => type === listened || type.startsWith(`${listened}.`);
+
+// The wait after a poll: the interval after a success; after failures, the interval doubled per failure up to
+// `maxBackoff`; after a rate limit, until its reset.
+export const backoff = (watch: Watch, maxBackoff: number, error?: unknown) => {
+  if (isRateLimit(error)) {
+    return Math.max(watch.interval, error.reset.getTime() - Date.now());
+  }
+  return Math.max(watch.asked, Math.min(watch.interval * 2 ** watch.failures, Math.max(watch.interval, maxBackoff)));
+};
