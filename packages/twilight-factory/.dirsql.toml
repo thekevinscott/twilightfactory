@@ -307,7 +307,8 @@ for (const file of process.argv.slice(1)) {
 
 # A copy of every issue in the repository, open and closed, .twilightfactory/issues/<number>.json (#2659). tf fills it
 # from GitHub's issue and comment lists, then from what is newer than its newest item and from gh's events (#2693).
-# No machine reads it. `labels` is a JSON array. A file with no title holds only comments and gives no row.
+# No machine reads it. `labels` is a JSON array. A file with no title holds only comments and gives no row. `parent` is
+# the epic it sits under, `blocked_by` how many open issues block it and `state_reason` why it closed (#3404).
 # To search them by similarity with dirsql's embeddings plugin (#2660), from the checkout. tf's loop never loads the
 # plugin, and the query reads the files as a path-table because the CLI anchors this linked file's globs at its target:
 #
@@ -317,7 +318,7 @@ for (const file of process.argv.slice(1)) {
 #     FROM './.twilightfactory/issues/*.json' WHERE content ->> 'title' IS NOT NULL ORDER BY distance LIMIT 5"
 [[table]]
 name = "issues"
-ddl = "CREATE TABLE issues (number INTEGER PRIMARY KEY, title TEXT, body TEXT, state TEXT, labels TEXT, author TEXT, url TEXT, created_at TEXT, closed_at TEXT)"
+ddl = "CREATE TABLE issues (number INTEGER PRIMARY KEY, title TEXT, body TEXT, state TEXT, labels TEXT, author TEXT, url TEXT, created_at TEXT, closed_at TEXT, parent INTEGER, blocked_by INTEGER, state_reason TEXT)"
 glob = "issues/*.json"
 on-file = '''node -e "
 for (const file of process.argv.slice(1)) {
@@ -335,6 +336,9 @@ for (const file of process.argv.slice(1)) {
     url: text(issue.url),
     created_at: text(issue.createdAt),
     closed_at: text(issue.closedAt),
+    parent: Number.isInteger(issue.parent) ? issue.parent : null,
+    blocked_by: Number.isInteger(issue.blockedBy) ? issue.blockedBy : null,
+    state_reason: text(issue.stateReason),
   }));
 }"'''
 
