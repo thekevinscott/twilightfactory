@@ -1,5 +1,5 @@
 /**
- * The analytics tab charts the issues filed over time, split by who filed them, so a night's backlog shows where it came
+ * The system tab charts the issues filed over time, split by who filed them, so a night's backlog shows where it came
  * from (#3246). The source comes from what each issue already carries: `red` for tf's failing-main fixers, a scheduled
  * agent's label for that agent, and otherwise the issue's author, which is the bot for issues the orchestrator files.
  * The chart reads tf's local copy of the issues, never GitHub: the review site makes no GitHub reads (#3273).
@@ -58,7 +58,7 @@ const issue = (cwd: string, number: number, at: number, author: string, labels: 
 };
 
 /** Issues filed over time, one stacked bar per bucket with a part for each source, drawn on a canvas like the other charts (#3259). */
-describe('Issues filed by source on the analytics tab', () => {
+describe('Issues filed by source on the system tab', () => {
   /**
    * In the last hour tf filed a failing-main fixer and the tests-speed agent filed a speed-up in one minute, and in the
    * next the bot filed an unlabeled issue and someone else filed a bug. Zoomed in to minutes, the filed chart has a part

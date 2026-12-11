@@ -1,0 +1,14 @@
+target = "file"
+commit = "e60f8d292"
+file = "packages/twilight-factory/src/train.ts"
+line = 271
+column = 1
+level = 1
+comment = """
+Changed: tf now asks GitHub which pull requests conflict or are blocked on a timer, once per refresh, and keeps the answer on disk; the pull-request and train machines read that copy. Right after tf starts, the train builds nothing until the first answer is on disk, and a pull request counts as clean until then.
+Why: #3400 moves pull requests' merge state into the local store, so no tick asks GitHub for it.
+Risk: It touches what gets merged. The copy can be up to one refresh old, so a train could be built with a pull request that started conflicting moments before; git's own merge still leaves a real conflict out.
+Check: That no train lands a pull request GitHub showed as conflicting.
+"""
+source = "issue #3400"
+created = 2026-12-11T17:38:53Z

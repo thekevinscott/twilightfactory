@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { isTrainBranch } from 'twilight-gh';
+import { agentStarts } from './agent-starts.js';
 import { type BugDay, type BugIssue, bugDays } from './bug-days.js';
 import { inBatches } from './in-batches.js';
 import { byDay, withLeads } from './throughput-days.js';
@@ -130,6 +131,8 @@ export const throughput = async (cwd: string, since: string, opened: Record<stri
   const spending = tokens(cwd, tokensSince);
   // Read beside git; awaited below, so a failing git read must not leave this rejection unhandled.
   spending.catch(() => undefined);
+  const starts = agentStarts(cwd, from);
+  starts.catch(() => undefined);
   const range = ['--first-parent', '--merges', 'origin/main'];
   // biome-ignore lint/security/noSecrets: a git log format, not a secret.
   const format = '--format=%x1e%H%x09%cI%x09%s%x09%P';
@@ -186,6 +189,7 @@ export const throughput = async (cwd: string, since: string, opened: Record<stri
     merges,
     trains,
     failures,
+    agents: await starts,
     bugs: bugDays(bugIssues, from, merges),
     tokens: await spending,
   };
