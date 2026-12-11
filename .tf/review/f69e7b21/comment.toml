@@ -1,0 +1,14 @@
+target = "file"
+commit = "388b97717"
+file = "tests/specs/oversight/review/review-site-system-start-train.test.ts"
+line = 38
+column = 1
+level = 3
+comment = """
+Changed: When the start-train redraw spec fails, its message now says where the click was lost: the button's place at press and release, the pointer events the page saw, the loop's answer to the ask, the button's state, what tf sent to GitHub and the loop's last output.
+Why: #3104 asks for the race's root, but the spec still passes every time on its own, and a failed train run shows only an empty list of opened trains.
+Risk: This is not the fix. The issue stays open in effect until the next failure, whose message should name the side that lost the click. Also ruled out this time: the loop or review site stalling on an unread error pipe (the loop writes about 2 KB there per run) and two tests sharing a loop port (about 1 in 10,000 per pair, and it would hit any review spec, not this one).
+Check: The next train run where this spec fails: read its added lines and file the fix from them.
+"""
+source = "issue #3104"
+created = 2026-12-11T08:23:54Z
