@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto';
 import type { Octokit } from '@octokit/rest';
+import { isRateLimit } from './client.js';
 import { defineWatcher, type Found, type PollContext } from './events.js';
 
 export interface PullRequestRecordComment {
@@ -23,6 +25,8 @@ export interface PullRequestRecordFile {
 // One pull request as tf keeps it on disk for dirsql (#2694).
 export interface PullRequestRecord {
   number: number;
+  // GraphQL's id, which marking a draft ready and turning on auto-merge take.
+  nodeId: string;
   title: string;
   body: string;
   url: string;
@@ -32,6 +36,8 @@ export interface PullRequestRecord {
   headSha: string;
   state: 'open' | 'closed' | 'merged';
   draft: boolean;
+  autoMerge: boolean;
+  labels: string[];
   // As GitHub last computed it when the record was read; main moving on doesn't update a pull request (#3390).
   mergeable: 'mergeable' | 'conflicting' | 'unknown';
   createdAt: string;
@@ -58,6 +64,7 @@ interface CommentNode {
 }
 
 interface RecordNode {
+  id: string;
   number: number;
   title: string;
   body: string;
@@ -68,6 +75,8 @@ interface RecordNode {
   headRefOid: string;
   state: 'OPEN' | 'CLOSED' | 'MERGED';
   isDraft?: boolean;
+  autoMergeRequest?: { enabledAt: string | null } | null;
+  labels?: { nodes: { name: string }[] };
   mergeable?: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN';
   createdAt: string;
   updatedAt: string;
@@ -85,8 +94,10 @@ interface RecordsPage {
 
 // Connections past these sizes are cut short: GitHub prices a query by them.
 const fields = `
-  number title body url author { login } headRefName baseRefName headRefOid state isDraft mergeable createdAt updatedAt mergedAt
+  id number title body url author { login } headRefName baseRefName headRefOid state isDraft mergeable createdAt updatedAt mergedAt
   mergeCommit { oid }
+  autoMergeRequest { enabledAt }
+  labels(first: 20) { nodes { name } }
   closingIssuesReferences(first: 20) { nodes { number } }
   comments(first: 100) { nodes { databaseId author { login } body url createdAt } }
   reviewThreads(first: 30) { nodes { comments(first: 30) { nodes { databaseId author { login } body url createdAt path } } } }`;
@@ -123,6 +134,7 @@ const comment = (kind: PullRequestRecordComment['kind'], node: CommentNode): Pul
 
 const toRecord = (node: RecordNode, files: PullRequestRecordFile[]): PullRequestRecord => ({
   number: node.number,
+  nodeId: node.id,
   title: node.title,
   body: node.body,
   url: node.url,
@@ -132,6 +144,8 @@ const toRecord = (node: RecordNode, files: PullRequestRecordFile[]): PullRequest
   headSha: node.headRefOid,
   state: node.state.toLowerCase() as PullRequestRecord['state'],
   draft: node.isDraft === true,
+  autoMerge: Boolean(node.autoMergeRequest),
+  labels: node.labels?.nodes.map(label => label.name) ?? [],
   mergeable: (node.mergeable?.toLowerCase() ?? 'unknown') as PullRequestRecord['mergeable'],
   createdAt: node.createdAt,
   updatedAt: node.updatedAt,
@@ -182,18 +196,67 @@ const updatedSince = async (github: Octokit, repo: string, since: Date | null, c
   return [...newer, ...(await updatedSince(github, repo, since, pageInfo.endCursor))];
 };
 
-// Poll only: a GraphQL page costs rate limit on every poll. A few minutes late only delays stopping a closed pull
-// request's agent (#3388). The first poll reads every pull request unless `GHOptions.since` says where a caller left off.
-export const pullRequestRecordWatcher = () =>
-  defineWatcher({
+// The same URL as openPullsEndpoint, so this read shares one ETag with the hub's poll and an unchanged list is a free
+// 304. Undefined when it can't be read, so the records are read anyway.
+const openList = async ({ get }: PollContext): Promise<string | undefined> => {
+  try {
+    const open = await get<unknown[]>('GET /repos/{owner}/{repo}/pulls', { state: 'open', per_page: 100 });
+    return createHash('sha1').update(JSON.stringify(open)).digest('hex');
+  } catch (error) {
+    if (isRateLimit(error)) {
+      throw error;
+    }
+    return undefined;
+  }
+};
+
+// Changes the open list doesn't show, such as a comment on a closed pull request, wait for this.
+const FULL_MS = 5 * 60_000;
+
+// Poll only. The pull-request and train machines read the open ones, and the pull request tick learns which closed
+// (#3388), so each poll reads the open list, and reads the records the moment it changes; a GraphQL page costs rate
+// limit, so an unchanged list reads them only every FULL_MS (#3403). A failed read waits the same, so it isn't retried
+// at the poll's pace. The first poll reads every pull request unless `GHOptions.since` says where a caller left off.
+export const pullRequestRecordWatcher = () => {
+  let fresh = true;
+  let list: string | undefined;
+  let from: Date | null = null;
+  let triedAt: number | null = null;
+  return defineWatcher({
     types: ['pull_request_record.changed'],
-    interval: 5 * 60_000,
-    poll: async (context): Promise<Found<PullRequestRecord>[]> =>
-      Promise.all(
-        (await updatedSince(context.github, context.repo, context.since)).toReversed().map(async node => ({
-          type: 'pull_request_record.changed',
-          key: `${node.number}@${node.updatedAt}`,
-          data: toRecord(node, await filesOf(context, node)),
-        })),
-      ),
+    poll: async (context): Promise<Found<PullRequestRecord>[]> => {
+      // Null after the first poll only when GH dropped the watch, so it starts over.
+      if (fresh || context.since === null) {
+        fresh = false;
+        list = undefined;
+        from = context.since;
+        triedAt = null;
+      }
+      const open = await openList(context);
+      if (triedAt !== null && Date.now() - triedAt < FULL_MS && (open === undefined || open === list)) {
+        return [];
+      }
+      const started = new Date();
+      list = open;
+      triedAt = started.getTime();
+      let found: Found<PullRequestRecord>[];
+      try {
+        const nodes = await updatedSince(context.github, context.repo, from);
+        found = await Promise.all(
+          nodes.toReversed().map(async node => ({
+            type: 'pull_request_record.changed' as const,
+            key: `${node.number}@${node.updatedAt}`,
+            data: toRecord(node, await filesOf(context, node)),
+          })),
+        );
+      } catch (error) {
+        if (isRateLimit(error)) {
+          throw error;
+        }
+        return [];
+      }
+      from = started;
+      return found;
+    },
   });
+};

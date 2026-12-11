@@ -3,6 +3,7 @@ import type { TrainRow, TrainRunRow } from './train-lineage.js';
 
 // One build in a train's chain, oldest first, ending with the lane's own (#2720).
 export interface SystemBuild {
+  sha: string;
   branch?: string;
   number?: number;
   kind?: string;
@@ -103,6 +104,7 @@ export const lineageOf = (rows: TrainRow[], open: gh.OpenPull, state: string, ru
   }
   const became = (sha: string) => rows.filter(row => row.parentSha === sha && row.sha !== sha).map(({ branch }) => branch);
   const build = (row: TrainRow, result: string, after?: TrainRow): SystemBuild => ({
+    sha: row.sha,
     branch: row.branch,
     ...(row.pullRequest === null ? {} : { number: row.pullRequest }),
     kind: row.kind,
@@ -125,6 +127,7 @@ export const lineageOf = (rows: TrainRow[], open: gh.OpenPull, state: string, ru
     if (!parent) {
       top = parentSha;
       chain.unshift({
+        sha: parentSha,
         ...(child.parentPullRequest === null ? {} : { number: child.parentPullRequest }),
         members: [],
         ...(child.parentRun ? { run: { id: child.parentRun, url: runUrl(open.url, child.parentRun) } } : {}),
