@@ -1,0 +1,14 @@
+target = "file"
+commit = "69c727bc"
+file = "packages/gh/src/run-history.ts"
+line = 15
+column = 1
+level = 2
+comment = """
+Changed: The back-fill of past Actions runs on each start now counts as part of gh's event reads, not as a plain read from a tick.
+Why: The spec from #2652 says no tick lists runs outside gh's watch, and the back-fill's listing tripped it on the train.
+Risk: The back-fill still lists runs once per start, so this relies on reading #2652 as being about per-tick reads. If it meant no runs listing outside the watch at all, the back-fill should come from the watch instead.
+Check: That one listing pass per tf start is acceptable under #2652.
+"""
+source = "pr #3035"
+created = 2026-12-11T06:15:41Z
