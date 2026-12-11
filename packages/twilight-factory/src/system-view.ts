@@ -14,7 +14,6 @@ import { git, hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train
 import { regularTrainPulls } from './train-suspects.js';
 import { type Counts, type LaneRead, type SystemMachine, systemCounts, systemMachines, trainRead } from './system-machines.js';
 import { trainAsked } from './train-ask.js';
-import { runBudget, runDue } from './system-run.js';
 import { runActivity } from './system-run-activity.js';
 
 // The review site's system tab (#1926): each open train pull request as a lane of its riders, and every other open
@@ -58,7 +57,7 @@ export interface SystemLane {
   failures?: { name: string; message: string }[];
   // Its running job on GitHub Actions, else its run (#2724).
   runUrl?: string;
-  // When a running run should end, by the last passed train's run (#2952).
+  // When a running run should end, by how long recent green train runs took (#2725, #2952).
   due?: SystemDeparture;
   riders: SystemCell[];
   lineage?: SystemLineage;
@@ -159,9 +158,7 @@ export const systemView = async (
     const agents = await agentIssues(cwd);
     return { agents, open: agents.length > 0 ? await gh.openIssues(held, repo) : [] };
   })().catch(() => ({ agents: [], open: [] }));
-  const finished = finishedTrainRuns();
-  const breaks = breaksOf(cwd, finished);
-  const budget = runBudget(finished);
+  const breaks = breaksOf(cwd, finishedTrainRuns());
   const listed = await gh.openPulls(github, repo);
   // In GitHub's order, as tf's state read asks, so the held client answers it.
   const details = new Map(
@@ -221,7 +218,6 @@ export const systemView = async (
       url: pull.url,
       state: STATES[run],
       ...runActivity(found, run, trainRun),
-      ...runDue(found, run, budget),
       riders: feeders.filter(({ number }) => members.includes(number)).map(rider => cell(rider, culprit ? { culprit: true } : {})),
       ...laneLineage(rows, pull, STATES[run], syncedRuns),
     });
