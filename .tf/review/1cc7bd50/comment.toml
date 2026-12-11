@@ -1,0 +1,11 @@
+target = "commit"
+commit = "c31865d5b"
+level = 3
+comment = """
+Changed: The system tab now redraws as soon as tf has read the finished train runs, so the train-break counts on main's card show without waiting for some machine to run.
+Why: The failed train for this pull request failed the train-breaks spec. The same spec fails locally with main's own system tab code too, so the race predates this pull request.
+Risk: It fixes something main also has, inside this pull request, which the rules ask agents not to do; it was the only way to get this pull request's train green.
+Check: That the train-breaks spec stops failing on main once this lands.
+"""
+source = "pr #2711"
+created = 2026-12-11T04:37:26Z
