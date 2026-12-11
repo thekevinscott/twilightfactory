@@ -60,7 +60,11 @@ const openSystem = async (answer: () => object) => {
   const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1280, height: 700 }, reducedMotion: 'no-preference' });
   onTestFinished(() => page.close());
-  await page.route('**/api/system*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answer()) }));
+  await page.route('**/api/system', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answer()) }));
+  // The tab follows the loop's stream, with no poll (#2536). Each answer ends the stream, and the short retry asks again.
+  await page.route('**/api/system/stream', route =>
+    route.fulfill({ status: 200, contentType: 'text/event-stream', body: `retry: 100\ndata: ${JSON.stringify(answer())}\n\n` }),
+  );
   await page.goto(new URL('/system/', url).href);
   await page.locator('section.lane[data-branch="train"]').waitFor({ timeout: WAIT_MS });
   await page.evaluate(() => document.fonts.ready);
