@@ -1,7 +1,7 @@
 import { mkdirSync, readlinkSync, realpathSync, renameSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DirSQL } from 'dirsql';
+import { DirSQL, type RowEvent } from 'dirsql';
 
 // Per-checkout settings, kept apart from actions (#959). The folder is gitignored, so they have no history.
 export const SETTINGS_DIR = '.twilightfactory';
@@ -67,4 +67,35 @@ export const database = (root: string) => {
     db.close();
   });
   return db;
+};
+
+type Heard = (event: RowEvent) => void;
+
+// Every listener shares the instance's one watch, never stopped: each watch holds one of libuv's four pool threads, so a
+// few starve every file read in the loop (#1214, #3390), and a stopped stream kept polling (#1227).
+const heard = new Map<DirSQL, Set<Heard>>();
+
+export const onRowChange = (db: DirSQL, listener: Heard) => {
+  let listeners = heard.get(db);
+  if (!listeners) {
+    const all = new Set<Heard>();
+    heard.set(db, all);
+    listeners = all;
+    void (async () => {
+      for await (const event of db.watch()) {
+        for (const each of all) {
+          each(event);
+        }
+      }
+    })().catch(() => {
+      if (heard.get(db) === all) {
+        heard.delete(db);
+      }
+    });
+  }
+  const mine = listeners;
+  mine.add(listener);
+  return () => {
+    mine.delete(listener);
+  };
 };
