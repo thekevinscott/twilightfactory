@@ -1,0 +1,11 @@
+target = "pr"
+commit = "c38aa722d"
+level = 3
+comment = """
+Changed: Nothing; this records two train failures the pull request leaves alone.
+Why: The train with only this pull request failed pane-blocked-nesting (its page read timed out at 15 seconds) and review-server-restart (the mod pane never drew #91). Neither spec touches the board, and both passed on Actions with this branch merged with main (run 48792090492).
+Risk: Both look like load-timing flakes on a busy runner. If they are this branch's after all, the next train fails on them again.
+Check: Whether either spec fails on main's runs.
+"""
+source = "pr #2896"
+created = 2026-12-11T13:29:12Z
