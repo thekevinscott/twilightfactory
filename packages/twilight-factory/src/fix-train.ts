@@ -18,7 +18,7 @@ export type FixTrainState = 'WAIT' | 'REBUILD' | 'SPLIT' | 'CULPRIT';
 
 export interface FixTrainInput {
   pulls: number[];
-  // How many pull requests the branch was built with: the run tested those that pushed or closed since, too (#3279).
+  // How many pull requests its build merged, though some may have pushed or closed since (#3135).
   riders?: number;
   // main's head is in the branch's history.
   current: boolean;
@@ -35,8 +35,9 @@ export interface FixTrainInput {
 // WAIT covers a green one too, behind main or not: its pull request's auto-merge lands it (#2462). A failed one of one
 // pull request stays the culprit behind main until its agent answered, so main moving right after the failure retries nothing (#2231).
 // REBUILD and SPLIT start train runs, so they wait while the runners are full (#2330). CULPRIT starts none.
-export const fixTrainState = ({ pulls, riders, current, conflicting = false, run, answered, runnersFull = false }: FixTrainInput): FixTrainState => {
-  const lone = pulls.length === 1 && (riders ?? 1) <= 1;
+export const fixTrainState = (input: FixTrainInput): FixTrainState => {
+  const { pulls, riders = pulls.length, current, conflicting = false, run, answered, runnersFull = false } = input;
+  const lone = pulls.length === 1 && riders <= 1;
   if (run === 'failed' && lone && (current || !answered)) {
     return 'CULPRIT';
   }
@@ -290,7 +291,9 @@ export const splitFailedTrain = async (
   };
   let started = false;
   for (const [index, half] of splitTrain(pulls).entries()) {
-    started = (half.length > 0 && (await startFixTrain(cwd, github, repo, names[index] ?? '', half, branches, onError, origin))) || started;
+    if (half.length > 0) {
+      started = (await startFixTrain(cwd, github, repo, names[index] ?? '', half, branches, onError, origin)) || started;
+    }
   }
   return started;
 };
