@@ -5,7 +5,7 @@ import { askStart } from './agents';
 import { clearBusy, markBusy } from './busy';
 import { FAILED, runOk } from './failure';
 import { cliPath } from './format';
-import { epicAt, toggleClosed, toggleEpic } from './epics';
+import { askToggle, epicAt } from './epics';
 import { openIssue } from './issue-list';
 import { PANE, TITLE, ringCell, session } from './pane';
 import { refusal } from './session';
@@ -73,8 +73,8 @@ export function rowActionKeys(on: Parameters<Register>[0], shown: () => Shown) {
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'd' }, async ($, e, next) =>
     !(e.ctrl || e.meta) && discussKey($, session.ringed, shown()) ? {} : next(e),
   );
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'e' }, async ($, e, next) =>
-    !(e.ctrl || e.meta) && expandKey($, session.ringed, shown()) ? {} : next(e),
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'e' }, async (_$, e, next) =>
+    !(e.ctrl || e.meta) && expandKey(session.ringed, shown()) ? {} : next(e),
   );
 }
 
@@ -192,7 +192,7 @@ export function enterKey($: EngineInterface, ringed: string | undefined, listed:
   }
   const epic = toggledEpic(ringed);
   if (epic !== undefined) {
-    void toggleClosed($, epic);
+    askToggle(epic, { closed: true });
     return true;
   }
   void openIssue($, Number(rowOf(ringed).slice(1)), kindOf(ringed) === 'pr' ? 'pr' : undefined);
@@ -200,9 +200,9 @@ export function enterKey($: EngineInterface, ringed: string | undefined, listed:
 }
 
 // e on an epic's row opens or closes its sub-issues (#1030). Whether the key was taken.
-// The toggle is not awaited: e that waited on the redraw ran past its 50 ms and went on to the prompt, which took the
+// The session's hooks toggle it: e that waited on the redraw ran past its 50 ms and went on to the prompt, which took the
 // keys off the pane, so the G sent next was lost (#1999).
-export function expandKey($: EngineInterface, ringed: string | undefined, { listed, issues }: Shown) {
+export function expandKey(ringed: string | undefined, { listed, issues }: Shown) {
   if (!listed) {
     return false;
   }
@@ -211,7 +211,7 @@ export function expandKey($: EngineInterface, ringed: string | undefined, { list
   if (epic === undefined) {
     return Boolean(ringed && session.rows.includes(rowOf(ringed)));
   }
-  void toggleEpic($, epic).catch(() => undefined);
+  askToggle(epic);
   return true;
 }
 
