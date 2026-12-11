@@ -4,7 +4,7 @@ level = 2
 comment = """
 Changed: The analytics tab has a "filed" chart: issues filed over time, stacked by source. A red issue counts as failing main, a scheduled agent's label counts as that agent, and every other issue counts under its author.
 Why: Kevin wanted a night's backlog split by who filed it (#3246).
-Risk: The orchestrator files as the bot, and so do agents naming a blocker and the review-flag command, with nothing to tell them apart, so the bot's bar holds all three. The chart also reads GitHub's issue list, up to ten pages, each minute the tab is open.
+Risk: The orchestrator files as the bot, and so do agents naming a blocker and the review-flag command, with nothing to tell them apart, so the bot's bar holds all three. The chart reads tf's local copy of the issues, so an issue the copy has not caught yet shows up late.
 Check: Whether the bot's bar is close enough to "Kevin through the orchestrator", or whether orchestrator issues should carry a label.
 """
 source = "issue #3246"
