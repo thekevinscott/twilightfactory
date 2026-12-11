@@ -12,7 +12,7 @@ import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 
 const WAIT_MS = 20_000;
 const REPO = 'thekevinscott/twilightfactory';
-// Main's head has a failed run on it already, so the system machine stops.
+// Main's head has a failed run on it already.
 const RED_MAIN = fileURLToPath(new URL('../../../fixtures/state/red', import.meta.url));
 
 let browser: Browser;
@@ -135,6 +135,8 @@ const fixture = () => {
   write(dir, 'graphql#PullRequestDetails.json', { data: { repository: details } });
   write(dir, `${repo}/actions/workflows/train-tests.yml/runs?head_sha=${train}.json`, run(train, 'in_progress', null));
   write(dir, `${repo}/actions/workflows/train-tests.yml/runs?head_sha=${fix}.json`, run(fix, 'completed', 'failure'));
+  // tf already filed a fixer for main's failed run, so the system machine stops instead of filing another (#2464).
+  write(dir, `${repo}/commits/aaa/statuses.json`, [{ context: 'tf/red-issue', state: 'failure', description: 'tf filed #30 for run 7' }]);
   return { cwd, dir };
 };
 
@@ -149,7 +151,7 @@ const count = (page: Page, kind: string, state: string) => page.locator(`.counts
 
 /**
  * Each machine is drawn with every state its README's diagram names, and the one it is in now stands out: main's head
- * already failed its run, so the system machine stops, and the train is testing with nobody waiting long, so it waits.
+ * already failed its run and tf filed its fixer, so the system machine stops, and the train is testing with nobody waiting long, so it waits.
  * The pull requests are counted by where they stand: on a testing train, on a failed one, or waiting with a reason.
  */
 test('The system tab draws the system and train machines with their current states and counts pull requests by state', async () => {
@@ -166,7 +168,7 @@ test('The system tab draws the system and train machines with their current stat
     machine(page, name)
       .locator('.node[data-state]')
       .evaluateAll(nodes => nodes.map(each => (each as HTMLElement).dataset.state).sort());
-  expect(await states('system')).toEqual(['GO', 'STOP']);
+  expect(await states('system')).toEqual(['FIX', 'GO', 'STOP']);
   expect(await states('train')).toEqual(['AUTO_MERGE', 'BUILD', 'NEXT', 'WAIT']);
   // The README's questions are drawn too, with the answers on the arrows out of them.
   expect(await machine(page, 'train').locator('.node.decision').count()).toBeGreaterThan(0);
