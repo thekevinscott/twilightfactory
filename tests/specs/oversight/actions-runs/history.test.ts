@@ -134,7 +134,11 @@ describe('The local runs copy', () => {
     expect(query(cwd, 'SELECT count(*) AS runs FROM runs')).toEqual([{ runs: 101 }]);
   }, 60_000);
 
-  /** With the copy on disk, tf lists from the newest run down to the newest it has, and reads no older page. */
+  /**
+   * With the copy on disk, tf lists from the newest run down to the newest it has, and reads no older page. The sweep
+   * for failed runs that ended before tf saw them (#2913) lists by status, so it is not that listing; here it finds none
+   * (#3450).
+   */
   test('lists only runs newer than the newest run on disk', async () => {
     const { log } = await proxyRequests();
     const cwd = gitRepo();
@@ -164,13 +168,17 @@ describe('The local runs copy', () => {
     );
     loop(
       cwd,
-      fixture({ ...GITHUB, [`${API}/actions/runs.json`]: { total_count: 101, workflow_runs: NEWEST.map(each => (each.id === 250 ? known : each)) } }),
+      fixture({
+        ...GITHUB,
+        [`${API}/actions/runs.json`]: { total_count: 101, workflow_runs: NEWEST.map(each => (each.id === 250 ? known : each)) },
+        [`${API}/actions/runs?status=failure.json`]: { total_count: 0, workflow_runs: [] },
+      }),
       log,
     );
     const pages = () =>
       requestLog(log)
         .map(({ url }) => new URL(url))
-        .filter(({ pathname }) => pathname.endsWith('/actions/runs'))
+        .filter(({ pathname, searchParams }) => pathname.endsWith('/actions/runs') && !searchParams.has('status'))
         .flatMap(({ searchParams }) => (searchParams.has('page') ? [`page=${searchParams.get('page')}`] : []));
 
     await expect.poll(() => query(cwd, 'SELECT id FROM runs WHERE id = 300'), poll).toEqual([{ id: 300 }]);
