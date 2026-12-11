@@ -1,0 +1,14 @@
+target = "file"
+commit = "448c3690"
+file = "tests/specs/agent-lifecycle/tf-mod-scheduled-agents.test.ts"
+line = 168
+column = 1
+level = 2
+comment = """
+Changed: The robot list's run-now spec now presses Enter on Run until the confirm dialog closes, instead of pressing Down and Up around it inside a one-second window.
+Why: The spec failed a train and passed on rerun (#3460). That window could run out on a busy runner, or a late Down could move the choice to Cancel.
+Risk: The issue carried no failure output, so this step is the likeliest race, not a confirmed one. The same Down-and-Up pattern is still in tf-mod-scheduled-run-live and tf-mod-status-row.
+Check: That this spec stops showing up among failed trains' flakes.
+"""
+source = "issue #3460"
+created = 2026-12-11T18:48:47Z
