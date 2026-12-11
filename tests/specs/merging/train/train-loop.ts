@@ -249,13 +249,13 @@ export const mutation = (request: Sent, field: string) =>
 
 // `refresh` is how often the loop ticks without a change on GitHub; the open list is polled every half second.
 // With `mod`, the spec answers each agent start as the Claude Code mod would, so the loop counts the agent as running.
-export const runLoop = async (checkout: string, fixture: string, { refresh = 2000, mod = false } = {}) => {
+export const runLoop = async (checkout: string, fixture: string, { refresh = 2000, mod = false, runtime = runtimeDir() } = {}) => {
   const requests = await proxyRequests();
   const env = {
     ...process.env,
     ...proxyEnv(fixture, requests.log),
     GH_TOKEN: 'gho_train',
-    XDG_RUNTIME_DIR: runtimeDir(),
+    XDG_RUNTIME_DIR: runtime,
     TF_WATCH_MS: '500',
     TF_REFRESH_MS: String(refresh),
     TF_POLL_MS: HOUR_MS,

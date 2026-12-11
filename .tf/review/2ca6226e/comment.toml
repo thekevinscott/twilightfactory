@@ -1,0 +1,11 @@
+target = "pr"
+commit = "82db2c5ab"
+level = 2
+comment = """
+Changed: Nothing. The redraw race behind the "Start a train now" spec could not be reproduced, so there is no fix, and no retry or longer wait was added.
+Why: #3104 asks for the remaining race found at its root. Local runs pass every time: in docker, pinned to one CPU, with the page's CPU slowed 8x, with a cold Vite cache, with #15's agent starting before the release, with the files tab's VS Code loading during the press, and with a CSS file written into the review site mid-press. On Actions a probe of the spec passed 2 runs beside all 90 review specs (run 48739682015) and 4 runs beside the 55 merging specs (run 48741804419). In each, the press and release land on the button, it stays enabled and in place, the POST answers 200 and train-2 opens.
+Risk: The spec may keep failing trains, and only in full-suite runs. Ruled out by reading the code: the loop losing the ask (reruns fold, a failed tick keeps the ask), the redraw dropping the button, flight copies catching the pointer, a layout shift moving the button, picks sending a different pull request, and loop port clashes.
+Check: Whether the next failure's run shows anything more than "expected [] to deeply equal [['train-2','Train 2']]". The CI log has no loop or page output for this spec, so capturing it on failure is the likely next step if it recurs.
+"""
+source = "issue #3104"
+created = 2026-12-11T08:12:42Z
