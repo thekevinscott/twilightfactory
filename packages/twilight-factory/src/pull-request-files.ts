@@ -3,8 +3,8 @@ import path from 'node:path';
 import * as gh from 'twilight-gh';
 import { SETTINGS_DIR } from './dirsql.js';
 
-// A copy of GitHub's pull requests for dirsql to index (#2694). No machine reads it, so a lost or stale file changes
-// nothing.
+// A copy of GitHub's pull requests for dirsql to index (#2694). The pull request tick learns from it which pull
+// requests closed (#3388), so a stale file delays stopping their agents until the next poll.
 export const PULL_REQUESTS_DIR = path.join(SETTINGS_DIR, 'pull-requests');
 
 const FILE = /^\d+\.json$/;
