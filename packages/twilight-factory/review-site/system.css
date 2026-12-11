@@ -280,6 +280,12 @@
     text-decoration: none;
   }
 
+  .cell .countdown {
+    position: absolute;
+    inset-block-start: -0.2rem;
+    inset-inline-start: -0.2rem;
+  }
+
   .cell .number {
     color: rgb(255 181 71);
   }
