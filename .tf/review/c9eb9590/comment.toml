@@ -1,0 +1,14 @@
+target = "file"
+commit = "f935bb506"
+file = "packages/twilight-factory/src/fix-train.ts"
+line = 40
+column = 1
+level = 0
+comment = """
+Changed: When a train fails with several pull requests and one of them pushes or closes before tf acts, tf no longer blames the one left. It puts that one on a fix train of its own, and only that train's failure starts its agent.
+Why: Train 5 sent its failure to #2943's agent while the failing spec belonged to #2889 (#3135).
+Risk: It changes how the train decides on a failed train. If the count of riders were wrong, a real lone culprit would be tested once more alone before its agent starts.
+Check: That a failed train of two never starts an agent without a split-* branch first.
+"""
+source = "issue #3135"
+created = 2026-12-11T09:29:59Z

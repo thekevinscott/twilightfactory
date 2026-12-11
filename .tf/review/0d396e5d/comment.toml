@@ -1,0 +1,11 @@
+target = "pr"
+commit = "162d6b62"
+level = 2
+comment = """
+Changed: On the System tab, a queued pull request that can't be picked for a train shows a small word on its circle: conflicts, held, draft, not main or left out.
+Why: Kevin could pick only some pull requests for "Start a train now" and nothing said why (#3226).
+Risk: The issue allowed making every one pickable instead; I kept picking to those waiting for the next train, since the others can't ride a train as they are. The short words were chosen without you.
+Check: That the words read clearly on the circles, and that "held" (held off the train) means enough.
+"""
+source = "issue #3226"
+created = 2026-12-11T12:19:33Z
