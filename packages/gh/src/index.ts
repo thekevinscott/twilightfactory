@@ -199,6 +199,7 @@ export * from './epics.js';
 export * from './issues.js';
 export * from './issue-lists.js';
 export * from './issue-history.js';
+export * from './run-history.js';
 export * from './issue-blockers.js';
 export * from './fix.js';
 export * from './flake.js';
