@@ -1,0 +1,11 @@
+target = "pr"
+commit = "e7eafb90d"
+level = 3
+comment = """
+Changed: Ten mod spec files now start Claude Code once for the tests that share a setup, about 18 fewer starts per train (roughly 27 s of worker time). Each shared test puts the pane back as it found it.
+Why: Each Claude Code start costs about 1.5 s (#2933, #2737).
+Risk: Most of the 137 files have one test or a different fixture per test, so they gain nothing and were left alone; specs were not moved to runTf. A shared test that fails skips its reset, so later tests in that file can fail with it. tf test prints only pass or fail, so before and after were compared by count of starts, not by measured time; both runs passed on Actions (48702148368 before, 48703934489 after).
+Check: That the shared files do not turn flaky on trains.
+"""
+source = "issue #2933"
+created = 2026-12-11T03:14:18Z

@@ -4,8 +4,9 @@
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
-import { expect } from 'vitest';
-import { claudeVersion, startClaude } from '../../claude-code.ts';
+import { expect, vi } from 'vitest';
+import { claudeSession, claudeVersion, startClaude } from '../../claude-code.ts';
+import { pressUntil } from '../../press-until.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -33,15 +34,33 @@ const ringed = (term: ReturnType<typeof startClaude>) => () =>
       .join(''),
   );
 
+// The release test starts its own session: once it cuts a release, the status row may no longer say one is due.
+const session = claudeSession(start);
+
+// Down from the status row rings the first issue, and Escape there gives the prompt the keys back.
+const backToPrompt = async (term: ReturnType<typeof startClaude>) => {
+  const onFirst = () => ringed(term)().some(text => /#91 /.test(text));
+  await pressUntil(term, '\x1b[B', onFirst, { timeout: 15_000 });
+  term.write('\x1b');
+  await vi.waitFor(
+    () => {
+      if (onFirst()) {
+        throw new Error('not yet');
+      }
+    },
+    { timeout: 15_000 },
+  );
+};
+
 /** With a release due, both buttons show on the same row as main's state. */
-test('It shows the review and release buttons on the status row, beside the state of main', async ({ terminal }) => {
-  const { term } = await start(terminal);
+test('It shows the review and release buttons on the status row, beside the state of main', async () => {
+  const { term } = session();
   await expectTerminal(term.getByText(/review\s+release due/)).toBeVisible();
 });
 
 /** The review site runs locally, so the pane shows its localhost URL; Enter again, on the ring's back button, closes it. */
-test("Enter on the review button opens the review site's URL, and back closes it", async ({ terminal }) => {
-  const { term } = await start(terminal);
+test("Enter on the review button opens the review site's URL, and back closes it", async () => {
+  const { term } = session();
   // ctrl+x tab gives the pane the keys and rings the first issue; Up rings the status, and right walks the row.
   term.write('\x18');
   term.write('\t');
@@ -52,10 +71,12 @@ test("Enter on the review button opens the review site's URL, and back closes it
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/^review$/));
   term.write('\r');
   await expectTerminal(term.getByText(/http:\/\/localhost:\d+\//)).toBeVisible({ timeout: 15_000 });
-  // The ring starts on the way back.
+  // The ring starts on the way back. Enter before it lands there missed back and left the URL up (#2810).
+  await expect.poll(ringed(term)).toContain('← back');
   term.write('\r');
   await expectTerminal(term.getByText(/http:\/\/localhost:\d+\//)).notToBeVisible();
   await expectTerminal(term.getByText(/review\s+release due/)).toBeVisible();
+  await backToPrompt(term);
 });
 
 /**
