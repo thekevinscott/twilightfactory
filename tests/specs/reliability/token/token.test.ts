@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { test, type TerminalFactory } from 'curtaincall/vitest';
 
 const tokensSent = (log: string) =>
   requestLog(log)
@@ -15,7 +15,7 @@ const newConfig = () => mkdtempSync(path.join(tmpdir(), 'tf-config-'));
 const ghLoggedOut = () => mkdtempSync(path.join(tmpdir(), 'tf-gh-'));
 const ghLoggedIn = path.resolve('tests/fixtures/token/gh-logged-in');
 
-const start = (terminal, { fixture, config = newConfig(), env = {} }: { fixture: string; config?: string; env?: Record<string, string> }) =>
+const start = (terminal: TerminalFactory, { fixture, config = newConfig(), env = {} }: { fixture: string; config?: string; env?: Record<string, string> }) =>
   startTf(terminal, {
     fixture: `token/${fixture}`,
     env: { XDG_CONFIG_HOME: config, GH_CONFIG_DIR: ghLoggedOut(), TF_GITHUB_CLIENT_ID: 'Iv1.fixtureclientid', ...env },

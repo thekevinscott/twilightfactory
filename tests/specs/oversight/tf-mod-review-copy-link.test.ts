@@ -47,6 +47,7 @@ test('The review view copies the review site’s link', async ({ terminal }) => 
     cwd: reviewRepo(),
   });
   await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/#91 /));

@@ -1,0 +1,14 @@
+target = "file"
+commit = "d5dd8f5b"
+file = "packages/twilight-factory/src/train-backfill.ts"
+line = 1
+column = 1
+level = 3
+comment = """
+Changed: A reconstructed record knows each build's pull requests, its branch, its train's pull request and, for a split half, the failed train and run it came from. It does not know who was left out, which train a next train started beside, or that a build was a rebuild, so a rebuild shows as a fresh build.
+Why: Runs and git don't keep those; only tf's own record at build time does (#2739).
+Risk: A known gap, picked without Kevin. A build whose commit git can no longer fetch gets no record, and tf tries to fetch it again at each start.
+Check: That older lanes' chains are good enough without left-outs, and that the start-up fetches don't add up in a large repository.
+"""
+source = "issue #2739"
+created = 2026-12-11T08:19:51Z
