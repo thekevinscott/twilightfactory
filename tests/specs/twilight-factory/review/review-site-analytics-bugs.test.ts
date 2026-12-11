@@ -69,11 +69,11 @@ describe("tf throughput's bugs on the analytics tab", () => {
     const url = await serve(cwd, env);
     const page = await browser.newPage();
     onTestFinished(() => page.close());
-    await page.goto(new URL('/analytics/', url).href);
+    await page.goto(new URL('/system/', url).href);
 
     const shown = () =>
       page
-        .locator('#analytics .bugs tr[data-day]')
+        .locator('#system .bugs tr[data-day]')
         .evaluateAll(rows =>
           rows.map(row => [
             (row as HTMLElement).dataset.day,
