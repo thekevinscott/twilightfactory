@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { isTrainBranch } from 'twilight-gh';
+import { failingByDay, type Spell } from './failing.js';
 import { localDay } from './local-day.js';
 import { type Spent, tokens } from './tokens.js';
 
@@ -20,6 +21,8 @@ export interface Day {
   issues: number;
   lines: number;
   medianGapMinutes: number | null;
+  // Absent when tf's loop didn't answer with main's tests runs (#3218).
+  failingMinutes?: number;
 }
 
 const git = async (cwd: string, args: string[]) => (await promisify(execFile)('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })).stdout;
@@ -105,6 +108,18 @@ export const throughput = async (cwd: string, since: string, tokensSince = since
   };
 };
 
+// Adds each day's minutes of main failing; a day main failed with no merges shows too (#3218).
+export const withFailing = (days: Day[], spells: Spell[], since: string, now = Date.now()): Day[] => {
+  const failing = failingByDay(spells, since, now);
+  const all = new Map(days.map(day => [day.day, day]));
+  for (const day of failing.keys()) {
+    if (!all.has(day)) {
+      all.set(day, { day, merges: 0, issues: 0, lines: 0, medianGapMinutes: null });
+    }
+  }
+  return [...all.values()].sort((a, b) => a.day.localeCompare(b.day)).map(day => Object.assign(day, { failingMinutes: failing.get(day.day) ?? 0 }));
+};
+
 const gap = (minutes: number | null) => {
   if (minutes === null) {
     return '-';
@@ -136,13 +151,14 @@ export const tokensTable = ({ days, agents }: { days: (Spent & { day: string })[
 export const throughputTable = (days: Day[]) => {
   const most = Math.max(1, ...days.map(day => day.merges));
   const rows = [
-    ['day', 'merges', 'issues', 'lines', 'gap', ''],
+    ['day', 'merges', 'issues', 'lines', 'gap', 'failing', ''],
     ...days.map(day => [
       day.day,
       String(day.merges),
       String(day.issues),
       String(day.lines),
       gap(day.medianGapMinutes),
+      day.failingMinutes === undefined || day.failingMinutes === 0 ? '-' : gap(day.failingMinutes),
       '#'.repeat(Math.ceil((40 * day.merges) / most)),
     ]),
   ];

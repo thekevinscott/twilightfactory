@@ -1,0 +1,11 @@
+target = "pr"
+commit = "906f584f6"
+level = 2
+comment = """
+Changed: tf throughput now counts the time main spends failing by local day, midnight to midnight in the machine's time zone, as its merges now are.
+Why: Main moved throughput's days from UTC to local time (#3206) while this PR counted failing time by UTC day; mixing the two would put a day's failing minutes on the wrong row.
+Risk: Picked while merging main, without Kevin. The loop and the command must run in the same time zone, or a spell near midnight lands on the next or previous day.
+Check: That the failing column lines up with the merges on the same day.
+"""
+source = "pr #3231"
+created = 2026-12-11T15:41:00Z

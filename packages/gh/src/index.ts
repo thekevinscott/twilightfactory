@@ -168,6 +168,7 @@ export {
   PR_WORKFLOW,
   RED_LABEL,
   type Run,
+  mainVerdicts,
   recentRuns,
   TRAIN_WORKFLOW,
   trainRuns,
