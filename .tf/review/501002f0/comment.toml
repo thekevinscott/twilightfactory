@@ -1,0 +1,14 @@
+target = "file"
+commit = "62dc5cba"
+file = "packages/twilight-factory/src/run.ts"
+line = 217
+column = 1
+level = 3
+comment = """
+Changed: The analytics tab now reads four weeks of merges from git on each poll instead of one, so the week zoom has something to show. The table still shows one week.
+Why: Zooming out to weeks needs more than a week of events (#3214).
+Risk: Four weeks was picked without Kevin. Each train in that window costs one extra git read per poll, once a minute.
+Check: That the analytics tab stays quick on a busy repository.
+"""
+source = "issue #3214"
+created = 2026-12-11T12:15:26Z
