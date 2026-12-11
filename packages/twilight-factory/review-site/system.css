@@ -456,4 +456,15 @@
       animation: none;
     }
   }
+
+  .system .skeleton {
+    display: flex;
+    grid-column: 1 / -1;
+    gap: 1.25rem;
+  }
+
+  .system .bone.lane {
+    flex: 1;
+    block-size: 12rem;
+  }
 }
