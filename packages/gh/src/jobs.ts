@@ -69,16 +69,17 @@ const failures = (log: string): FailingTest[] => {
   return Array.from(found, ([test, message]) => ({ test, message: message.join('\n') }));
 };
 
-const failingTests = (log: string): string[] =>
-  failures(log).map(({ test, message }) =>
-    [
-      test,
-      ...message
-        .split('\n')
-        .filter(Boolean)
-        .map(text => `  ${text}`),
-    ].join('\n'),
-  );
+// A failing test as `tf test` prints it: its name, then its message indented.
+export const failureText = ({ test, message }: FailingTest): string =>
+  [
+    test,
+    ...message
+      .split('\n')
+      .filter(Boolean)
+      .map(text => `  ${text}`),
+  ].join('\n');
+
+const failingTests = (log: string): string[] => failures(log).map(failureText);
 
 export const jobLog = async (github: Octokit, repo: string, jobId: number): Promise<string> => {
   const { data } = await github.rest.actions.downloadJobLogsForWorkflowRun({ ...split(repo), job_id: jobId });
