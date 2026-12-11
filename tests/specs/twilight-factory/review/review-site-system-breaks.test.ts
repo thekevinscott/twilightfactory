@@ -2,6 +2,7 @@
  * The system tab shows how often pull requests break trains (#2817): over the last 24 hours, how many pull requests
  * rode a train, how many were named culprits, and how many trains failed. tf derives these from the trains' runs and
  * the train merges in git, with nothing stored, so Kevin can see at a glance whether broken pull requests are rising.
+ * The runs come from tf's local copy of every Actions run, read through dirsql, not from a watch of their own (#2827).
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -65,6 +66,9 @@ const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 
 const run = (id: number, branch: string, sha: string, conclusion: string, created: string, pull?: number) => ({
   id,
+  name: 'Train tests',
+  path: '.github/workflows/train-tests.yml',
+  event: 'pull_request',
   status: 'completed',
   conclusion,
   head_sha: sha,
@@ -99,6 +103,9 @@ const setUp = () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-breaks-fixture-'));
   const repo = `repos/${REPO}`;
   write(dir, `${repo}/pulls.json`, []);
+  write(dir, `${repo}/issues.json`, []);
+  write(dir, `${repo}/commits/HEAD.json`, { sha: 'abc' });
+  write(dir, `${repo}/actions/workflows/tests.yml/runs.json`, { total_count: 0, workflow_runs: [] });
   write(dir, 'graphql#PullRequestDetails.json', { data: { repository: {} } });
   const runs = [
     run(106, 'issue-16', heads[11] ?? '', 'skipped', ago(HOUR_MS)),
@@ -108,7 +115,8 @@ const setUp = () => {
     run(102, 'train', passed, 'success', ago(4 * HOUR_MS), 20),
     run(101, 'train', old, 'failure', ago(30 * HOUR_MS), 19),
   ];
-  write(dir, `${repo}/actions/workflows/train-tests.yml/runs?status=completed.json`, { total_count: runs.length, workflow_runs: runs });
+  // GitHub's list of every run, which tf copies into the checkout; no list of only finished train runs is served.
+  write(dir, `${repo}/actions/runs.json`, { total_count: runs.length, workflow_runs: runs });
   return { cwd, dir };
 };
 
@@ -116,7 +124,7 @@ const setUp = () => {
 describe('How often pull requests break trains, on the system tab', () => {
   /**
    * Over the last day, four pull requests rode a train, one was named the culprit, and one train failed. The run from
-   * before the day and the feeder's own run don't count.
+   * before the day and the feeder's own run don't count. tf reads no list of finished train runs of its own (#2827).
    */
   test('Main shows how many pull requests rode trains, how many were culprits and how many trains failed in the last 24 hours', async () => {
     const { cwd, dir } = setUp();
@@ -138,5 +146,9 @@ describe('How often pull requests break trains, on the system tab', () => {
       ['failed', '1'],
     ]);
     expect(await page.locator('section.main .breaks .period').textContent()).toBe('last 24h');
+    const finishedTrainReads = requestLog(log)
+      .map(request => new URL(request.url))
+      .filter(read => read.pathname.endsWith('/actions/workflows/train-tests.yml/runs') && read.searchParams.get('status') === 'completed');
+    expect(finishedTrainReads).toEqual([]);
   }, 90_000);
 });
