@@ -201,6 +201,8 @@ export const fixture = (heads: Map<number, string>, options: FixtureOptions = {}
     [`${at}/pulls.json`]: { number: 41, node_id: 'PR_41', html_url: `https://github.com/${repo}/pull/41`, draft: false },
     [`${at}/pulls/${TRAIN_PR}.json`]: { number: TRAIN_PR, title: 'Train', html_url: `https://github.com/${repo}/pull/${TRAIN_PR}`, body: trainBody },
     [`${at}/actions/workflows/train-tests.yml/runs.json`]: { total_count: 0, workflow_runs: [] },
+    // No open red issue, so no pull request is the fixer's (#2465).
+    [`${at}/issues?labels=red&state=open&per_page=100.json`]: [],
     'graphql#Conflicts.json': {
       data: {
         repository: {
