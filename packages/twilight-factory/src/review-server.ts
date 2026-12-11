@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
-import { type IncomingMessage, ServerResponse } from 'node:http';
+import { Agent, get, type IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer, type Plugin, type ProxyOptions, type ServerOptions, type ViteDevServer } from 'vite';
-import { askLoop, loopUrl } from './active-session.js';
+import { askLoop, loopUrl, reviewKey } from './active-session.js';
 import { watchCode } from './code-version.js';
 import { loadConfig } from './config.js';
 import { githubRepo } from './github-repo.js';
@@ -19,9 +19,31 @@ const PORTS = 1000;
 // The port comes from the checkout, so every session of one checkout finds the server another started.
 export const reviewPort = (checkout: string) => FIRST_PORT + (createHash('sha256').update(checkout).digest().readUInt32BE(0) % PORTS);
 
-const serving = async (url: string) => {
-  const answer = await fetch(url, { signal: AbortSignal.timeout(2000) }).catch(() => undefined);
-  return answer?.headers.get(MARK) === '1';
+// Its own agent: fetch and http's global agent send a localhost URL through any HTTP proxy the environment names
+// under NODE_USE_ENV_PROXY, which never finds the server (#2766).
+const serving = (url: string) =>
+  new Promise<boolean>(resolve => {
+    const ask = get(url, { timeout: 2000, agent: new Agent() }, answer => {
+      answer.resume();
+      resolve(answer.headers[MARK] === '1');
+    });
+    ask.on('timeout', () => ask.destroy());
+    ask.on('error', () => resolve(false));
+  });
+
+const LOSER_WAIT_MS = 15_000;
+
+const answersSoon = async (url: string) => {
+  const until = Date.now() + LOSER_WAIT_MS;
+  while (Date.now() < until) {
+    if (await serving(url)) {
+      return true;
+    }
+    await new Promise(resolve => {
+      setTimeout(resolve, 250);
+    });
+  }
+  return false;
 };
 
 // The URL names the configured host, so the page opens from another machine and the check below finds a server
@@ -77,11 +99,8 @@ const keyCookie = (port: () => number): Plugin => ({
   },
 });
 
-// Undefined when no loop answers: the site then has nothing to write to.
-const loopKey = async (repo: string | undefined) => {
-  const answer = repo === undefined ? undefined : await askLoop(repo, 'GET', '/key').catch(() => undefined);
-  return answer?.status === 200 ? (answer.body.key as string) : undefined;
-};
+// Undefined with no repo: the site then has no loop to write to.
+const loopKey = async (repo: string | undefined) => (repo === undefined ? undefined : await reviewKey(repo).catch(() => undefined));
 
 const NO_LOOP = JSON.stringify({ error: "tf isn't running" });
 
@@ -146,6 +165,21 @@ const followReviews = async (repo: string, send: () => void) => {
   follow((await changed(repo, -1)) ?? -1);
 };
 
+// Two sessions of one checkout can start at once, as a mod's own server and the review command (#2766). The one
+// that loses the port prints the winner's URL once it answers.
+const listenOrFind = async (server: ViteDevServer, port: number, url: () => string) => {
+  try {
+    await server.listen();
+    return { port: (server.httpServer?.address() as AddressInfo | null)?.port ?? port, own: true };
+  } catch (error) {
+    await server.close();
+    if (port === 0 || !(await answersSoon(url()))) {
+      throw error;
+    }
+    return { port, own: false };
+  }
+};
+
 const SITE = fileURLToPath(new URL('../review-site', import.meta.url));
 
 // Compiles the page, every module it imports and its stylesheets (asked for as `?direct`) before the URL prints, so the
@@ -165,13 +199,13 @@ const DIRECT = /[?&]direct$/;
 // Asks for the page and every module compiled above over HTTP, as a browser would, so the server's own first answers
 // aren't paid by the first load either: compiling alone left that load twice as slow as the next on CI (#2884).
 const load = async (server: ViteDevServer, base: string) => {
-  const get = (url: string, accept = '*/*') =>
+  const ask = (url: string, accept = '*/*') =>
     fetch(new URL(url, base), { headers: { accept } })
       .then(answer => answer.arrayBuffer())
       .catch(() => undefined);
-  await get('/mod/', 'text/html');
+  await ask('/mod/', 'text/html');
   const urls = [...server.environments.client.moduleGraph.urlToModuleMap.keys()];
-  await Promise.all(urls.map(url => (DIRECT.test(url) ? get(url.replace(DIRECT, ''), 'text/css') : get(url))));
+  await Promise.all(urls.map(url => (DIRECT.test(url) ? ask(url.replace(DIRECT, ''), 'text/css') : ask(url))));
 };
 
 const CLOSE_MS = 2000;
@@ -232,12 +266,14 @@ export const reviewServer = async (checkout: string) => {
     if (repo !== undefined) {
       await followReviews(repo, () => server.ws.send({ type: 'custom', event: 'tf:reviews' }));
     }
-    await server.listen();
-    port = (server.httpServer?.address() as AddressInfo | null)?.port ?? port;
-    // A page that fails to compile shows its error in the browser, so the URL still prints.
-    await warm(server).catch(() => undefined);
-    await load(server, server.resolvedUrls?.local[0] ?? server.resolvedUrls?.network[0] ?? url());
-    restartOnRebuild(server);
+    let own: boolean;
+    ({ port, own } = await listenOrFind(server, port, url));
+    if (own) {
+      // A page that fails to compile shows its error in the browser, so the URL still prints.
+      await warm(server).catch(() => undefined);
+      await load(server, server.resolvedUrls?.local[0] ?? server.resolvedUrls?.network[0] ?? url());
+      restartOnRebuild(server);
+    }
   }
   const key = await loopKey(repo);
   process.stdout.write(key === undefined ? `${url()}\n` : `${url()}k/${key}/\n`);

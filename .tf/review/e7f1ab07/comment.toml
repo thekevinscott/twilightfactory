@@ -1,0 +1,14 @@
+target = "file"
+commit = "25d8e7e7"
+file = "packages/twilight-factory/src/review-server.ts"
+line = 170
+column = 1
+level = 3
+comment = """
+Changed: When two review servers for one checkout start at once, the one that loses the port now waits up to 15 seconds for the other to answer and prints its address, instead of failing. The check for a running server also ignores any HTTP proxy set in the environment.
+Why: The mod now starts the review server with every session, so a second start often raced it, and under a proxy the check never found the first server (#2766, train run 48669397067).
+Risk: The 15-second wait was picked without Kevin. A server that takes longer to come up still makes the loser fail.
+Check: Nothing, for the record.
+"""
+source = "pr #2770"
+created = 2026-12-10T23:56:44Z
