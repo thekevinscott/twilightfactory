@@ -198,8 +198,8 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       return () => noticeListeners.delete(listener);
     },
     system: async () => {
-      const [{ github, repo, main, trainRun }, { github: held }] = await Promise.all([core.heldGitHub('first'), core.heldGitHub()]);
-      return (await import('./system-view.js')).systemView(cwd, github, repo, main, held, trainRun);
+      const [{ github, repo, main, trainRun, finishedTrainRuns }, { github: held }] = await Promise.all([core.heldGitHub('first'), core.heldGitHub()]);
+      return (await import('./system-view.js')).systemView(cwd, github, repo, main, held, trainRun, finishedTrainRuns);
     },
   };
   // A second loop for the repository would unlink the running one's socket and act on GitHub beside it (#1635).
