@@ -38,6 +38,8 @@ jobs:
       - name: Specs
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          # Progress goes on the train's head, where tf looks, not on GitHub's merge commit (#2725).
+          PROGRESS_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           node .github/scripts/tests-progress.mjs tests-progress/progress.json &
           progress=$!

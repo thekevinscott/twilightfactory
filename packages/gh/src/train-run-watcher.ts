@@ -10,6 +10,8 @@ export interface TrainRun {
   run: Run;
   jobs: Job[];
   progress?: TestsProgress | undefined;
+  // How long a recent green train run took, the median of the last few, for an estimate of time left (#2725).
+  typicalMs?: number | undefined;
 }
 
 interface ListedPull {
@@ -20,6 +22,19 @@ interface ListedPull {
 type CheckRun = Parameters<typeof progressOf>[0][number];
 
 const isTrainHead = (pull: ListedPull) => pull.base.ref === 'main' && (pull.head.ref === 'train' || pull.head.ref.startsWith('train-fix-'));
+
+const RECENT_GREEN = 10;
+
+const median = (values: number[]) => {
+  const sorted = values.toSorted((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 1) {
+    return sorted[middle];
+  }
+  return sorted.length > 0 ? ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2 : undefined;
+};
+
+const took = ({ run_started_at: started, created_at: created, updated_at: ended }: ApiRun) => Date.parse(ended ?? '') - Date.parse(started ?? created);
 
 const changed = (data: TrainRun): Found<TrainRun> => ({
   type: 'train_run.activity',
@@ -39,6 +54,19 @@ export const trainRunWatcher = () => {
     interval: 60_000,
     poll: async ({ get }) => {
       const pulls = await get<ListedPull[]>('GET /repos/{owner}/{repo}/pulls', { state: 'open', per_page: 100 });
+      let typical: Promise<number | undefined> | undefined;
+      // Read once a poll, and only while a train runs; without it the tab shows no estimate.
+      const typicalMs = () => {
+        typical ??= get<{ workflow_runs: ApiRun[] }>('GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}/runs', {
+          workflow_id: TRAIN_WORKFLOW,
+          status: 'success',
+          per_page: RECENT_GREEN,
+        }).then(
+          ({ workflow_runs: green }) => median(green.map(took).filter(ms => Number.isFinite(ms) && ms > 0)),
+          () => undefined,
+        );
+        return typical;
+      };
       const found = await Promise.all(
         pulls.filter(isTrainHead).map(async ({ head }): Promise<Found<TrainRun>[]> => {
           const { workflow_runs: runs } = await get<{ workflow_runs: ApiRun[] }>('GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}/runs', {
@@ -55,11 +83,12 @@ export const trainRunWatcher = () => {
             return running.delete(run.id) ? [changed({ run, jobs: [] })] : [];
           }
           running.add(run.id);
-          const [{ jobs }, { check_runs: checks }] = await Promise.all([
+          const [{ jobs }, { check_runs: checks }, typicalRun] = await Promise.all([
             get<{ jobs: ApiJob[] }>('GET /repos/{owner}/{repo}/actions/runs/{run_id}/jobs', { run_id: run.id, filter: 'latest', per_page: 100 }),
             get<{ check_runs: CheckRun[] }>('GET /repos/{owner}/{repo}/commits/{ref}/check-runs', { ref: run.headSha, per_page: 100 }),
+            typicalMs(),
           ]);
-          return [changed({ run, jobs: jobs.map(toJob), progress: progressOf(checks) })];
+          return [changed({ run, jobs: jobs.map(toJob), progress: progressOf(checks), typicalMs: typicalRun })];
         }),
       );
       return found.flat();
