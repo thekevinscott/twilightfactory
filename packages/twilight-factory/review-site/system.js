@@ -1,4 +1,5 @@
 import { escapeHtml } from '/html.js';
+import { mainCard } from './system-main.js';
 import { animate, snapshot, still } from './system-motion.js';
 
 const NO_RIDERS = 'No open pull request rides it.';
@@ -35,6 +36,13 @@ const cell = ({ number, title, url, issue, culprit, reason }) => {
   return `<li class="${names}" data-pull="${number}" title="${escapeHtml(hint)}" style="${drift}">${parts.join('')}</li>`;
 };
 
+// An issue tf's agent works on before it has a pull request: its own circle, with its title in the hover (#2568).
+const issueCell = ({ number, title, url }) => {
+  const parts = [link(url, escapeHtml(numbered(number)), 'issue'), span('title', title)];
+  const drift = `--drift: -${(number % DRIFT_STEPS) * DRIFT_STEP_S}s`;
+  return `<li class="cell working" data-issue="${number}" title="${escapeHtml(title)}" style="${drift}">${parts.join('')}</li>`;
+};
+
 const cells = list => `<ul class="riders">${list.map(cell).join('')}</ul>`;
 
 // What a running train's run is doing, else how it ended (#2574).
@@ -45,55 +53,6 @@ const lane = ({ branch, number, url, state, doing, runUrl, riders }) => {
   const header = [link(url, escapeHtml(branch), 'branch'), span('pull', numbered(number)), run].join(' ');
   const body = riders.length > 0 ? cells(riders) : empty(NO_RIDERS);
   return `<section class="lane" data-branch="${escapeHtml(branch)}" data-pull="${number}" data-state="${escapeHtml(state)}"><header>${header}</header>${body}</section>`;
-};
-
-// As `tf throughput` prints a gap.
-const gap = minutes => {
-  if (minutes === null) {
-    return '-';
-  }
-  return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, '0')}m`;
-};
-
-const KINDS = ['merges', 'issues', 'lines', 'gap'];
-
-const th = text => `<th>${text}</th>`;
-
-// What `tf throughput` prints, newest day first (#2826).
-const throughputTable = days => {
-  if (!days || days.length === 0) {
-    return '';
-  }
-  const header = ['day', ...KINDS].map(th).join('');
-  const row = day => {
-    const values = [day.merges, day.issues, day.lines, gap(day.medianGapMinutes)];
-    const counts = KINDS.map((kind, index) => `<td data-kind="${kind}">${escapeHtml(String(values[index]))}</td>`).join('');
-    return `<tr data-day="${escapeHtml(day.day)}"><td>${escapeHtml(day.day.slice(5))}</td>${counts}</tr>`;
-  };
-  return `<table class="throughput"><tr>${header}</tr>${days.toReversed().map(row).join('')}</table>`;
-};
-
-// How often pull requests broke trains over the last day (#2817).
-const BREAKS = [
-  ['rode', 'rode'],
-  ['culprits', 'culprits'],
-  ['failed', 'trains failed'],
-];
-
-const breaksList = breaks => {
-  if (!breaks) {
-    return '';
-  }
-  const rows = BREAKS.map(([kind, label]) => `<div data-kind="${kind}"><dt>${label}</dt><dd>${Number(breaks[kind])}</dd></div>`);
-  const period = span('period', `last ${Number(breaks.hours)}h`);
-  return `<div class="breaks">${period}<dl>${rows.join('')}</dl></div>`;
-};
-
-// Main's state as tf's pane shows it (#2408); under trains that is always passing (#1924).
-const mainCard = (main, days, breaks) => {
-  const health = main ? `<p>${span('health', main.label)}</p>` : '';
-  const tone = main?.tone ? ` data-tone="${escapeHtml(main.tone)}"` : '';
-  return `<section class="main"${tone}><h2>main</h2>${health}${throughputTable(days)}${breaksList(breaks)}</section>`;
 };
 
 // The system view's reason for a pull request no train holds yet.
@@ -114,14 +73,17 @@ const startTrain = (apart, { asked = false, runnersFull = false } = {}) => {
   return `<section class="ask-train"><button type="button" class="start-train"${disabled}>Start a train now</button>${line}</section>`;
 };
 
-// Columns are placed by the stylesheet: queued, trains, main left to right (#2210).
-export const systemView = ({ lanes, apart, nextTrain, main, throughput, breaks }) => {
+// Columns are placed by the stylesheet: working, queued, trains, main left to right (#2210, #2568).
+export const systemView = ({ lanes, apart, working = [], nextTrain, main, throughput, breaks }) => {
   const trains = lanes.length > 0 ? lanes.map(lane).join('') : empty(NO_TRAIN);
   const queue = [startTrain(apart, nextTrain)];
   if (apart.length > 0) {
     queue.push(`<section class="apart" aria-label="Queued">${cells(apart)}</section>`);
   }
   const shown = [`<div class="trains">${trains}</div>`, `<div class="queue">${queue.join('')}</div>`];
+  if (working.length > 0) {
+    shown.push(`<section class="working"><ul class="riders">${working.map(issueCell).join('')}</ul></section>`);
+  }
   shown.push(mainCard(main, throughput, breaks));
   return shown.join('');
 };
