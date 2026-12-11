@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { test, type TerminalFactory } from 'curtaincall/vitest';
 
 const RUNS = 'api.github.com/repos/thekevinscott/twilightfactory/actions/workflows/tests.yml/runs';
 
@@ -43,7 +43,7 @@ const isDispatch = ({ method, url }: { method: string; url: string }) => method 
 const isRunList = ({ method, url }: { method: string; url: string }) => method === 'GET' && url.includes('/actions/workflows/tests.yml/runs');
 
 // The refresh stays at its default of a minute, past the wait below, so only the dispatch itself can show the run.
-const pickPlainRun = async (terminal, beforePick: (dir: string) => void = () => undefined) => {
+const pickPlainRun = async (terminal: TerminalFactory, beforePick: (dir: string) => void = () => undefined) => {
   const dir = fixture();
   const requests = await proxyRequests();
   const { term } = await startTf(terminal, {
