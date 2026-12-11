@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { onTestFinished } from 'vitest';
+import { listedRecords, RECORDS_OPERATION } from '../../../pull-request-records.ts';
 
 // Specs of the train drive `tf run` against a bare origin on disk and a fixture folder they build and rewrite (#2370).
 
@@ -172,9 +173,8 @@ export const github = (pulls: Listed[]) => {
   };
   const listPulls = (open: Listed[]) => {
     write('pulls?state=open.json', open.map(listed));
-    write('../../../graphql#Conflicts.json', {
-      data: { repository: { pullRequests: { nodes: open.map(mergeState) } } },
-    });
+    write(`../../../${RECORDS_OPERATION}.json`, listedRecords(dir, repo, open));
+    write('../../../graphql#Conflicts.json', { data: { repository: { pullRequests: { nodes: open.map(mergeState) } } } });
     for (const pull of open) {
       write(`pulls/${pull.number}.json`, listed(pull));
       write(`commits/${pull.sha}.json`, { sha: pull.sha, commit: { message: pull.ref, committer: { date: PUSHED_AT }, author: { date: PUSHED_AT } } });

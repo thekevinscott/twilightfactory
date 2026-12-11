@@ -223,10 +223,12 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
     },
     analytics: async () => {
       // Four weeks of merges at their own minute, so the charts zoom out to weeks; the tables keep their week (#3214).
-      const [{ throughput, daysAgo }, { bugIssues }] = await Promise.all([import('./throughput.js'), import('./issue-files.js')]);
+      const [{ throughput, daysAgo }, { bugIssues, issueOpenings }] = await Promise.all([import('./throughput.js'), import('./issue-files.js')]);
       const filed = async () => (await import('./filed.js')).issuesFiled(cwd, `${daysAgo(27)}T00:00:00Z`);
       const [{ days, merges, bugs, tokens }, issues] = await Promise.all([
-        bugIssues(cwd).then(found => throughput(cwd, daysAgo(27), found, daysAgo(6))),
+        Promise.all([issueOpenings(cwd).catch(() => ({})), bugIssues(cwd)]).then(([openings, found]) =>
+          throughput(cwd, daysAgo(27), openings, found, daysAgo(6)),
+        ),
         filed().catch((error: unknown) => {
           onError(error);
           return [];
@@ -234,13 +236,14 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       ]);
       return {
         throughput: days.filter(({ day }) => day >= daysAgo(6)),
-        events: merges.map(({ at, lines, issue }) => ({ at, lines, issue })),
+        events: merges.map(({ at, lines, issue, leadMinutes }) => ({ at, lines, issue, leadMinutes })),
         bugs: bugs.filter(({ day }) => day >= daysAgo(6)),
         tokens,
         filed: issues,
       };
     },
     flakes: async since => (await import('./flakes.js')).flakes(cwd, since),
+    openings: async () => ({ openings: await (await import('./issue-files.js')).issueOpenings(cwd) }),
     bugIssues: async () => ({ issues: await (await import('./issue-files.js')).bugIssues(cwd) }),
     systemChanges: onRan,
   };

@@ -36,8 +36,12 @@ export const pullRequestFiles = (github: ReturnType<typeof gh.client>, repo: str
     writeFileSync(temp, `${JSON.stringify(data, null, 2)}\n`);
     renameSync(temp, file);
   });
-  return () => {
-    stop();
-    void events.stop();
+  return {
+    stop: () => {
+      stop();
+      void events.stop();
+    },
+    // The system tab reads the open ones from the copy, so a change to the open list reads it again (#3390).
+    refresh: () => events.poll('pull_request_record.changed'),
   };
 };

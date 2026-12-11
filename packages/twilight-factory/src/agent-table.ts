@@ -2,7 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import type { DirSQL, RowEvent } from 'dirsql';
 import { worktreesDir } from './agent-worktree.js';
-import { database } from './dirsql.js';
+import { database, onRowChange } from './dirsql.js';
 
 export interface AgentRow {
   // The worktree's directory name under .worktrees/, which is its branch.
@@ -20,8 +20,8 @@ type Ended = (row: AgentRow) => void;
 
 const completed = ({ action, row }: RowEvent) => (action === 'insert' || action === 'update') && row?.state === 'complete';
 
-// The checkout's one watch, started on first use and never stopped: return() on dirsql's stream waits for its next
-// event, and each stopped one kept polling (#1227). Closing a table drops its listeners, not the watch (#1236).
+// Ended listeners on the checkout's one watch, shared with the review files and the system tab's store. Closing a table
+// drops its listeners, not the watch (#1236).
 const watches = new Map<DirSQL, Set<Ended>>();
 
 const listeners = (db: DirSQL) => {
@@ -30,18 +30,12 @@ const listeners = (db: DirSQL) => {
     const all = new Set<Ended>();
     watches.set(db, all);
     ends = all;
-    void (async () => {
-      for await (const event of db.watch()) {
-        if (!completed(event)) {
-          continue;
-        }
-        for (const ended of all) {
-          ended(event.row as unknown as AgentRow);
-        }
+    onRowChange(db, event => {
+      if (!completed(event)) {
+        return;
       }
-    })().catch(() => {
-      if (watches.get(db) === all) {
-        watches.delete(db);
+      for (const ended of all) {
+        ended(event.row as unknown as AgentRow);
       }
     });
   }
