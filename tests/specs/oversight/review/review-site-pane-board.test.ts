@@ -4,7 +4,8 @@
  * open issue is a card in the column for where it is on its way through tf: iceboxed, waiting, an agent working, a
  * pull request open, or riding a train. Iceboxed issues get a column of their own, since the table and the mod leave
  * them out. An epic's sub-issues sit grouped under the epic's name in whichever column each is in, since several iced
- * issues are sub-issues of an epic (#2532, #2658).
+ * issues are sub-issues of an epic (#2532, #2658). A card dragged between Icebox, Queued and Agent working changes its
+ * issue through tf's loop: ices it, thaws it, or starts an agent on it (#2879).
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -23,8 +24,8 @@ afterAll(async () => {
   await browser?.close();
 });
 
-const serve = (cwd: string) => {
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+const serveWith = (cwd: string, env: NodeJS.ProcessEnv) => {
+  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
   onTestFinished(() => {
     child.kill('SIGKILL');
   });
@@ -39,6 +40,8 @@ const serve = (cwd: string) => {
     child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
   });
 };
+
+const serve = (cwd: string) => serveWith(cwd, process.env);
 
 // #9 waits, #8 has an agent, #7's pull request is open, #6's pull request #60 rides the train, and #2 and #1 are
 // iceboxed. Epic #5 waits, with sub-issue #4 at work and #3 iced under it.
@@ -75,12 +78,16 @@ const SYSTEM = {
 };
 
 // The loop is stubbed at the browser, so the page reads exactly this snapshot and these trains.
-const openBoard = async () => {
+const openBoard = async (posted: string[] = []) => {
   const cwd = gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
   onTestFinished(() => page.close());
+  await page.route(/\/api\/issues\/\d+\/\w+/, route => {
+    posted.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+  });
   await page.route('**/api/pane*', route =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state: SNAPSHOT, settings: {}, agents: [] }) }),
   );
@@ -109,11 +116,11 @@ describe('The issue board in the mod tab', () => {
   test('Open and iceboxed issues sit as cards in columns by where each one is', async () => {
     const pane = await openBoard();
     expect(await pane.locator('button[data-layout="board"]').getAttribute('aria-pressed')).toBe('true');
-    expect(await pane.locator('.board-column > h3').allInnerTexts()).toEqual(['Icebox', 'Waiting', 'Agent working', 'Pull request open', 'Riding a train']);
+    expect(await pane.locator('.board-column > h3').allInnerTexts()).toEqual(['Icebox', 'Queued', 'Agent working', 'Pull request open', 'Riding a train']);
     const cards = (column: string) =>
       pane.locator(`.board-column[data-column="${column}"] .board-card`).evaluateAll(each => each.map(card => Number(card.getAttribute('data-card'))));
     expect(await cards('icebox')).toEqual([3, 2, 1]);
-    expect(await cards('waiting')).toEqual([9, 5]);
+    expect(await cards('queued')).toEqual([9, 5]);
     expect(await cards('working')).toEqual([8, 4]);
     expect(await cards('review')).toEqual([7]);
     expect(await cards('train')).toEqual([6]);
@@ -139,3 +146,55 @@ describe('The issue board in the mod tab', () => {
     expect(await pane.locator('.board-card[data-card="10"]').count()).toBe(0);
   }, 60_000);
 });
+
+/**
+ * Kevin moves an issue by dragging its card (#2879). Into Icebox labels it `icebox`, out of Icebox into Queued takes
+ * the label off, and into Agent working starts an agent as `claim` does. An iced card dragged straight to Agent working
+ * is thawed first, since tf never starts an agent on an iced issue. The column's name, Queued, fits both the issues
+ * waiting on a blocker and those waiting for an agent.
+ */
+describe('Dragging cards on the issue board', () => {
+  /** Each drop sends the loop the one change its column means, and a drop back into a card's own column sends none. */
+  test('A card dropped in another column changes its issue through the loop', async () => {
+    const posted: string[] = [];
+    const pane = await openBoard(posted);
+    const column = (name: string) => pane.locator(`.board-column[data-column="${name}"]`);
+    await pane.locator('.board-card[data-card="9"]').dragTo(column('icebox'));
+    await expect.poll(() => posted, { timeout: WAIT_MS }).toEqual(['POST /api/issues/9/icebox']);
+    await pane.locator('.board-card[data-card="2"]').dragTo(column('queued'));
+    await expect.poll(() => posted, { timeout: WAIT_MS }).toEqual(['POST /api/issues/9/icebox', 'POST /api/issues/2/thaw']);
+    await pane.locator('.board-card[data-card="9"]').dragTo(column('working'));
+    await expect.poll(() => posted.slice(2), { timeout: WAIT_MS }).toEqual(['POST /api/issues/9/start']);
+    await pane.locator('.board-card[data-card="1"]').dragTo(column('working'));
+    await expect.poll(() => posted.slice(3), { timeout: WAIT_MS }).toEqual(['POST /api/issues/1/thaw', 'POST /api/issues/1/start']);
+    await pane.locator('.board-card[data-card="8"]').dragTo(column('working'));
+    expect(posted).toHaveLength(5);
+  }, 60_000);
+
+  /** Only issues waiting, iced or at work move: a pull request or a train is past what a drag can change. */
+  test('Cards with a pull request do not drag', async () => {
+    const pane = await openBoard();
+    expect(await pane.locator('.board-card[data-card="7"]').getAttribute('draggable')).not.toBe('true');
+    expect(await pane.locator('.board-card[data-card="6"]').getAttribute('draggable')).not.toBe('true');
+    expect(await pane.locator('.board-card[data-card="9"]').getAttribute('draggable')).toBe('true');
+  }, 60_000);
+});
+
+/**
+ * The drops reach tf's loop: POST /issues/<N>/icebox labels the issue `icebox` on GitHub, and POST /issues/<N>/thaw
+ * takes the label off. Sent through the review server to a running loop, read from the requests it sends GitHub (#2879).
+ */
+test("POST /issues/<N>/icebox and /thaw on tf's loop label and unlabel that issue", async () => {
+  const cwd = gitRepo();
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+  const { log } = await proxyRequests();
+  const env = startLoop(cwd, { ...process.env, ...proxyEnv('claim/issue', log), GH_TOKEN: 'gho_board_icebox' });
+  const url = await serveWith(cwd, env);
+
+  expect((await fetch(`${url}api/issues/12/icebox`, { method: 'POST' })).status).toBe(200);
+  expect((await fetch(`${url}api/issues/12/thaw`, { method: 'POST' })).status).toBe(200);
+  const sent = requestLog(loopLog(log))
+    .filter(({ url: to }) => new URL(to).pathname.includes('/issues/12/labels'))
+    .map(({ method, url: to, body }) => `${method} ${new URL(to).pathname.replace('/repos/thekevinscott/twilightfactory/', '')} ${body ?? ''}`.trim());
+  expect(sent).toEqual(['POST issues/12/labels {"labels":["icebox"]}', 'DELETE issues/12/labels/icebox']);
+}, 60_000);
