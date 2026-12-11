@@ -1,0 +1,14 @@
+target = "file"
+commit = "2ca06201"
+file = "packages/twilight-factory/review-site/pane-board.js"
+line = 106
+column = 1
+level = 4
+comment = """
+Changed: A card that changes column on the board slides there over 0.6 seconds; cards that only move up or down in a column, and anyone set to reduced motion, get no slide.
+Why: Kevin asked for the board to animate cards moving between states (#2878).
+Risk: The duration and the column-only rule were picked without Kevin.
+Check: nothing, for the record.
+"""
+source = "issue #2878"
+created = 2026-12-11T01:28:03Z
