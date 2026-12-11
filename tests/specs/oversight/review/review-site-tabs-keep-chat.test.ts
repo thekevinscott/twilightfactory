@@ -3,11 +3,12 @@
  * reconnected, lost its scroll position and dropped a half-typed message. Only the page area changes now, and the URL
  * still names the tab.
  */
-import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { freeReviewPort, serveReview } from '../../../review-server.ts';
 
 const WAIT_MS = 20_000;
 const DRAFT = 'a half-typed question';
@@ -21,22 +22,7 @@ afterAll(async () => {
   await browser?.close();
 });
 
-const serve = (cwd: string, env: Record<string, string | undefined>) => {
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
-  });
-};
+const serve = (cwd: string, env: Record<string, string | undefined>) => serveReview(cwd, env);
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
@@ -47,7 +33,7 @@ const openSite = async () => {
   git(cwd, 'add', '.');
   git(cwd, 'commit', '-q', '-m', 'files');
   git(cwd, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  freeReviewPort(cwd);
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
   const url = await serve(cwd, env);

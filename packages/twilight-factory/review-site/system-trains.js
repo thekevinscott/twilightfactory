@@ -1,12 +1,7 @@
 import { escapeHtml } from '/html.js';
+import { link, numbered, span } from './system-html.js';
 
 // The system tab's train cards: each lane, its lineage, and the splits drawn inside the train they came from (#2941).
-
-const numbered = number => `#${number}`;
-
-const span = (name, text) => `<span class="${name}">${escapeHtml(text)}</span>`;
-
-const link = (url, inner, name = '') => `<a class="${name}" href="${escapeHtml(url)}" target="_blank" rel="noreferrer">${inner}</a>`;
 
 const builtAt = at => (at ? span('built', new Date(at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })) : '');
 
