@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ES2024",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "allowJs": true,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "paths": { "smol-toml": ["../packages/twilight-factory/node_modules/smol-toml/dist/index.d.ts"] }
+  },
+  "include": ["."],
+  "exclude": ["fixtures"]
+}

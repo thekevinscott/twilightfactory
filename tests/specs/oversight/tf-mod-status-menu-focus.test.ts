@@ -3,7 +3,7 @@
  */
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { test, type TerminalFactory } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
 import { claudeVersion, clickable, startClaude } from '../../claude-code.ts';
 import { pressUntil } from '../../press-until.ts';
@@ -36,7 +36,7 @@ const until = (check: () => boolean) =>
   });
 
 // The pr-pane/status-menu fixture: its last run is in progress, so the status row reads tests running (plain).
-const start = async (terminal, env: Record<string, string> = {}) => {
+const start = async (terminal: TerminalFactory, env: Record<string, string> = {}) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod', ...env }, cols: 160, cwd: gitRepo() });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
