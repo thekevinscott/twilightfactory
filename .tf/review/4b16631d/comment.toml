@@ -1,0 +1,14 @@
+target = "file"
+commit = "88057a9ee"
+file = "tests/specs/twilight-factory/review/review-site-analytics-filed.test.ts"
+line = 83
+column = 1
+level = 3
+comment = """
+Changed: Nothing. This pull request leaves the analytics filed-chart spec alone, though its train run failed it.
+Why: That spec still opens /analytics/ and #analytics, which #3238 renamed to the system tab, so it fails on main too, and agents don't fix main in their own pull request.
+Risk: If tf has no fixer on it yet, every train carrying this spec fails, and this pull request may be named the culprit again for a failure it did not cause.
+Check: That main's fixer moves the spec to /system/ and #system.
+"""
+source = "pr #3058"
+created = 2026-12-11T18:27:05Z
