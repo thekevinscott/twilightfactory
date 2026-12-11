@@ -1,0 +1,14 @@
+target = "file"
+commit = "bb73bd36"
+file = "packages/twilight-factory/mod/hooks/status-row.tsx"
+line = 178
+column = 1
+level = 2
+comment = """
+Changed: Enter on the status now opens its menu from the session's own hooks, not the key's, the way e and Enter on an epic already toggle it.
+Why: Under load, Claude Code cuts off the work a key's hook started once it runs past 50 ms, so the menu could stay shut after Enter and the loaded status menu spec failed a train (#3485).
+Risk: The cause is read from the code and from #2092 and #3191; the failure did not reproduce on demand. If Enter is lost another way, such as reaching Claude Code in one read with the Up, the spec can still flake.
+Check: That the loaded status menu spec stops failing trains.
+"""
+source = "issue #3485"
+created = 2026-12-11T19:16:51Z
