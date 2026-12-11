@@ -7,7 +7,7 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import path from 'node:path';
-import { type Browser, chromium } from 'playwright-core';
+import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 import { bodyOf, buildBranch, contains, feeder, github, listed, pathOf, repos, runLoop, type Sent, trainRun } from '../../merging/train/train-loop.ts';
 
@@ -41,6 +41,28 @@ const serve = (cwd: string, env: Record<string, string | undefined>) => {
 // The head and title of each pull request tf opened.
 const opened = (sent: Sent[]) =>
   sent.flatMap(request => (request.method === 'POST' && pathOf(request) === '/pulls' ? [[bodyOf(request).head, bodyOf(request).title]] : []));
+
+// What the tab and the loop showed, so a miss on CI says whether the click, the ask or the train went missing (#3110).
+interface Marked {
+  pressedHere?: boolean;
+}
+const markPage = (page: Page) =>
+  page.evaluate(() => {
+    (globalThis as Marked).pressedHere = true;
+  });
+
+const showed = async (page: Page, loop: Awaited<ReturnType<typeof runLoop>>) => {
+  const same = await page.evaluate(() => (globalThis as Marked).pressedHere === true).catch(() => false);
+  const queue = await page
+    .locator('section.apart')
+    .innerHTML({ timeout: 1000 })
+    .catch(() => 'no queue');
+  const sent = loop
+    .sent()
+    .map(request => `${request.method} ${pathOf(request)}`)
+    .join('\n');
+  return `the page pressed is still loaded: ${same}\nqueue: ${queue}\nrequests:\n${sent}\nloop:\n${loop.output().slice(-4000)}`;
+};
 
 /** Kevin, #2732: "We need a manual way to launch a new train." */
 describe('The system tab under merge = train', () => {
@@ -98,12 +120,17 @@ describe('The system tab under merge = train', () => {
     const button = page.getByRole('button', { name: 'Start a train now' });
     await expect.poll(() => button.isEnabled(), { timeout: WAIT_MS }).toBe(true);
 
+    await markPage(page);
     await button.hover();
     await page.mouse.down();
     fixture.listPulls([...open, { ...feeder(15, heads[15] ?? ''), conflicting: true }]);
     await page.locator('section.apart li.cell[data-pull="15"]').waitFor({ timeout: WAIT_MS });
     await page.mouse.up();
 
-    await expect.poll(() => opened(loop.sent()), { timeout: WAIT_MS }).toEqual([['train-2', 'Train 2']]);
+    await expect
+      .poll(() => opened(loop.sent()), { timeout: WAIT_MS })
+      .toEqual([['train-2', 'Train 2']])
+      .catch(() => undefined);
+    expect(opened(loop.sent()), await showed(page, loop)).toEqual([['train-2', 'Train 2']]);
   }, 120_000);
 });
