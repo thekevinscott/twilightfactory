@@ -1,0 +1,14 @@
+target = "file"
+commit = "be462e67"
+file = "packages/twilight-factory/mod/hooks/register.tsx"
+line = 311
+column = 1
+level = 2
+comment = """
+Changed: When an arrow key's move in the pane runs late and Claude Code moves the ring on its own, tf puts the ring where the key meant it to go, for up to one second after the key.
+Why: On a loaded runner, Up from the first issue landed on the settings gear, so an Enter right behind it opened the settings, not the run menu (#2855).
+Risk: The one-second window was picked without Kevin. A click or Tab inside it, before the key's own move lands, would be sent to the key's target instead.
+Check: That clicks and Tab in the pane still go where pressed.
+"""
+source = "issue #2855"
+created = 2026-12-11T01:01:43Z

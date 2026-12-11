@@ -1,0 +1,14 @@
+target = "file"
+commit = "be462e67"
+file = "tests/claude-code.ts"
+line = 1
+column = 1
+level = 3
+comment = """
+Changed: A spec can now run Claude Code pinned to one CPU core beside three busy loops, to act like a starved runner.
+Why: The Up-then-Enter race only shows under CPU load (#2855).
+Risk: The busy loops share core 0 with whatever else the suite runs there, so parallel specs on that core slow down for the spec's length (about 20 seconds).
+Check: That train runs don't get slower or flakier on specs that run beside it.
+"""
+source = "issue #2855"
+created = 2026-12-11T01:01:43Z

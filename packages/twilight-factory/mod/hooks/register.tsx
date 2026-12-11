@@ -18,7 +18,7 @@ import { arrowKey, enterKey, rowActionKeys, upKey, vimKey } from './keys';
 import { findHome } from './home';
 import { originRepo, startLoop } from './loop';
 import { followNotices } from './notices';
-import { PANE, TITLE, cellOf, refreshAgents, resize, ringAfter, ringMoved, scrollList, session, toReveal } from './pane';
+import { PANE, TITLE, cellOf, drawnKey, refreshAgents, resize, ringAfter, ringMoved, scrollList, session, toReveal } from './pane';
 import { popoverKeys, popovers } from './popovers';
 import { about } from './prompts';
 import { SEARCH, searchField, searchKeys, searchOpen, searched } from './search';
@@ -50,6 +50,8 @@ const AGENTS_MS = 500;
 // A loop back from a restart may miss its first read while it builds its first snapshot (#1309).
 const RETRY_MS = 5000;
 const REFOCUS_MS = 50;
+// How long after a key moved the ring Claude Code's own move for that key may still arrive.
+const KEY_MOVE_MS = 1000;
 
 // The rows the issue list may take in a viewport of `rows`.
 const listRoom = (rows: number | undefined, shown: Snapshot, searching: boolean) =>
@@ -300,7 +302,18 @@ export const register: Register = on => {
     ringedWhileRendering = false;
     return barStale();
   };
+  // A key's hook that runs past its 50 ms has Claude Code move the ring itself, as for a key the pane left alone: Up
+  // from the first issue lands on ⚙, and an Enter right behind it opens the settings (#2855). The hook's own move,
+  // made late, stands over Claude Code's.
+  let keyMove: { key: string; at: number } | undefined;
   on('ui.focus', { component: 'Pane', requestId: PANE }, async ($, e, next) => {
+    const late = keyMove && Date.now() - keyMove.at < KEY_MOVE_MS ? keyMove.key : undefined;
+    if (e.origin.kind === 'person' && e.element !== undefined && late !== undefined && cellOf(e.element) !== late) {
+      return next({ ...e, element: drawnKey(late) });
+    }
+    if (cellOf(e.element) === late) {
+      keyMove = undefined;
+    }
     session.ringed = cellOf(e.element);
     ringMoved(session.ringed);
     const focused = await next(e);
@@ -317,6 +330,7 @@ export const register: Register = on => {
       session.ringed = row;
       ringMoved(row);
       session.keyMoves += 1;
+      keyMove = { key: row, at: Date.now() };
     }
     return Boolean(row);
   };
