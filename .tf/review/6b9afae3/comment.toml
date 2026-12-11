@@ -1,0 +1,14 @@
+target = "file"
+commit = "878abefb"
+file = "packages/twilight-factory/src/train-ask.ts"
+line = 14
+column = 1
+level = 2
+comment = """
+Changed: A new-train drop from the system tab is written to a side file and renamed into place, so tf never reads it half-written.
+Why: The drag spec failed a train once and passed on rerun (#3467). A tick that saw the drop before its picks were written would start every waiting pull request, not only the picked ones.
+Risk: The train run's log wasn't available, so which step failed is a guess. This and the spec's new wait close the two races found; if the flake comes back, it is a third one.
+Check: That the drag spec stops failing trains.
+"""
+source = "issue #3467"
+created = 2026-12-11T18:54:07Z

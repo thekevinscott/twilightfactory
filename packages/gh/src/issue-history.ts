@@ -19,7 +19,10 @@ export interface HistoryIssue {
   createdAt: string;
   updatedAt: string;
   closedAt: string | null;
-  // GitHub's: `completed`, `not_planned`, ...
+  // The epic it sits under.
+  parent: number | null;
+  // How many open issues block it.
+  blockedBy: number;
   stateReason: string | null;
 }
 
@@ -33,6 +36,11 @@ export interface HistoryComment {
   updatedAt: string;
   bot: boolean;
 }
+
+const parentOf = (entry: Entry) => {
+  const number = Number(/\/issues\/(?<number>\d+)$/.exec(entry.parent_issue_url ?? '')?.groups?.number);
+  return Number.isInteger(number) ? number : null;
+};
 
 interface Listed {
   updated_at: string;
@@ -86,6 +94,8 @@ export const issueHistory = async function* issueHistory(github: Octokit, repo: 
         createdAt: entry.created_at,
         updatedAt: entry.updated_at,
         closedAt: entry.closed_at,
+        parent: parentOf(entry),
+        blockedBy: entry.issue_dependencies_summary?.blocked_by ?? 0,
         stateReason: entry.state_reason ?? null,
       }));
   }
