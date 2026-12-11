@@ -85,3 +85,20 @@ export const lineageOf = (rows: TrainRow[], open: gh.OpenPull, state: string): S
     leftOut: own.leftOut.map(({ number, why }) => ({ number, why })),
   };
 };
+
+export const laneLineage = (...args: Parameters<typeof lineageOf>): { lineage?: SystemLineage } => {
+  const lineage = lineageOf(...args);
+  return lineage ? { lineage } : {};
+};
+
+// A fix train's left-outs show nowhere on GitHub (#2270), so the lineage records name them (#2720). The regular train's
+// body wins for a head both name.
+export const leftOutReasons = (trains: gh.OpenPull[], rows: TrainRow[], lastBuild: string[]) =>
+  new Map<string, string>([
+    ...trains.flatMap(open =>
+      rows
+        .filter(({ sha, branch }) => sha === open.headSha && branch === open.head)
+        .flatMap(row => row.leftOut.map(left => [left.head, `left out of ${open.head}: ${left.why}`] as const)),
+    ),
+    ...lastBuild.map(head => [head, 'left out of the last build'] as const),
+  ]);
