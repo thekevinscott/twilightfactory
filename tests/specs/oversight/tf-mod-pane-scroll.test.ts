@@ -65,6 +65,8 @@ const ringOn = (term: Term, text: string) =>
   });
 
 // Newest first: #60 at the top, #1 at the bottom. ctrl+x tab gives the pane the keys on the top row.
+// The ring is drawn before the pane grows a row for the command bar and draws again. A key sent between the two is lost
+// on a loaded runner, so the keys wait for the bar, the last effect of ctrl+x tab (#985, #2915).
 const ringOnTop = async (terminal: Parameters<typeof startClaude>[0]) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv(tallFixture(), log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
@@ -73,6 +75,7 @@ const ringOnTop = async (terminal: Parameters<typeof startClaude>[0]) => {
   term.write('\x18');
   term.write('\t');
   await ringOn(term, label(COUNT));
+  await expectTerminal(term.getByText('x close')).toBeVisible();
   return term;
 };
 // Moves the ring one row at a time with `key` from issue `from`, until issue `gone` has scrolled out of view. Stopping

@@ -1,0 +1,14 @@
+target = "file"
+commit = "1f3cd06a"
+file = "tests/specs/oversight/tf-mod-pane-scroll.test.ts"
+line = 75
+column = 1
+level = 2
+comment = """
+Changed: The pane-scroll spec now waits for the command bar to appear under the ringed issue before it sends j, k or G.
+Why: The ring shows on the top issue a moment before the pane grows a row for the bar and draws again; a key sent in that gap is lost on a busy runner, and the spec failed on its first key (#2915).
+Risk: The cause is read from the failure ("#59 does not hold the ring" on the first j) and the code, not reproduced. If keys are also lost later in the walk, the spec can still fail a train.
+Check: That pane-scroll stops failing trains.
+"""
+source = "issue #2915"
+created = 2026-12-11T01:53:10Z
