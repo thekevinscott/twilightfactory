@@ -1,5 +1,6 @@
 import type { Issue, IssueComment, LabeledIssue } from './issue-watchers.js';
 import type { MainValues } from './main-watcher.js';
+import type { MergeStates } from './merge-state-watcher.js';
 import type { PullRequestRecord } from './pull-request-records.js';
 import type { Release } from './release-watcher.js';
 import type { PullRequestHead } from './pull-request-head-watchers.js';
@@ -63,6 +64,8 @@ export interface GHEvents {
   'train_run.activity': TrainRun;
   pull_request_record: PullRequestRecord;
   'pull_request_record.changed': PullRequestRecord;
+  merge_states: MergeStates;
+  'merge_states.read': MergeStates;
   releases: Release[];
   'releases.changed': Release[];
 }

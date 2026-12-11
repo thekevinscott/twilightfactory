@@ -1,0 +1,14 @@
+target = "file"
+commit = "905da8166"
+file = "tests/specs/twilight-factory/review/review-site-skeleton.test.ts"
+line = 67
+column = 1
+level = 2
+comment = """
+Changed: The analytics tab's loading placeholder now shows four chart shapes, and its spec expects four instead of three.
+Why: #3210 adds a lead-time chart, and the placeholder draws one shape per chart.
+Risk: It changes an assertion in an existing spec to fit #3210. If the placeholder was meant to stay at three, this hides that.
+Check: Nothing, for the record.
+"""
+source = "pr #3272"
+created = 2026-12-11T16:42:20Z
