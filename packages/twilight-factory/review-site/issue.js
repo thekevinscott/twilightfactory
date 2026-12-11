@@ -2,6 +2,7 @@ import { marked } from 'marked';
 import { canStart, owns } from '../mod/hooks/live-marks.ts';
 import { escapeHtml } from './html.js';
 import { diagramHtml } from './machine-diagram.js';
+import { transitionsHtml } from './machine-transitions.js';
 
 const START_AGENT = 'start agent';
 const ESC_HINT = 'Esc back';
@@ -61,13 +62,14 @@ const stateList = (states, current) => {
 // Drawn as its README's flowchart when the loop sends it (#2705), else as a row of its states.
 const stateView = ({ diagram, state, states }, ready) => (diagram ? diagramHtml(diagram, state, ready) : stateList(states, state));
 
-const machineSection = ({ machine, name, state, states, diagram, inputs }, ready, inner = []) => {
+const machineSection = ({ machine, number, name, state, states, diagram, inputs }, ready, inner = []) => {
   const title = [`${machine} machine`, name].filter(Boolean).join(': ');
   const current = state ? ` data-state="${escapeHtml(state)}"` : '';
   return [
     `<section class="machine" data-machine="${escapeHtml(machine)}"${current}>`,
     `<h3>${escapeHtml(title)}</h3>`,
     stateView({ diagram, state, states }, ready),
+    transitionsHtml(machine, number),
     inputList(inputs),
     ...inner,
     '</section>',
@@ -76,7 +78,7 @@ const machineSection = ({ machine, name, state, states, diagram, inputs }, ready
 
 // A machine the issue entered, its agent or its pull request: its title opens its own machine in place, read from the
 // loop on the click (#2705). Until then it shows what the issue's read knows of it.
-const enteredSection = (machine, label, known, opened, ready) => {
+const enteredSection = (machine, id, label, known, opened, ready) => {
   const view = opened ?? known ?? {};
   const stateAttribute = view.state ? ` data-state="${escapeHtml(view.state)}"` : '';
   const heading = escapeHtml(machine.concat(' machine'));
@@ -86,6 +88,7 @@ const enteredSection = (machine, label, known, opened, ready) => {
     `<section class="machine" data-machine="${escapeHtml(machine)}"${stateAttribute}>`,
     `<h3>${opener}${named}</h3>`,
     opened ? stateView(opened, ready) : '',
+    transitionsHtml(machine, id),
     inputList(view.inputs),
     '</section>',
   ].join('');
@@ -94,10 +97,17 @@ const enteredSection = (machine, label, known, opened, ready) => {
 // The pull request is the issue's own read; the loop's machine read has the rest (#2535).
 const pullRequestSection = (pull, opened, ready) =>
   pull
-    ? enteredSection('pull-request', `<a href="${escapeHtml(pull.url)}" target="_blank" rel="noreferrer">#${pull.number}</a>`, undefined, opened, ready)
+    ? enteredSection(
+        'pull-request',
+        pull.number,
+        `<a href="${escapeHtml(pull.url)}" target="_blank" rel="noreferrer">#${pull.number}</a>`,
+        undefined,
+        opened,
+        ready,
+      )
     : '';
 
-const agentSection = (agent, opened, ready) => enteredSection('agent', escapeHtml(agent.name ?? ''), agent, opened, ready);
+const agentSection = (agent, opened, ready) => enteredSection('agent', agent.name, escapeHtml(agent.name ?? ''), agent, opened, ready);
 
 // The issue's state diagram: its machine with the current state lit, the inputs that decided it, and the machines it
 // entered, each opened on a click (#2535, #2705).
