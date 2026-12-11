@@ -38,7 +38,7 @@ test('tf test prints each failing test and its message from the run it dispatche
   const repo = path.join(fixture, 'api.github.com', 'repos', 'thekevinscott', 'twilightfactory');
   const now = new Date().toISOString();
   write(path.join(repo, 'actions', 'workflows', 'pr-tests.yml', 'dispatches.json'), { workflow_run_id: 4242 });
-  write(path.join(repo, 'actions', 'workflows', 'pr-tests.yml', 'runs.json'), {
+  write(path.join(repo, 'actions', 'runs.json'), {
     total_count: 1,
     workflow_runs: [
       {

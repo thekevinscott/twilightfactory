@@ -1,0 +1,11 @@
+target = "pr"
+commit = "139a99955"
+level = 2
+comment = """
+Changed: A review card now opens with the flag's Changed sentence as its heading and the Check right under it, then Why and Risk, then one small line with the level, source and pull request title. The level's meaning moved into the folded "Level, filed and commit" section.
+Why: Kevin could not tell what he was reviewing on the #2775 card (#2924).
+Risk: I took the whole Changed part as the one sentence, so a two-sentence Changed makes a long heading. Flags written before #2593, with no labeled parts, still lead with the title and repeat it in the line below.
+Check: That a new card reads well at a glance, and whether old flags need the same treatment.
+"""
+source = "issue #2924"
+created = 2026-12-11T01:59:57Z

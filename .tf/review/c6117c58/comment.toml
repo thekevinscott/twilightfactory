@@ -1,0 +1,14 @@
+target = "file"
+commit = "0c3ecee8"
+file = "packages/twilight-factory/review-site/system.js"
+line = 1
+column = 1
+level = 2
+comment = """
+Changed: The Start a train now button stays, but now sits at the top of the queued pull requests, and it starts the picked ones when any are picked.
+Why: The issue asked whether the drop zone replaces the button, and that the button no longer sit alone (#2872).
+Risk: A guess without Kevin. Keeping it gives a way to start a train without dragging, at the cost of two ways to do one thing. With nothing queued, the button is gone.
+Check: Whether you want the button dropped in favour of the drop zone alone.
+"""
+source = "issue #2872"
+created = 2026-12-11T01:28:57Z

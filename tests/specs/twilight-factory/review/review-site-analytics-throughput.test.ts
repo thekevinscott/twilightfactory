@@ -1,7 +1,8 @@
 /**
- * The system tab shows what `tf throughput` prints (#2826, from #1646): per day, the merges on main, the issues they
+ * The analytics tab shows what `tf throughput` prints (#2826, from #1646): per day, the merges on main, the issues they
  * delivered, the lines they changed and the median gap between merges. Both read the merges on main the same way,
- * with nothing stored, so the tab and the command never disagree.
+ * with nothing stored, so the tab and the command never disagree. The numbers live on their own tab, not on the
+ * system tab's main card, which shows only main's state (#2866).
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -49,13 +50,13 @@ const merged = (cwd: string, branch: string, pullRequest: number, lines: number,
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
 };
 
-/** The numbers sit on main's card, one row per day with merges, so they read beside main's state. */
-describe("tf throughput's numbers on the system tab", () => {
+/** The numbers sit on their own analytics tab, one row per day with merges, and main's card keeps to main's state. */
+describe("tf throughput's numbers on the analytics tab", () => {
   /**
    * Yesterday two pull requests merged 90 minutes apart, one from an issue's branch and one not: two merges, one issue,
-   * their lines added up and a 1h30m gap, as `tf throughput` prints them.
+   * their lines added up and a 1h30m gap, as `tf throughput` prints them. The system tab's main card shows no table.
    */
-  test('Main shows merges, issues, lines and the median gap between merges per day', async () => {
+  test('Analytics shows merges, issues, lines and the median gap between merges per day, and main does not', async () => {
     const cwd = gitRepo();
     const day = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
     merged(cwd, 'issue-5', 7, 10, `${day}T10:00:00Z`);
@@ -65,12 +66,11 @@ describe("tf throughput's numbers on the system tab", () => {
     const url = await serve(cwd, env);
     const page = await browser.newPage();
     onTestFinished(() => page.close());
-    await page.goto(new URL('/system/', url).href);
+    await page.goto(new URL('/analytics/', url).href);
 
-    await page.locator('section.main').waitFor({ timeout: WAIT_MS });
     const shown = () =>
       page
-        .locator('section.main .throughput tr[data-day]')
+        .locator('#analytics .throughput tr[data-day]')
         .evaluateAll(rows =>
           rows.map(row => [
             (row as HTMLElement).dataset.day,
@@ -78,5 +78,9 @@ describe("tf throughput's numbers on the system tab", () => {
           ]),
         );
     await expect.poll(shown, { timeout: WAIT_MS }).toEqual([[day, ['merges', '2'], ['issues', '1'], ['lines', '14'], ['gap', '1h30m']]]);
+
+    await page.locator('nav[aria-label="tabs"] a[data-tab="system"]').click();
+    await page.locator('section.main').waitFor({ timeout: WAIT_MS });
+    expect(await page.locator('section.main .throughput').count()).toBe(0);
   }, 90_000);
 });
