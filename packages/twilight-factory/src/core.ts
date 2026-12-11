@@ -21,11 +21,12 @@ import type { Host, Reactions } from './core-host.js';
 import { loopClients } from './loop-clients.js';
 import { mainSources } from './main-sources.js';
 import { pullRequestRuns } from './pull-request-runs.js';
+import { releaseFiles } from './release-files.js';
 import { whileWatched } from './while-watched.js';
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState, agentRequests, readState, ticked }: Host) => {
+export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState, agentRequests, readState, ticked, releasesChanged }: Host) => {
   const signIn = (verification: Verification) => screen.signIn(verification);
   const { clientFor, socketClient, heldClient } = loopClients();
   const github = async () => clientFor(await githubToken(() => undefined));
@@ -204,6 +205,19 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
 
   let stopped = false;
   let stopListening: (() => void) | undefined;
+  // The copy of GitHub's releases the release check reads (#3397). A new copy reruns main, whose tick checks for a release.
+  let stopReleases: (() => void) | undefined;
+  const copyReleases = async () => {
+    // Main's tick reports a failed sign-in.
+    const found = await signedIn().catch(() => undefined);
+    if (!found || stopped || stopReleases) {
+      return;
+    }
+    stopReleases = releaseFiles(clientFor(found.token), found.repo, cwd, () => {
+      void Promise.all([machines.main(), machines.state()]);
+      releasesChanged?.();
+    });
+  };
   let events: Awaited<ReturnType<typeof pullRequestEvents>> | undefined;
 
   const start = ({ conflicts, closed, onError }: Reactions) =>
@@ -232,7 +246,10 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           listen(hub, { endpoints: [gh.openIssuesEndpoint, gh.openPullsEndpoint, gh.recentCommentsEndpoint], watch: every }, () => void state()),
         ];
         void runIssues(every, refresh, poll);
+        void copyReleases();
         stopListening = () => {
+          stopReleases?.();
+          stopReleases = undefined;
           stopAgentEndWatches();
           for (const stop of stops) {
             stop();
