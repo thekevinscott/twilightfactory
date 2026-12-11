@@ -18,7 +18,7 @@ import { arrowKey, enterKey, rowActionKeys, upKey, vimKey } from './keys';
 import { findHome } from './home';
 import { originRepo, startLoop } from './loop';
 import { followNotices } from './notices';
-import { PANE, TITLE, cellOf, refreshAgents, resize, ringAfter, ringMoved, scrollList, session, toReveal } from './pane';
+import { PANE, TITLE, cellOf, focusForKey, refreshAgents, resize, ringAfter, ringMoved, scrollList, session, toReveal } from './pane';
 import { popoverKeys, popovers } from './popovers';
 import { about } from './prompts';
 import { SEARCH, searchField, searchKeys, searchOpen, searched } from './search';
@@ -66,7 +66,7 @@ function arrow($: Parameters<typeof arrowKey>[0], modal: string[], drawn: string
     const at = Math.max(0, row.indexOf(session.ringed ?? ''));
     const target = key === 'left' || key === 'right' ? row[at + (key === 'left' ? -1 : 1)] : undefined;
     if (target) {
-      void $.ui.focus({ requestId: PANE, key: target }).catch(() => undefined);
+      focusForKey($, target);
     }
     return target;
   }
@@ -77,10 +77,7 @@ function arrow($: Parameters<typeof arrowKey>[0], modal: string[], drawn: string
   if (target && target !== session.ringed) {
     session.ringed = target;
     // The popover draws its ringed setting's name reversed, and a focus raised off a key draws nothing anew.
-    void $.ui
-      .focus({ requestId: PANE, key: target })
-      .then(() => $.ui.invalidate('ui.render'))
-      .catch(() => undefined);
+    focusForKey($, target, () => $.ui.invalidate('ui.render'));
   }
   return target;
 }
@@ -302,9 +299,15 @@ export const register: Register = on => {
     return barStale();
   };
   on('ui.focus', { component: 'Pane', requestId: PANE }, async ($, e, next) => {
-    session.ringed = cellOf(e.element);
-    ringMoved(session.ringed);
+    const was = session.ringed;
+    const ringing = cellOf(e.element);
+    session.ringed = ringing;
+    ringMoved(ringing);
     const focused = await next(e);
+    // A move denied or abandoned left the ring where it was, as the engine's own move for a key that went on under load (#2946).
+    if (focused.deny !== undefined && session.ringed === ringing) {
+      session.ringed = was;
+    }
     if (rendering > 0) {
       ringedWhileRendering = true;
     } else if (barStale()) {
