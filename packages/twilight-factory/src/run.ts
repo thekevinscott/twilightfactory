@@ -12,6 +12,7 @@ import { githubRepo } from './github-repo.js';
 import { followMachines } from './machine-states.js';
 import { type IssueQuery, issueBackend } from './issue-backend.js';
 import { orMissing } from './missing.js';
+import { queueReader } from './queue.js';
 import { PAUSED } from './rate-limit.js';
 import { cutRelease, dispatch, report, snapshot } from './state.js';
 import { closedIssues } from './pane-issues.js';
@@ -134,6 +135,7 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       listener(line);
     }
   };
+  const readQueue = queueReader(async () => core.gitHub());
   const reads: LoopReads = {
     state: async () => snapshot(cwd, await core.heldGitHub()),
     status: async () => report(await core.gitHub()),
@@ -223,8 +225,9 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       // Four weeks of merges at their own minute, so the charts zoom out to weeks; the table keeps its week (#3214).
       const { throughput, daysAgo } = await import('./throughput.js');
       const filed = async () => (await import('./filed.js')).issuesFiled(cwd, `${daysAgo(27)}T00:00:00Z`);
-      const [{ days, merges, tokens }, issues] = await Promise.all([
+      const [{ days, merges, tokens }, queue, issues] = await Promise.all([
         throughput(cwd, daysAgo(27), daysAgo(6)),
+        readQueue(new Date(`${daysAgo(27)}T00:00:00`).toISOString()),
         filed().catch((error: unknown) => {
           onError(error);
           return [];
@@ -233,6 +236,7 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       return {
         throughput: days.filter(({ day }) => day >= daysAgo(6)),
         events: merges.map(({ at, lines, issue }) => ({ at, lines, issue })),
+        queue,
         tokens,
         filed: issues,
       };
