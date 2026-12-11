@@ -189,6 +189,7 @@ const addTabs = (readsAt: Map<string, (url: URL) => Promise<object>>, reads?: Lo
     ['/system', reads?.system],
     ['/analytics', reads?.analytics],
     ['/openings', reads?.openings],
+    ['/bug-issues', reads?.bugIssues],
   ] as const) {
     if (read) {
       readsAt.set(at, read);
@@ -350,7 +351,7 @@ const NO_READ = "tf's loop could not read GitHub";
 export const fromLoop = async (
   cwd: string,
   pathname:
-    | `/${'state' | 'status' | 'settings' | 'pane' | 'openings'}`
+    | `/${'state' | 'status' | 'settings' | 'pane' | 'openings' | 'bug-issues'}`
     | `/agents${string}`
     | `/${'state' | 'pane' | 'issue' | 'issues' | 'prompt' | 'settings'}?${string}`,
   method: 'GET' | 'POST' = 'GET',

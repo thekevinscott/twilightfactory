@@ -3,6 +3,7 @@ import path from 'node:path';
 import * as gh from 'twilight-gh';
 import { database, SETTINGS_DIR } from './dirsql.js';
 import type { GitHub } from './implementors/action.js';
+import type { BugIssue } from './throughput.js';
 
 // A copy of GitHub's issues for dirsql to index (#2659). No machine reads it, so a lost or stale file changes nothing.
 const ISSUES_DIR = path.join(SETTINGS_DIR, 'issues');
@@ -140,7 +141,23 @@ export const issueFiles = (events: Pick<gh.GH, 'on'>, cwd: string, onError: (err
 };
 
 // When each issue in the copy opened, by number, for tf throughput's issue-to-merge times (#3210).
-export const issueOpenings = async (cwd: string): Promise<Record<string, string>> =>
-  Object.fromEntries(
-    (await database(cwd).query('SELECT number, created_at FROM issues WHERE created_at IS NOT NULL')).map(row => [String(row.number), String(row.created_at)]),
+export const issueOpenings = async (cwd: string): Promise<Record<string, string>> => {
+  const db = database(cwd);
+  await db.ready;
+  return Object.fromEntries(
+    (await db.query('SELECT number, created_at FROM issues WHERE created_at IS NOT NULL')).map(row => [String(row.number), String(row.created_at)]),
   );
+};
+
+// The copy's issues labeled `bug` or `red`, for `tf throughput` (#3211). One with both counts as red.
+export const bugIssues = async (cwd: string): Promise<BugIssue[]> => {
+  const db = database(cwd);
+  await db.ready;
+  const labeled = (label: string) => `EXISTS (SELECT 1 FROM json_each(labels) WHERE value = '${label}')`;
+  const rows = await db.query(`SELECT number, created_at, ${labeled('red')} AS red FROM issues WHERE ${labeled('bug')} OR ${labeled('red')}`);
+  return rows.map(row => ({
+    number: Number(row.number),
+    kind: row.red ? 'red' : 'bug',
+    createdAt: typeof row.created_at === 'string' ? row.created_at : null,
+  }));
+};

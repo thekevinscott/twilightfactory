@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { isTrainBranch } from 'twilight-gh';
 import { localDay } from './local-day.js';
+import { byDay, withLeads } from './throughput-days.js';
 import { type Spent, tokens } from './tokens.js';
 
 export { daysAgo, localDay, weekAgo } from './local-day.js';
@@ -46,6 +47,21 @@ export interface Failure {
   at: string;
   train: string;
   splits: Split[];
+}
+
+// An issue labeled `bug`, or tf's own `red` one for a failing main, from tf's local copy of the issues (#3211).
+export interface BugIssue {
+  number: number;
+  kind: 'bug' | 'red';
+  createdAt: string | null;
+}
+
+export interface BugDay {
+  day: string;
+  bugsFiled: number;
+  bugsFixed: number;
+  redFiled: number;
+  redFixed: number;
 }
 
 const git = async (cwd: string, args: string[]) => (await promisify(execFile)('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })).stdout;
@@ -108,82 +124,9 @@ const riderIssue = async (cwd: string, [base, tip]: string[]) => {
   return Number(subjects.match(/(?:^|into )issue-(?<number>\d+)$/m)?.groups?.number) || null;
 };
 
-const median = (values: number[]) => {
-  if (values.length === 0) {
-    return null;
-  }
-  const sorted = [...values].sort((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  return Math.round(sorted.length % 2 ? (sorted[middle] as number) : ((sorted[middle - 1] as number) + (sorted[middle] as number)) / 2);
-};
-
-// Minutes from each merged issue's opening, by its number, to its landing (#3210).
-const withLeads = (merges: Merge[], opened: Record<string, string>) => {
-  for (const merge of merges) {
-    const at = merge.issue === null ? Number.NaN : Date.parse(opened[merge.issue] ?? '');
-    merge.leadMinutes = Number.isNaN(at) ? null : Math.round((Date.parse(merge.at) - at) / 60_000);
-  }
-};
-
-const byDay = (merges: Merge[], trains: Train[], failures: Failure[], before: string): Day[] => {
-  let previous = before ? Date.parse(before) : undefined;
-  const days = new Map<string, Day & { gaps: number[]; leads: number[] }>();
-  const dayOf = (at: string) => {
-    const day = localDay(at);
-    const entry = days.get(day) ?? {
-      day,
-      merges: 0,
-      issues: 0,
-      lines: 0,
-      medianGapMinutes: null,
-      medianLeadMinutes: null,
-      trains: 0,
-      failed: 0,
-      splits: 0,
-      passRate: null,
-      gaps: [],
-      leads: [],
-    };
-    days.set(day, entry);
-    return entry;
-  };
-  for (const merge of merges) {
-    const entry = dayOf(merge.at);
-    entry.merges += 1;
-    entry.issues += merge.issue ? 1 : 0;
-    entry.lines += merge.lines;
-    if (merge.leadMinutes !== null) {
-      entry.leads.push(merge.leadMinutes);
-    }
-    const at = Date.parse(merge.at);
-    if (previous !== undefined) {
-      entry.gaps.push((at - previous) / 60_000);
-    }
-    previous = at;
-  }
-  for (const train of trains) {
-    dayOf(train.at).trains += 1;
-  }
-  for (const failure of failures) {
-    const entry = dayOf(failure.at);
-    entry.failed += 1;
-    entry.splits += failure.splits.length;
-  }
-  return [...days.values()]
-    .toSorted((a, b) => a.day.localeCompare(b.day))
-    .map(
-      ({ gaps, leads, ...day }): Day =>
-        Object.assign(day, {
-          medianGapMinutes: median(gaps),
-          medianLeadMinutes: median(leads),
-          passRate: day.trains + day.failed > 0 ? Math.round((100 * day.trains) / (day.trains + day.failed)) / 100 : null,
-        }),
-    );
-};
-
 // Read from the merges on origin/main alone, so it needs neither GitHub nor stored state (#1646). `opened` holds when
 // each issue opened, from the loop's issue copy.
-export const throughput = async (cwd: string, since: string, opened: Record<string, string> = {}, tokensSince = since) => {
+export const throughput = async (cwd: string, since: string, opened: Record<string, string> = {}, bugIssues: BugIssue[] = [], tokensSince = since) => {
   const from = new Date(`${since}T00:00:00`).toISOString();
   const range = ['--first-parent', '--merges', 'origin/main'];
   // biome-ignore lint/security/noSecrets: a git log format, not a secret.
@@ -218,8 +161,31 @@ export const throughput = async (cwd: string, since: string, opened: Record<stri
     merges,
     trains,
     failures,
+    bugs: bugDays(bugIssues, from, merges),
     tokens: await tokens(cwd, tokensSince),
   };
+};
+
+// Bugs and red issues count apart: filed on the day each was opened, fixed on the day a merge from its issue branch landed.
+const bugDays = (issues: BugIssue[], from: string, merges: Merge[]) => {
+  const kinds = new Map(issues.map(({ number, kind }) => [number, kind]));
+  const filed = issues.flatMap(({ kind, createdAt }) => {
+    const at = createdAt ? new Date(createdAt).toISOString() : '';
+    return at >= from ? [[localDay(at), kind === 'red' ? 'redFiled' : 'bugsFiled'] as const] : [];
+  });
+  const fixed = new Map(
+    merges.flatMap(({ issue, at }) => {
+      const kind = kinds.get(issue ?? 0);
+      return kind ? [[`${localDay(at)} ${issue}`, [localDay(at), kind === 'red' ? 'redFixed' : 'bugsFixed'] as const] as const] : [];
+    }),
+  );
+  const days = new Map<string, BugDay>();
+  for (const [day, field] of [...filed, ...fixed.values()]) {
+    const entry = days.get(day) ?? { day, bugsFiled: 0, bugsFixed: 0, redFiled: 0, redFixed: 0 };
+    entry[field] += 1;
+    days.set(day, entry);
+  }
+  return [...days.values()].toSorted((a, b) => a.day.localeCompare(b.day));
 };
 
 const gap = (minutes: number | null) => {
@@ -240,6 +206,12 @@ const aligned = (rows: string[][]) => {
     )
     .join('\n');
 };
+
+export const bugsTable = (days: BugDay[]) =>
+  aligned([
+    ['day', 'bugs filed', 'bugs fixed', 'red filed', 'red fixed'],
+    ...days.map(day => [day.day, String(day.bugsFiled), String(day.bugsFixed), String(day.redFiled), String(day.redFixed)]),
+  ]);
 
 const SPENT = ['input', 'output', 'cache read', 'cache write'];
 const spent = ({ input, output, cacheRead, cacheWrite }: Spent) => [input, output, cacheRead, cacheWrite].map(String);

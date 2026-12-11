@@ -93,6 +93,8 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
     cwd,
     agentRequests: journalRequests(line => process.stdout.write(line)),
     ...(ticks ? { ticked: (machine: string, count: number) => process.stdout.write(`tick: ${machine} ${count}\n`) } : {}),
+    // The pane reads the release on offer on its next refresh, which a `changed:` line starts.
+    releasesChanged: () => process.stdout.write('changed: releases\n'),
     readState: signedIn => Promise.all([snapshot(cwd, signedIn), closedIssues(signedIn.github, signedIn.repo).catch(() => [])]),
     screen: {
       signIn: verification => print('sign in', verification && `enter ${verification.userCode} at ${verification.verificationUri}`),
@@ -220,13 +222,13 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       return (await import('./system-view.js')).systemView(cwd, github, repo, main, signedIn.github, trainRun, issues);
     },
     analytics: async () => {
-      // Four weeks of merges at their own minute, so the charts zoom out to weeks; the table keeps its week (#3214).
-      const [{ throughput, daysAgo }, { issueOpenings }] = await Promise.all([import('./throughput.js'), import('./issue-files.js')]);
+      // Four weeks of merges at their own minute, so the charts zoom out to weeks; the tables keep their week (#3214).
+      const [{ throughput, daysAgo }, { bugIssues, issueOpenings }] = await Promise.all([import('./throughput.js'), import('./issue-files.js')]);
       const filed = async () => (await import('./filed.js')).issuesFiled(cwd, `${daysAgo(27)}T00:00:00Z`);
-      const [{ days, merges, tokens }, issues] = await Promise.all([
-        issueOpenings(cwd)
-          .catch(() => ({}))
-          .then(openings => throughput(cwd, daysAgo(27), openings, daysAgo(6))),
+      const [{ days, merges, bugs, tokens }, issues] = await Promise.all([
+        Promise.all([issueOpenings(cwd).catch(() => ({})), bugIssues(cwd)]).then(([openings, found]) =>
+          throughput(cwd, daysAgo(27), openings, found, daysAgo(6)),
+        ),
         filed().catch((error: unknown) => {
           onError(error);
           return [];
@@ -235,11 +237,13 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       return {
         throughput: days.filter(({ day }) => day >= daysAgo(6)),
         events: merges.map(({ at, lines, issue, leadMinutes }) => ({ at, lines, issue, leadMinutes })),
+        bugs: bugs.filter(({ day }) => day >= daysAgo(6)),
         tokens,
         filed: issues,
       };
     },
     openings: async () => ({ openings: await (await import('./issue-files.js')).issueOpenings(cwd) }),
+    bugIssues: async () => ({ issues: await (await import('./issue-files.js')).bugIssues(cwd) }),
     systemChanges: onRan,
   };
   // A second loop for the repository would unlink the running one's socket and act on GitHub beside it (#1635).

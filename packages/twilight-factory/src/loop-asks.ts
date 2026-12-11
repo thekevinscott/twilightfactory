@@ -1,4 +1,5 @@
 import { fromLoop } from './active-session.js';
+import type { BugIssue } from './throughput.js';
 
 // `tf state` and `tf status` ask tf's loop, which reads with its one client, so only the loop's client talks to GitHub (#1159).
 // The session the mod runs in, so the answer says whether it may write (#1281).
@@ -35,3 +36,6 @@ export const loopRunAgent = (cwd: string, name: string) => fromLoop(cwd, `/agent
 export const loopOpenings = async (cwd: string) => (await fromLoop(cwd, '/openings')).openings as Record<string, string>;
 
 export const loopReport = async (cwd: string) => (await fromLoop(cwd, '/status')).lines as string[];
+
+// `tf throughput`'s bugs come from the issue copy, which only the loop's dirsql reads (#3211).
+export const loopBugIssues = async (cwd: string) => (await fromLoop(cwd, '/bug-issues')).issues as BugIssue[];

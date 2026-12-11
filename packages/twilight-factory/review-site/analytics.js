@@ -1,5 +1,6 @@
 import { escapeHtml } from '/html.js';
 import { colour, filedLabel, filedSeries, localTime } from './analytics-filed.js';
+import { bugsTable } from './analytics-bugs.js';
 import { machinesView } from './system-machines.js';
 import { followSystem, readSystem } from './system-stream.js';
 
@@ -195,8 +196,8 @@ const drawCharts = async (view, events, filed, zoom, now) => {
   }
 };
 
-export const analyticsView = ({ throughput, events, filed, tokens }, zoom = 'hour', now = Date.now()) =>
-  `<section class="card"><h2>throughput</h2>${charts(events, filed, zoom, now)}${throughputTable(throughput)}</section>${tokensCard(tokens)}`;
+export const analyticsView = ({ throughput, events, filed, bugs, tokens }, zoom = 'hour', now = Date.now()) =>
+  `<section class="card"><h2>throughput</h2>${charts(events, filed, zoom, now)}${throughputTable(throughput)}</section><section class="card"><h2>bugs</h2>${bugsTable(bugs)}</section>${tokensCard(tokens)}`;
 
 // The cards' shape until the first read answers, which can take many seconds, so the tab never reads as broken (#3326).
 const bone = kind => `<div class="bone ${kind}"></div>`;
