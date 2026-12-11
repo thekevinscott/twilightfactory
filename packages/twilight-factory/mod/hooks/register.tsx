@@ -22,6 +22,7 @@ import { PANE, TITLE, cellOf, refreshAgents, resize, ringAfter, ringMoved, scrol
 import { popoverKeys, popovers } from './popovers';
 import { about } from './prompts';
 import { SEARCH, searchField, searchKeys, searchOpen, searched } from './search';
+import { MENU } from './menu';
 import { isSpare, offInBackground } from './session';
 import { relayAgain, relayChat } from './session-chat';
 import type { Arrow } from './table';
@@ -301,6 +302,7 @@ export const register: Register = on => {
     return barStale();
   };
   on('ui.focus', { component: 'Pane', requestId: PANE }, async ($, e, next) => {
+    session.dbg.push(`f:${e.element}@${Date.now() % 100000}`);
     session.ringed = cellOf(e.element);
     ringMoved(session.ringed);
     const focused = await next(e);
@@ -337,18 +339,20 @@ export const register: Register = on => {
     return {};
   });
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'up' }, async ($, e, next) =>
+    session.dbg.push(`up:${session.ringed}@${Date.now() % 100000}`) > 0 &&
     !(e.ctrl || e.meta || e.shift) && (moved(arrow($, modal, drawn, table, 'up')) || modal.length > 0) ? {} : next(e),
   );
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'down' }, async ($, e, next) =>
     !(e.ctrl || e.meta || e.shift) && (moved(arrow($, modal, drawn, table, 'down')) || modal.length > 0) ? {} : next(e),
   );
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'return' }, async ($, e, next) => {
+    session.dbg.push(`ret:${session.ringed}@${Date.now() % 100000}`);
     if (e.ctrl || e.meta || e.shift) {
       return next(e);
     }
     // Taken here, not left to the button: Enter right behind the Up that rang the status reached whatever Claude Code
-    // still had focused (#2782).
-    if (session.ringed === 'status' && shownForKeys().listed) {
+    // still had focused (#2782). With the menu open, its own items take Enter.
+    if (session.ringed === 'status' && shownForKeys().listed && !drawn.some(key => (MENU as readonly string[]).includes(key))) {
       void toggleMenu($);
       return {};
     }
@@ -370,6 +374,7 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     rendering += 1;
+    session.dbg.push(`r@${Date.now() % 100000}`);
     try {
       const ui = $.ui.resolve(e);
       const shown = await read($, snapshot);
@@ -411,6 +416,7 @@ export const register: Register = on => {
           {await searchField($, ui)}
           {issueRows($, ui, listed, faded, open, withClosed, room, live, e.props.bodyColumns)}
           {failureRows(ui, shown)}
+          <ui.Text>{`DBG ${session.dbg.slice(-14).join(' ')}`}</ui.Text>
           <Box flexGrow={1} />
           {commandBar($, ui, commands)}
           {popover?.element}

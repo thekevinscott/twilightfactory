@@ -84,6 +84,7 @@ export const session = {
   busy: new Set<string>(),
   // The agents tf asked for whose task is still on its way from GitHub, by name: the row shows them from the ask (#1334).
   starting: new Map<string, Running>(),
+  dbg: [] as string[],
 };
 
 // The first row of `total` to draw in `room`, moved from `top` only as far as keeps row `at` drawn.
