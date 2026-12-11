@@ -82,7 +82,7 @@ export const mountPane = (section, { statusCell, pollMs = 3000 }) => {
     ticking(justClosed.length > 0 || section.querySelector('[data-spin]') !== null);
   };
   const shown = issueSlot({ changed: draw });
-  const layered = mountLayouts({ list, put, changed: draw, open: number => show(number), ring: number => ringAt(`#${number}`) });
+  const layered = mountLayouts({ list, put, changed: draw, open: number => show(number), ring: number => ringAt(`#${number}`), tell });
   views = mountViews({ popover, home: section, toast: tell, changed: draw });
   const flip = (set, number) => {
     if (!set.delete(number)) {

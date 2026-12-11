@@ -42,6 +42,8 @@ export interface LoopReads {
   system?: () => Promise<object>;
   // The review site's issue view starts an agent by claiming the issue, so tf's machines start it (#2105).
   start?: (number: number) => Promise<object>;
+  // The review site's board ices an issue, or thaws it with `on` false, as a drag into or out of Icebox (#2879).
+  icebox?: (number: number, on: boolean) => Promise<object>;
   // The review site's pane closes an issue and the pull requests it names, as the mod's x does (#2104).
   close?: (number: number, pullRequests: number[]) => Promise<object>;
   // The review site's pane cuts the release its button offers at `sha`, as the mod's does (#2252).

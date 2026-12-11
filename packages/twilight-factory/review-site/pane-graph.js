@@ -2,7 +2,7 @@ import { hasPullRequest, pullRequestLabel, row } from '../mod/hooks/pane-look.ts
 import { markAtWork, spins } from '../mod/hooks/live-marks.ts';
 import { issueLead, span } from '/mod-pane.js';
 import { hideWhen } from '/html.js';
-import { boardLoading, issueBoard, trainRiders } from '/pane-board.js';
+import { boardLoading, issueBoard, mountBoardDrag, trainRiders } from '/pane-board.js';
 import { mountCanvas } from '/system.js';
 
 // The open issues in columns by status, left to right as work moves (#2597), each drawn as its pane row, and an edge
@@ -113,13 +113,14 @@ const toggle = (name, layout) => `<button type="button" data-layout="${name}" ar
 
 // The table, graph and board toggles at the list's top right, the graph on the system view's canvas, and the board
 // (#2689). Which one shows, and the pan and zoom, live on screen alone. `paint` is true when the graph took the list's place; `open` opens an issue
-// and `ringNode` rings one.
-export const mountLayouts = ({ list, put, changed, open, ring: ringNode }) => {
+// and `ringNode` rings one. `tell` toasts what a drag on the board did.
+export const mountLayouts = ({ list, put, changed, open, ring: ringNode, tell }) => {
   const layouts = Object.assign(document.createElement('div'), { className: 'pane-layouts' });
   const view = Object.assign(document.createElement('div'), { className: 'pane-graph', hidden: true });
   view.setAttribute('aria-label', 'issue graph');
   const board = Object.assign(document.createElement('div'), { className: 'pane-board', hidden: true });
   board.setAttribute('aria-label', 'issue board');
+  mountBoardDrag(board, tell);
   list.before(layouts);
   list.after(view, board);
   const riders = trainRiders(changed);
