@@ -2,6 +2,7 @@ import { escapeHtml, morph } from '/html.js';
 import { countdown, runCountdowns, tickCountdowns } from './countdown.js';
 import { mainCard } from './system-main.js';
 import { animate, snapshot, still } from './system-motion.js';
+import { redraw } from './system-redraw.js';
 
 const NO_RIDERS = 'No open pull request rides it.';
 const NO_TRAIN = 'No train is open.';
