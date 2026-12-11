@@ -87,7 +87,7 @@ const lane = (byBranch, nested, ridersOf) => {
     const run = runUrl ? link(runUrl, shown, 'run') : `<span class="run">${shown}</span>`;
     const waits = place ? placeInLine({ ...place, label: 'trains waiting for a runner' }) : '';
     const header = [link(url, escapeHtml(branch), 'branch'), span('pull', numbered(number)), run, waits].filter(Boolean).join(' ');
-    const body = failureList(failures) + ridersOf(riders);
+    const body = failureList(failures) + ridersOf(riders, state);
     const from = lineage ? lineageOf(lineage, byBranch) : '';
     const inside = nested.get(number) ?? [];
     const splits = inside.length > 0 ? `<div class="splits">${inside.map(draw).join('')}</div>` : '';

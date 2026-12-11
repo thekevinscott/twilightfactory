@@ -17,6 +17,7 @@ import { type Counts, type LaneRead, type SystemMachine, systemCounts, systemMac
 import { trainAsked } from './train-ask.js';
 import { runActivity } from './system-run-activity.js';
 import { departure, placeInLine, type SystemDeparture, type SystemPlace } from './system-waits.js';
+import { pullSize, type SystemPullSize } from './system-pull-size.js';
 
 // The review site's system tab (#1926): each open train pull request as a lane of its riders, and every other open
 // pull request apart with why. Pull requests and issues come from tf's local store (#3390), runs from the loop's held
@@ -30,6 +31,10 @@ export interface SystemCell {
   number: number;
   title: string;
   url: string;
+  // Its branch and the one it goes into, and how big it is, for its card (#3381).
+  branch: string;
+  base: string;
+  size?: SystemPullSize;
   issue?: { number: number; url: string };
   culprit?: true;
   reason?: string;
@@ -134,6 +139,9 @@ export const systemView = async (
   const breaks = trainBreaks(cwd).catch(() => undefined);
   const { listed, details } = await storedPulls(cwd);
   const pulls = listed.toSorted((a, b) => a.number - b.number);
+  const sizes = new Map(
+    await Promise.all(pulls.filter(pull => !isTrain(pull)).map(async pull => [pull.number, await pullSize(cwd, pull.base, pull.headSha)] as const)),
+  );
   // Its issue by tf's issue-<N> branch (#701), else the first one it closes (#2213).
   const issueOf = (pull: gh.OpenPull) => {
     const number = branchIssue(pull.head) ?? details.get(pull.number)?.closes[0];
@@ -143,6 +151,9 @@ export const systemView = async (
     number: pull.number,
     title: details.get(pull.number)?.title ?? '',
     url: pull.url,
+    branch: pull.head,
+    base: pull.base,
+    ...(sizes.get(pull.number) ? { size: sizes.get(pull.number) } : {}),
     ...issueOf(pull),
     ...more,
   });
