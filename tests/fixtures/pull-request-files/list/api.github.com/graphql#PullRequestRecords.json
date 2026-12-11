@@ -1,0 +1,74 @@
+{
+  "data": {
+    "repository": {
+      "pullRequests": {
+        "pageInfo": { "hasNextPage": false, "endCursor": null },
+        "nodes": [
+          {
+            "number": 13,
+            "title": "Still open",
+            "body": "",
+            "url": "https://github.com/thekevinscott/twilightfactory/pull/13",
+            "author": { "login": "thekevinbot" },
+            "headRefName": "issue-4",
+            "baseRefName": "main",
+            "headRefOid": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "state": "OPEN",
+            "createdAt": "2026-12-09T10:00:00Z",
+            "updatedAt": "2026-12-09T10:00:00Z",
+            "mergedAt": null,
+            "mergeCommit": null,
+            "closingIssuesReferences": { "nodes": [{ "number": 4 }] },
+            "comments": { "nodes": [] },
+            "reviewThreads": { "nodes": [] }
+          },
+          {
+            "number": 12,
+            "title": "Unblock #3",
+            "body": "Fixes #3",
+            "url": "https://github.com/thekevinscott/twilightfactory/pull/12",
+            "author": { "login": "thekevinbot" },
+            "headRefName": "issue-3",
+            "baseRefName": "main",
+            "headRefOid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "state": "MERGED",
+            "createdAt": "2026-12-08T10:00:00Z",
+            "updatedAt": "2026-12-08T12:00:00Z",
+            "mergedAt": "2026-12-08T12:00:00Z",
+            "mergeCommit": { "oid": "cccccccccccccccccccccccccccccccccccccccc" },
+            "closingIssuesReferences": { "nodes": [{ "number": 3 }] },
+            "comments": {
+              "nodes": [
+                {
+                  "databaseId": 501,
+                  "author": { "login": "thekevinscott" },
+                  "body": "Looks right.",
+                  "url": "https://github.com/thekevinscott/twilightfactory/pull/12#issuecomment-501",
+                  "createdAt": "2026-12-08T11:00:00Z"
+                }
+              ]
+            },
+            "reviewThreads": {
+              "nodes": [
+                {
+                  "comments": {
+                    "nodes": [
+                      {
+                        "databaseId": 601,
+                        "author": { "login": "thekevinscott" },
+                        "body": "Name this better.",
+                        "url": "https://github.com/thekevinscott/twilightfactory/pull/12#discussion_r601",
+                        "createdAt": "2026-12-08T11:30:00Z",
+                        "path": "src/a.ts"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}
