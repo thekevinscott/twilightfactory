@@ -18,7 +18,7 @@ import { arrowKey, enterKey, rowActionKeys, upKey, vimKey } from './keys';
 import { findHome } from './home';
 import { originRepo, startLoop } from './loop';
 import { followNotices } from './notices';
-import { PANE, TITLE, cellOf, focusOffKey, refreshAgents, resize, ringAfter, ringMoved, scrollList, session, toReveal } from './pane';
+import { PANE, TITLE, cellOf, focusForKey, refreshAgents, resize, ringAfter, ringMoved, scrollList, session, toReveal } from './pane';
 import { popoverKeys, popovers } from './popovers';
 import { about } from './prompts';
 import { SEARCH, searchField, searchKeys, searchOpen, searched } from './search';
@@ -65,7 +65,7 @@ function arrow($: Parameters<typeof arrowKey>[0], modal: string[], drawn: string
     const at = Math.max(0, row.indexOf(session.ringed ?? ''));
     const target = key === 'left' || key === 'right' ? row[at + (key === 'left' ? -1 : 1)] : undefined;
     if (target) {
-      focusOffKey($, target);
+      focusForKey($, target);
     }
     return target;
   }
@@ -76,7 +76,7 @@ function arrow($: Parameters<typeof arrowKey>[0], modal: string[], drawn: string
   if (target && target !== session.ringed) {
     session.ringed = target;
     // The popover draws its ringed setting's name reversed, and a focus raised off a key draws nothing anew.
-    focusOffKey($, target, () => $.ui.invalidate('ui.render'));
+    focusForKey($, target, () => $.ui.invalidate('ui.render'));
   }
   return target;
 }
