@@ -9,6 +9,9 @@ export class LateTickError extends Error {}
 
 export const inTrainTick = <T>(signal: AbortSignal, run: () => Promise<T>) => scope.run(signal, run);
 
+// For what outlives the tick, such as a watcher's timers, which would otherwise carry the tick's signal.
+export const outsideTrainTick = <T>(run: () => T) => scope.exit(run);
+
 export const stillCurrent = () => {
   if (scope.getStore()?.aborted) {
     throw new LateTickError('the train tick passed its bound');
