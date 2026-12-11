@@ -9,7 +9,6 @@ import { comments } from './pull-request-comments.js';
 import { mainLabel, type Tone } from './main-label.js';
 import { leftOutHeads } from './train.js';
 import { git, hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train-refs.js';
-import { type Day, throughput } from './throughput.js';
 import { regularTrainPulls } from './train-suspects.js';
 import { trainAsked } from './train-ask.js';
 
@@ -127,6 +126,36 @@ const departure = async (cwd: string, heads: string[]): Promise<SystemDeparture 
   return Number.isFinite(first) ? { ends: new Date(first * 1000 + NEXT_AFTER_MS).toISOString(), totalMs: NEXT_AFTER_MS } : undefined;
 };
 
+const workingIssues = (
+  paired: Set<number>,
+  { agents, open }: { agents: { issue: number }[]; open: { number: number; title: string; url: string }[] },
+): SystemIssue[] => {
+  const worked = new Set(agents.map(({ issue }) => issue));
+  return open
+    .filter(({ number }) => worked.has(number) && !paired.has(number))
+    .map(({ number, title, url }) => ({ number, title, url }))
+    .toSorted((a, b) => a.number - b.number);
+};
+
+const queueReason = (pull: gh.OpenPull, conflicted: boolean, leftOut: Set<string>, regular: Set<number>) => {
+  if (pull.draft) {
+    return 'a draft';
+  }
+  if (pull.base !== 'main') {
+    return `into ${pull.base}`;
+  }
+  if (conflicted) {
+    return 'conflicts with main';
+  }
+  if (leftOut.has(pull.headSha)) {
+    return 'left out of the last build';
+  }
+  if (!regular.has(pull.number)) {
+    return 'held off the train';
+  }
+  return WAITING;
+};
+
 // The regular train first, then the others by pull request.
 const laneOrder = ({ head, number }: gh.OpenPull) => (head === TRAIN_BRANCH ? -1 : number);
 
@@ -144,7 +173,6 @@ export const systemView = async (
   working: SystemIssue[];
   nextTrain: SystemNextTrain;
   main?: SystemMain;
-  throughput?: Day[];
   breaks?: TrainBreaks;
 }> => {
   const health = mainState(github, repo, main);
@@ -153,11 +181,6 @@ export const systemView = async (
     const agents = await agentIssues(cwd);
     return { agents, open: agents.length > 0 ? await gh.openIssues(held, repo) : [] };
   })().catch(() => ({ agents: [], open: [] }));
-  // What `tf throughput` prints for its default week, read the same way (#2826).
-  const perDay = throughput(cwd, new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10)).then(
-    ({ days }) => days,
-    () => undefined,
-  );
   // Before gh's watch has read the runs, the first ask starts it, and main's card goes without the counts.
   const finished = finishedTrainRuns();
   const breaks = finished ? trainBreaks(cwd, finished).catch(() => undefined) : undefined;
@@ -189,7 +212,7 @@ export const systemView = async (
   });
   const feeders = pulls.filter(isFeeder);
   const trains = pulls.filter(isTrain).toSorted((a, b) => laneOrder(a) - laneOrder(b));
-  const riding = new Set<number>();
+  const rode: number[] = [];
   const lanes: SystemLane[] = [];
   let runnersFull = false;
   for (const open of trains) {
@@ -208,9 +231,7 @@ export const systemView = async (
     const { run } = input;
     const culprit = members.length === 1 && fixTrainState(input) === 'CULPRIT';
     runnersFull ||= found !== null && gh.waitingForRunner(found);
-    for (const number of members) {
-      riding.add(number);
-    }
+    rode.push(...members);
     lanes.push({
       branch: open.head,
       number: open.number,
@@ -220,6 +241,7 @@ export const systemView = async (
       riders: feeders.filter(({ number }) => members.includes(number)).map(pull => cell(pull, culprit ? { culprit: true } : {})),
     });
   }
+  const riding = new Set(rode);
   const trainPull = trains.find(({ head }) => head === TRAIN_BRANCH);
   const leftOut = new Set(leftOutHeads((trainPull && details.get(trainPull.number)?.body) ?? ''));
   const regular = new Set(
@@ -228,24 +250,7 @@ export const systemView = async (
       feeders.map(({ number, headSha }) => ({ number, head: headSha })),
     ).catch(() => feeders.map(({ number }) => number)),
   );
-  const reason = (pull: gh.OpenPull) => {
-    if (pull.draft) {
-      return 'a draft';
-    }
-    if (pull.base !== 'main') {
-      return `into ${pull.base}`;
-    }
-    if (details.get(pull.number)?.conflicted) {
-      return 'conflicts with main';
-    }
-    if (leftOut.has(pull.headSha)) {
-      return 'left out of the last build';
-    }
-    if (!regular.has(pull.number)) {
-      return 'held off the train';
-    }
-    return WAITING;
-  };
+  const reason = (pull: gh.OpenPull) => queueReason(pull, details.get(pull.number)?.conflicted === true, leftOut, regular);
   const queued = pulls.filter(pull => !(isTrain(pull) || riding.has(pull.number))).map(pull => ({ pull, reason: reason(pull) }));
   const testing = lanes.some(({ branch, state }) => branch === TRAIN_BRANCH && (state === STATES.running || state === STATES.none));
   const departs = testing
@@ -256,21 +261,14 @@ export const systemView = async (
     : undefined;
   const apart = queued.map(({ pull, reason: why }) => cell(pull, { reason: why, ...(departs && why === WAITING ? { departs } : {}) }));
   // An issue's agent works while tf's worktree issue-<N> exists; once a pull request names the issue, its circle shows it.
-  const paired = new Set(pulls.flatMap(pull => issueOf(pull).issue?.number ?? []));
-  const { agents, open } = await issues;
-  const worked = new Set(agents.map(({ issue }) => issue));
-  const working = open
-    .filter(({ number }) => worked.has(number) && !paired.has(number))
-    .map(({ number, title, url }) => ({ number, title, url }))
-    .toSorted((a, b) => a.number - b.number);
-  const [shown, week, broke] = await Promise.all([health, perDay, breaks]);
+  const working = workingIssues(new Set(pulls.flatMap(pull => issueOf(pull).issue?.number ?? [])), await issues);
+  const [shown, broke] = await Promise.all([health, breaks]);
   return {
     lanes,
     apart,
     working,
     nextTrain: { asked: await trainAsked(cwd), runnersFull },
     ...(shown ? { main: shown } : {}),
-    ...(week ? { throughput: week } : {}),
     ...(broke ? { breaks: broke } : {}),
   };
 };

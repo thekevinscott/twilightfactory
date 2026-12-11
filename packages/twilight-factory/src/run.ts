@@ -34,6 +34,11 @@ const logCalls = (when: string, onError: (error: unknown) => void) =>
   githubToken(() => undefined).then(token => {
     const { pr, issue, run, graphql, other } = gh.takeCalls(token);
     process.stdout.write(`github calls: ${when}: pr ${pr}, issue ${issue}, run ${run}, graphql ${graphql}, other ${other}\n`);
+    const callers = gh.takeCallers(token);
+    if (callers.length > 0) {
+      const spent = callers.map(([caller, count]) => [caller, count].join(' ')).join(', ');
+      process.stdout.write(`github calls by caller: ${when}: ${spent}\n`);
+    }
   }, onError);
 
 // Each `changed:` line makes the mod read all of GitHub again in a new process, with no ETags to make it free. So a
@@ -186,8 +191,8 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       return { number };
     },
     release: async (sha: string) => ({ message: await cutRelease(cwd, sha, async () => core.gitHub()) }),
-    startTrain: async () => {
-      await (await import('./train-ask.js')).askForTrain(cwd);
+    startTrain: async (pulls: number[]) => {
+      await (await import('./train-ask.js')).askForTrain(cwd, pulls);
       void core.machines.train();
       return { asked: true };
     },
@@ -203,6 +208,10 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
     system: async () => {
       const [{ github, repo, main, trainRun, finishedTrainRuns }, { github: held }] = await Promise.all([core.heldGitHub('first'), core.heldGitHub()]);
       return (await import('./system-view.js')).systemView(cwd, github, repo, main, held, trainRun, finishedTrainRuns);
+    },
+    analytics: async () => {
+      const { days } = await (await import('./throughput.js')).throughput(cwd, new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10));
+      return { throughput: days };
     },
     systemChanges: onRan,
   };
