@@ -7,6 +7,7 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 import { bodyOf, buildBranch, contains, feeder, github, listed, pathOf, repos, runLoop, type Sent, trainRun } from '../../merging/train/train-loop.ts';
@@ -21,21 +22,34 @@ afterAll(async () => {
   await browser?.close();
 });
 
-const serve = (cwd: string, env: Record<string, string | undefined>) => {
+const serveOnce = (cwd: string, env: Record<string, string | undefined>) => {
   const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
   onTestFinished(() => {
     child.kill('SIGKILL');
   });
-  return new Promise<string>((resolve, reject) => {
+  return new Promise<{ url: string; child: ChildProcess }>((resolve, reject) => {
     let out = '';
     child.stdout?.on('data', chunk => {
       out += String(chunk);
       if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
+        resolve({ url: out.split('\n')[0] ?? '', child });
       }
     });
     child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
   });
+};
+
+// A review server started before the loop answers prints its URL without the loop's key, and a page opened from it
+// may not write, so the click was turned away (#3140). Start one once the loop answers.
+const serve = async (cwd: string, env: Record<string, string | undefined>) => {
+  const deadline = Date.now() + WAIT_MS;
+  let { url, child } = await serveOnce(cwd, env);
+  while (!url.includes('/k/') && Date.now() < deadline) {
+    child.kill('SIGKILL');
+    await delay(250);
+    ({ url, child } = await serveOnce(cwd, env));
+  }
+  return url;
 };
 
 // The head and title of each pull request tf opened.

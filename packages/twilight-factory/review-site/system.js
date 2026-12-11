@@ -1,15 +1,27 @@
-import { escapeHtml } from '/html.js';
+import { escapeHtml, morph } from '/html.js';
 import { runCountdowns, tickCountdowns } from './countdown.js';
 import { mountPicking } from './system-drag.js';
 import { empty } from './system-html.js';
 import { cells, issueCell, ridersOf, WAITING } from './system-lanes.js';
 import { mainCard } from './system-main.js';
 import { animate, snapshot, still } from './system-motion.js';
-import { redraw } from './system-redraw.js';
 import { followSystem, readSystem } from './system-stream.js';
 import { trainsOf } from './system-trains.js';
 
 const NO_TRAIN = 'No train is open.';
+
+// The HTML never carries a reader's opened lineage, so morph alone would close it. A split's family card has one too.
+const CARDS = '.lane, .family';
+const cardKey = card => `${card.className} ${card.dataset.branch ?? ''} ${card.dataset.pull}`;
+const morphKeepingLineages = (board, html) => {
+  const opened = new Set([...board.querySelectorAll(CARDS)].filter(card => card.querySelector(':scope > details.lineage[open]')).map(cardKey));
+  morph(board, html);
+  for (const card of board.querySelectorAll(CARDS)) {
+    if (opened.has(cardKey(card))) {
+      card.querySelector(':scope > details.lineage')?.setAttribute('open', '');
+    }
+  }
+};
 
 const RUNNERS_FULL = 'The runners are full: it starts once they have room.';
 
@@ -61,7 +73,7 @@ export const mountSystem = view => {
     const html = systemView(body);
     if (html !== drawn && !held) {
       const before = drawn === undefined || still() ? undefined : snapshot(main);
-      redraw(main, html);
+      morphKeepingLineages(main, html);
       tickCountdowns(main);
       drawn = html;
       picking.mark();
