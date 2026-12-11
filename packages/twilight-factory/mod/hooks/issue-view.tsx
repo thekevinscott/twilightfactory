@@ -33,7 +33,7 @@ async function back($: EngineInterface) {
 // The key goes on unanswered after 50 ms, so back is not awaited.
 export function backKeys(on: Parameters<Register>[0]) {
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'escape' }, async ($, e, next) => {
-    if ((await read($, opened)).number === 0) {
+    if (session.over !== 'issue') {
       return next(e);
     }
     void back($);
@@ -42,14 +42,14 @@ export function backKeys(on: Parameters<Register>[0]) {
   // Left and right step through the tabs (#1019); left from the first is back. Passed on, Claude Code takes left to
   // background the session. In a settings input they move its cursor.
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'left' }, async ($, e, next) => {
-    if ((await read($, opened)).number === 0 || isSettingInput(session.ringed)) {
+    if (session.over !== 'issue' || isSettingInput(session.ringed)) {
       return next(e);
     }
     void stepTab($, -1);
     return {};
   });
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'right' }, async ($, e, next) => {
-    if ((await read($, opened)).number === 0 || isSettingInput(session.ringed)) {
+    if (session.over !== 'issue' || isSettingInput(session.ringed)) {
       return next(e);
     }
     void stepTab($, 1);
@@ -135,7 +135,7 @@ export async function takeover(
   ui: Ui,
   shown: Snapshot,
   columns: number,
-): Promise<{ element: JSX.Element; start?: number; row?: string[] } | undefined> {
+): Promise<{ element: JSX.Element; start?: number; row?: string[]; kind: 'review' | 'issue' } | undefined> {
   const shownReview = await read($, review);
   if (shownReview.open) {
     return {
@@ -146,8 +146,10 @@ export async function takeover(
         () => copyReview($, shownReview.url),
       ),
       row: REVIEW_ROW,
+      kind: 'review',
     };
   }
   const shownIssue = await read($, opened);
-  return shownIssue.number === 0 ? undefined : openedIssue($, ui, shown, shownIssue, columns);
+  const issue = shownIssue.number === 0 ? undefined : await openedIssue($, ui, shown, shownIssue, columns);
+  return issue && { ...issue, kind: 'issue' };
 }
