@@ -1,0 +1,14 @@
+target = "file"
+commit = "eea6b9f2"
+file = "packages/twilight-factory/src/train-breaks.ts"
+line = 1
+column = 1
+level = 3
+comment = """
+Changed: The system tab's train-break counts now come from tf's local copy of every Actions run, and tf no longer reads the last 100 finished train runs from GitHub every five minutes.
+Why: A second watch of the same runs was a second thing to maintain, and the copy is already queryable with dirsql (#2827).
+Risk: The copy holds only runs tf heard of while it ran, so a train run that started and ended while tf was down for a long stretch is missing from the counts until the copy keeps every run (#2707).
+Check: That the counts on main's card match the trains you saw in the last day.
+"""
+source = "issue #2827"
+created = 2026-12-11T02:55:58Z
