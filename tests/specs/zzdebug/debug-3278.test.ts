@@ -52,13 +52,17 @@ const one = async (github: boolean) => {
   onTestFinished(() => page.close());
   const log: string[] = [];
   const t1 = Date.now();
+  const open = new Map<unknown, string>();
   page.on('request', r => {
+    open.set(r, `${Date.now() - t1} ${r.url().slice(-50)}`);
     log.push(`${Date.now() - t1} > ${r.url().replace(url, '/').slice(-60)}`);
   });
   page.on('requestfinished', r => {
+    open.delete(r);
     log.push(`${Date.now() - t1} < ${r.url().replace(url, '/').slice(-60)}`);
   });
   page.on('requestfailed', r => {
+    open.delete(r);
     log.push(`${Date.now() - t1} X ${r.url().replace(url, '/').slice(-60)} ${r.failure()?.errorText}`);
   });
   page.on('console', m => {
@@ -76,7 +80,8 @@ const one = async (github: boolean) => {
   );
   await page.goto(new URL('mod/', url).href, { timeout: 30_000 }).catch(() => undefined);
   const pane = await read;
-  return { github, printed, pane, log };
+  const tail = log.filter(line => !/^\d+ [<>] /.test(line) || Number(line.split(' ')[0]) > 2000);
+  return { github, printed, pane, log: [`pending ${[...open.values()].join(', ')}`, `n ${log.length} last ${log.at(-1)}`, ...tail.slice(0, 30)] };
 };
 
 /** Times page loads. */
@@ -87,8 +92,8 @@ describe('debug 3278', () => {
     async () => {
       const results = await Promise.all(Array.from({ length: 6 }, (_, j) => one(j % 2 === 0)));
       const summary = results.map(({ github, printed, pane }) => `${github ? 'gh' : 'plain'} printed ${printed} pane ${pane}`);
-      const slow = results.filter(({ pane }) => pane < 0 || pane > 3000).flatMap(({ log }) => ['---'].concat(log));
-      throw new Error([...slow, ...summary].join('\n'));
+      const slow = results.filter(({ pane }) => pane < 0 || pane > 3000).map(({ log }) => log.join(' || '));
+      throw new Error([...slow, summary.join(' ; ')].join('\n'));
     },
     120_000,
   );
