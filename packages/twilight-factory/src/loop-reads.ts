@@ -42,6 +42,8 @@ export interface LoopReads {
   system?: () => Promise<object>;
   // What `tf throughput` prints for its default week, for the review site's analytics tab (#2826, #2866).
   analytics?: () => Promise<object>;
+  // When each issue in the loop's copy opened, for `tf throughput`, since only the loop opens dirsql (#1474, #3210).
+  openings?: () => Promise<object>;
   // Calls `listener` after each machine's run, so `/api/machines` reads the system view again; returns the unsubscribe (#2536, #2701).
   systemChanges?: (listener: () => void) => () => void;
   // The review site's issue view starts an agent by claiming the issue, so tf's machines start it (#2105).
