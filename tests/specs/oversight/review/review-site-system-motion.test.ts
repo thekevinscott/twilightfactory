@@ -91,7 +91,7 @@ const openSystem = async (first: System) => {
       body: `retry: ${STREAM_RETRY_MS}\ndata: ${JSON.stringify({ machines: [], system: served.answer })}\n\n`,
     }),
   );
-  await page.goto(new URL('/system/', url).href);
+  await page.goto(new URL('/trains/', url).href);
   await page.locator('section.lane[data-branch="train"]').waitFor({ timeout: WAIT_MS });
   return { page, served };
 };

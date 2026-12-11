@@ -74,7 +74,7 @@ const openSystem = async (answer: () => object, width = 1280) => {
       body: `retry: ${STREAM_RETRY_MS}\ndata: ${JSON.stringify({ machines: [], system: answer() })}\n\n`,
     }),
   );
-  await page.goto(new URL('/system/', url).href);
+  await page.goto(new URL('/trains/', url).href);
   await page.locator('section.lane[data-branch="train"]').waitFor({ timeout: WAIT_MS });
   // A late font shifts the columns by a few pixels, which would read as the drag moving them.
   await page.evaluate(() => document.fonts.ready);
@@ -114,7 +114,7 @@ describe('The system tab as a fixed layout', () => {
   /** Main's card ends at the tab's right edge, so the goal the trains head for is always in view. */
   test("Main's card is pinned to the right edge of the tab", async () => {
     const page = await openSystem(() => system('testing', 1), 1920);
-    const view = await box(page, '#system');
+    const view = await box(page, '#trains');
     const main = await box(page, 'section.main');
     expect(view.x + view.width - (main.x + main.width)).toBeLessThanOrEqual(24);
   }, 60_000);

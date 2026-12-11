@@ -160,7 +160,7 @@ describe("A waiting train's place in line", () => {
     const url = await serve(cwd, env);
     const page = await browser.newPage({ reducedMotion: 'reduce' });
     onTestFinished(() => page.close());
-    await page.goto(new URL('/system/', url).href);
+    await page.goto(new URL('/trains/', url).href);
 
     const placeOf = (branch: string) => page.locator(`section.lane[data-branch="${branch}"] > header .place-in-line`);
     await page.locator('section.lane[data-branch="split-30-a"] > header').filter({ hasText: 'waiting for a runner' }).waitFor({ timeout: WAIT_MS });

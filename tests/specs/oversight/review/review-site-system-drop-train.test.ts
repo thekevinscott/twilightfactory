@@ -79,7 +79,7 @@ describe('Dragging queued pull requests onto the trains on the system tab', () =
     const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, reducedMotion: 'reduce' });
     onTestFinished(() => page.close());
     await page.goto(url);
-    await page.locator('nav.pages').getByRole('link', { name: 'system', exact: true }).click();
+    await page.locator('nav.pages').getByRole('link', { name: 'trains', exact: true }).click();
     await page.locator('section.lane[data-branch="train"]').waitFor({ timeout: WAIT_MS });
     await expect.poll(() => page.locator('section.apart li.cell').count(), { timeout: WAIT_MS }).toBe(3);
     await expect.poll(() => loop.ticks(), { timeout: WAIT_MS }).toBeGreaterThanOrEqual(2);
