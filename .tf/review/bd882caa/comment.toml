@@ -1,0 +1,14 @@
+target = "file"
+commit = "fbc7668f3"
+file = "tests/specs/oversight/pane-blocked-nesting.test.ts"
+line = 58
+column = 3
+level = 2
+comment = """
+Changed: The pane nesting spec no longer gives the page 15 seconds to draw; it waits for the pane read and the first row, bounded only by the test's 60 seconds.
+Why: On a loaded train runner the page took longer than 15 seconds, and the train blamed an unrelated pull request (#2869).
+Risk: It changes an existing spec to fit an issue. A page that never draws now fails at 60 seconds with a test timeout instead of a named wait.
+Check: Nothing, for the record.
+"""
+source = "issue #2869"
+created = 2026-12-11T01:26:42Z

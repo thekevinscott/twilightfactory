@@ -1,16 +1,15 @@
 /**
  * The docs site builds with VitePress and publishes only from tested commits on main (#1525).
  */
-import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 import { parse } from 'yaml';
+import { buildDocs } from '../../docs-build.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
-const docs = path.join(root, 'packages/docs');
 
 const pages = {
   'index.html': 'Twilight Factory',
@@ -21,11 +20,7 @@ const pages = {
 test('The docs site builds its index and how-it-works pages, served from the domain root', { timeout: 120_000 }, () => {
   const out = mkdtempSync(path.join(tmpdir(), 'tf-docs-'));
   const empty = mkdtempSync(path.join(tmpdir(), 'tf-docs-empty-'));
-  execFileSync(path.join(docs, 'node_modules/.bin/vitepress'), ['build', '--outDir', out], {
-    cwd: docs,
-    stdio: 'pipe',
-    env: { ...process.env, TF_DOCS_TESTS: empty, TF_DOCS_PACKAGES: empty },
-  });
+  buildDocs(out, { TF_DOCS_TESTS: empty, TF_DOCS_PACKAGES: empty });
   for (const [page, text] of Object.entries(pages)) {
     const file = path.join(out, page);
     expect(existsSync(file), page).toBe(true);

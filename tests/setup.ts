@@ -59,7 +59,7 @@ const cli = ['node', fileURLToPath(new URL('../packages/twilight-factory/dist/cl
 // A file counts when it, or a file it imports by relative path up to two deep, names a helper below.
 const usesProxy = (file: string, depth = 2): boolean => {
   const source = readFileSync(file, 'utf8');
-  if (/\b(?:startTf|proxyEnv|proxySession|requestLog|proxyRequests|startLoop|loopLog)\b/.test(source)) {
+  if (/\b(?:startTf|runTf|proxyEnv|proxySession|requestLog|proxyRequests|startLoop|loopLog)\b/.test(source)) {
     return true;
   }
   if (depth === 0) {
@@ -205,6 +205,23 @@ const startTf = async (terminal: TerminalFactory, { fixture, log, env = {}, cols
   return { term, log: session.id, cwd };
 };
 
+// tf's loop with no screen, for specs that watch only what it sends GitHub and pushes, not what it shows. A screen costs
+// about 1.8s to start (#2921). In a runtime folder of its own unless `env` names one, so loops of specs running at once
+// never find each other's socket (#1920).
+const runTf = ({ fixture, log, env = {}, cwd = gitRepo() }: Omit<StartOptions, 'cols' | 'rows'>) => {
+  fetchHeads(cwd, fixtures(fixture));
+  const session = proxy.session(fixtures(fixture), log);
+  const loop = spawn(cli[0], [...cli.slice(1), 'run'], {
+    cwd,
+    env: { ...process.env, XDG_RUNTIME_DIR: runtimeDir(), ...session.env, ...env },
+    stdio: 'ignore',
+  });
+  onTestFinished(() => {
+    loop.kill('SIGKILL');
+  });
+  return { log: session.id, cwd };
+};
+
 const requestLog = (log: string) => proxy.session(undefined, log).requests;
 
 // A runtime folder of a spec's own. `tf run` keeps its socket there, keyed by repo, so loops of specs running at once on
@@ -289,6 +306,7 @@ const helpers = {
   proxyEnv,
   proxySession,
   startTf,
+  runTf,
   waitForStatus,
   requestLog,
   proxyRequests,
@@ -307,6 +325,7 @@ declare global {
   var proxyEnv: typeof helpers.proxyEnv;
   var proxySession: typeof helpers.proxySession;
   var startTf: typeof helpers.startTf;
+  var runTf: typeof helpers.runTf;
   var waitForStatus: typeof helpers.waitForStatus;
   var requestLog: typeof helpers.requestLog;
   var proxyRequests: typeof helpers.proxyRequests;
