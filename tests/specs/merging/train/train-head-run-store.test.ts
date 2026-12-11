@@ -5,7 +5,10 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { buildBranch, feeder, fixTrains, github, pathOf, repo, repos, runLoop } from './train-loop.ts';
+import { buildBranch, feeder, fixTrains, github, pathOf, repo, repos, runLoop, type Sent } from './train-loop.ts';
+
+// gh's own polls name the event path in the header the proxy logs (#1396).
+const onEventPath = (request: Sent) => (request as Sent & { headers?: Record<string, string> }).headers?.['x-tf-path'] === 'event';
 
 // A failed "Train tests" run on `sha`, as tf's copy of the runs keeps it (#2688).
 const storeTrainRun = (checkout: string, id: number, sha: string) => {
@@ -33,8 +36,8 @@ const storeTrainRun = (checkout: string, id: number, sha: string) => {
 };
 
 /**
- * GitHub lists no run for the train's head; only the store holds its failed run. The train still splits, and the loop
- * never asks GitHub for the runs on that head.
+ * GitHub lists no run for the train's head; only the store holds its failed run. The train still splits, and the tick
+ * never reads the runs on that head itself. gh's own watch of a running train's progress, on the event path, may (#2954).
  */
 test("A train splits on its failed run from the store, with no GitHub read of its head's runs", async () => {
   const { origin, author, checkout, heads } = repos([12, 15]);
@@ -43,6 +46,10 @@ test("A train splits on its failed run from the store, with no GitHub read of it
   const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? ''), { number: 40, ref: 'train', sha: train, autoMerge: true }]);
   const loop = await runLoop(checkout, fixture.dir);
   await expect.poll(() => fixTrains(origin), { timeout: 30_000 }).toEqual(['split-40-a', 'split-40-b']);
-  const headReads = loop.sent().filter(request => pathOf(request) === '/actions/workflows/train-tests.yml/runs' && request.url.includes(`head_sha=${train}`));
+  const headReads = loop
+    .sent()
+    .filter(
+      request => pathOf(request) === '/actions/workflows/train-tests.yml/runs' && request.url.includes(`head_sha=${train}`) && onEventPath(request) === false,
+    );
   expect(headReads).toEqual([]);
 }, 90_000);
