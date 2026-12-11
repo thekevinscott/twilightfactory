@@ -145,7 +145,7 @@ test('A split none of whose pull requests still ride it shows no lane, and its o
   const url = await serve(cwd, env);
   const page = await browser.newPage();
   onTestFinished(() => page.close());
-  await page.goto(new URL('/system/', url).href);
+  await page.goto(new URL('/trains/', url).href);
 
   await page.locator('section.lane[data-branch="train"]').waitFor({ timeout: WAIT_MS });
   await page.locator('section.apart li.cell[data-pull="16"]').waitFor({ timeout: WAIT_MS });

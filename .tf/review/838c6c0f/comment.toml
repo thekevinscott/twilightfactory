@@ -1,0 +1,14 @@
+target = "file"
+commit = "da784210"
+file = "packages/twilight-factory/review-site/analytics.js"
+line = 1
+column = 1
+level = 2
+comment = """
+Changed: The system tab (once analytics) shows the throughput table first, then the issue, pull request and agent counts, then the machine diagrams below it. The trains tab no longer shows any of them.
+Why: Kevin asked for the counts and diagrams to move off the trains tab and sit with the throughput numbers (#3238).
+Risk: The order on the page was picked without Kevin. Old /analytics/ links now open the review tab instead.
+Check: That the system tab reads well with the throughput on top.
+"""
+source = "issue #3238"
+created = 2026-12-11T12:24:40Z

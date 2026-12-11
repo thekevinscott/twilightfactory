@@ -137,7 +137,7 @@ test('A system tab circle shows its issue number, hides the pull request number 
   onTestFinished(() => page.close());
   await page.goto(url);
 
-  await page.locator('nav.pages').getByRole('link', { name: 'system', exact: true }).click();
+  await page.locator('nav.pages').getByRole('link', { name: 'trains', exact: true }).click();
   const train = page.locator('section.lane[data-branch="train"]');
   await train.locator('li.cell[data-pull="31"]').waitFor({ timeout: WAIT_MS });
 

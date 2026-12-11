@@ -57,7 +57,7 @@ describe('The system tab scrolls only its lanes', () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 700 }, reducedMotion: 'reduce' });
     onTestFinished(() => page.close());
     await page.route('**/api/system*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SYSTEM) }));
-    await page.goto(new URL('/system/', url).href);
+    await page.goto(new URL('/trains/', url).href);
     await page.locator('section.lane[data-branch="train"]').waitFor({ timeout: WAIT_MS });
     await page.evaluate(() => document.fonts.ready);
 
