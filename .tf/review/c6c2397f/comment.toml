@@ -1,0 +1,11 @@
+target = "pr"
+commit = "d2d7d77a"
+level = 3
+comment = """
+Changed: Nothing in tf. This only records where the hunt for the epics spec's missing pane got to. The cause is still not found.
+Why: #3297 asked why tf's pane disappears in tf-mod-epics. Five local runs passed, including sessions kept alive for 45 and 70 seconds.
+Risk: The flake stays. Ruled out: the official plugin marketplace that Claude Code clones from GitHub in the background a few seconds into every spec session (no plugin reload follows it); a hot reload of the mod (Claude Code raises session start again and tf reopens its pane); new files written into the mod's folder; and the engine's types writes. Claude Code drops a pane the person didn't close only when its plugin unloads or its drawing throws. Neither shows up in a local debug log, and tf never puts the pane back after either (the gap the issue names).
+Check: The next time it fails on a train, run the spec with Claude Code's `--debug-file` and look for the pane's close or a thrown draw near the failure.
+"""
+source = "issue #3297"
+created = 2026-12-11T13:55:55Z

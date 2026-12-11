@@ -35,8 +35,11 @@ const cursor = async (dir: string): Promise<number | undefined> => {
   return ids.length > 0 ? Math.max(...ids) : undefined;
 };
 
-const files = (github: GitHub, repo: string, dir: string, onNew: (run: gh.ActionsRun) => Promise<void>) => {
-  const write = async (run: gh.ActionsRun) => {
+// Once its writes drain it calls onWritten, so a read of the copy, such as the system tab's train breaks, refreshes
+// without waiting for a machine to run (#2817).
+const files = (github: GitHub, repo: string, dir: string, onNew: (run: gh.ActionsRun) => Promise<void>, onWritten: () => void) => {
+  let pending = 0;
+  const save = async (run: gh.ActionsRun) => {
     await mkdir(dir, { recursive: true });
     await writeFile(path.join(dir, '.gitignore'), '*\n');
     const file = path.join(dir, `${run.id}.json`);
@@ -46,6 +49,17 @@ const files = (github: GitHub, repo: string, dir: string, onNew: (run: gh.Action
     await rename(temp, file);
     if (known === undefined) {
       await onNew(run).catch(() => undefined);
+    }
+  };
+  const write = async (run: gh.ActionsRun) => {
+    pending += 1;
+    try {
+      await save(run);
+    } finally {
+      pending -= 1;
+      if (pending === 0) {
+        onWritten();
+      }
     }
   };
   // A finished run's jobs are read once per attempt: by gh when it sees the run end, else here when tf first sees it
@@ -89,9 +103,10 @@ export const syncRuns = (
   repo: string,
   cwd: string,
   onNew: (run: gh.ActionsRun) => Promise<void> = async () => undefined,
+  onWritten: () => void = () => undefined,
 ) => {
   const dir = path.join(cwd, RUNS_DIR);
-  const { put, putListed, putQuietly } = files(github, repo, dir, onNew);
+  const { put, putListed, putQuietly } = files(github, repo, dir, onNew, onWritten);
   let stopped = false;
   let retry: NodeJS.Timeout | undefined;
   let held: Map<number, gh.ActionsRun> | undefined = new Map();
