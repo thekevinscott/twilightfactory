@@ -1,0 +1,14 @@
+target = "file"
+commit = "d685f3cf"
+file = "packages/gh/src/issue-history.ts"
+line = 40
+column = 1
+level = 2
+comment = """
+Changed: tf's local issue copy now records the epic each issue sits under, its count of open blockers and why it closed, and the issues table shows them.
+Why: The pane needs them to build its rows from the table instead of GitHub's open issue list (#3404, #3389).
+Risk: The epic comes from the parent link GitHub puts on each issue in its full issue list, plus tf's sub-issue events. If GitHub leaves that link out, issues seen only by that list show no epic until a sub-issue event fills it in.
+Check: That an epic's sub-issues show their epic in the issues table on a real repository.
+"""
+source = "issue #3404"
+created = 2026-12-11T17:35:34Z
