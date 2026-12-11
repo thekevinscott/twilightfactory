@@ -1,0 +1,11 @@
+target = "pr"
+commit = "beab994a"
+level = 2
+comment = """
+Changed: An issue opened in the review site's tf pane lists the last 10 state changes of its machine, its agent's and its pull request's, each with the state left, the state entered and the time the page saw it.
+Why: To follow a change without watching the page (#2537).
+Risk: There is no whole-system diagram page yet, so the list lives in the issue view, and the history starts when the tab opens and is lost on reload. The times are when the page saw each change, since the loop's stream sends none.
+Check: That the issue view is the place you want it, and whether it should move to the system diagram page once one exists.
+"""
+source = "issue #2537"
+created = 2026-12-11T06:34:05Z
