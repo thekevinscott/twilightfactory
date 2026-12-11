@@ -100,11 +100,27 @@ const throughputTable = days => {
   return `<table class="throughput"><tr>${header}</tr>${days.toReversed().map(row).join('')}</table>`;
 };
 
+// How often pull requests broke trains over the last day (#2817).
+const BREAKS = [
+  ['rode', 'rode'],
+  ['culprits', 'culprits'],
+  ['failed', 'trains failed'],
+];
+
+const breaksList = breaks => {
+  if (!breaks) {
+    return '';
+  }
+  const rows = BREAKS.map(([kind, label]) => `<div data-kind="${kind}"><dt>${label}</dt><dd>${Number(breaks[kind])}</dd></div>`);
+  const period = span('period', `last ${Number(breaks.hours)}h`);
+  return `<div class="breaks">${period}<dl>${rows.join('')}</dl></div>`;
+};
+
 // Main's state as tf's pane shows it (#2408); under trains that is always passing (#1924).
-const mainCard = (main, days) => {
+const mainCard = (main, days, breaks) => {
   const health = main ? `<p>${span('health', main.label)}</p>` : '';
   const tone = main?.tone ? ` data-tone="${escapeHtml(main.tone)}"` : '';
-  return `<section class="main"${tone}><h2>main</h2>${health}${throughputTable(days)}</section>`;
+  return `<section class="main"${tone}><h2>main</h2>${health}${throughputTable(days)}${breaksList(breaks)}</section>`;
 };
 
 // The system view's reason for a pull request no train holds yet.
@@ -126,14 +142,14 @@ const startTrain = (apart, { asked = false, runnersFull = false } = {}) => {
 };
 
 // Columns are placed by the stylesheet: queued, trains, main left to right (#2210).
-export const systemView = ({ lanes, apart, nextTrain, main, throughput }) => {
+export const systemView = ({ lanes, apart, nextTrain, main, throughput, breaks }) => {
   const trains = lanes.length > 0 ? lanes.map(lane).join('') : empty(NO_TRAIN);
   const queue = [startTrain(apart, nextTrain)];
   if (apart.length > 0) {
     queue.push(`<section class="apart" aria-label="Queued">${cells(apart)}</section>`);
   }
   const shown = [`<div class="trains">${trains}</div>`, `<div class="queue">${queue.join('')}</div>`];
-  shown.push(mainCard(main, throughput));
+  shown.push(mainCard(main, throughput, breaks));
   return shown.join('');
 };
 
@@ -242,23 +258,21 @@ const redraw = (board, html) => {
   }
 };
 
-// The loop answers from what it holds, so a poll sends nothing to GitHub.
+// A browser shuts an EventSource for good on the 503 the review server answers while tf's loop restarts (#2265).
+const RETRY_MS = 3000;
+
+// The first read draws the tab; the loop's stream then sends each change, with no poll (#2536).
 // The tab is a fixed layout that fills its width, with no pan or zoom (#2633); only the lanes scroll.
-export const mountSystem = (view, { pollMs = 3000 } = {}) => {
+export const mountSystem = view => {
   const main = Object.assign(document.createElement('div'), { className: 'board' });
   view.replaceChildren(main);
-  // An unchanged answer leaves the DOM alone, so a poll never detaches the elements a reader or a test is holding.
+  // An unchanged answer leaves the DOM alone, so an update never detaches the elements a reader or a test is holding.
   let drawn;
   const show = text => {
     drawn = undefined;
     main.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: text }));
   };
-  const load = async () => {
-    const answer = await fetch('/api/system');
-    const body = await answer.json();
-    if (!answer.ok) {
-      throw new Error(body.error ?? `the system view answered ${answer.status}`);
-    }
+  const draw = body => {
     const html = systemView(body);
     if (html !== drawn) {
       const before = drawn === undefined || still() ? undefined : snapshot(main);
@@ -268,6 +282,30 @@ export const mountSystem = (view, { pollMs = 3000 } = {}) => {
         animate(main, before);
       }
     }
+  };
+  const read = async () => {
+    const answer = await fetch('/api/system');
+    const body = await answer.json();
+    if (!answer.ok) {
+      throw new Error(body.error ?? `the system view answered ${answer.status}`);
+    }
+    return body;
+  };
+  const load = async () => {
+    const body = await read();
+    // The stream may have drawn something newer while this read was out.
+    if (drawn === undefined) {
+      draw(body);
+    }
+  };
+  const follow = () => {
+    const changes = new EventSource('/api/system/stream');
+    changes.addEventListener('message', event => draw(JSON.parse(event.data)));
+    changes.addEventListener('error', () => {
+      if (changes.readyState === EventSource.CLOSED) {
+        setTimeout(follow, RETRY_MS);
+      }
+    });
   };
   main.addEventListener('click', async event => {
     const button = event.target.closest('button.start-train');
@@ -283,11 +321,14 @@ export const mountSystem = (view, { pollMs = 3000 } = {}) => {
       button.after(Object.assign(document.createElement('p'), { className: 'why', textContent: `Couldn't ask: ${why}` }));
       return;
     }
-    await load().catch(error => show(error.message));
+    await read()
+      .then(draw)
+      .catch(error => show(error.message));
   });
-  const poll = () =>
-    load()
-      .catch(error => show(error.message))
-      .finally(() => setTimeout(poll, pollMs));
-  poll();
+  load().catch(error => {
+    if (drawn === undefined) {
+      show(error.message);
+    }
+  });
+  follow();
 };
