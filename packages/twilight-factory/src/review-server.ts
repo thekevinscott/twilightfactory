@@ -31,7 +31,7 @@ const urlHost = (host: unknown) => {
 };
 
 // The pane's tabs are one page, which reads its tab, and the files tab its path, from the URL (#2182).
-const TAB_PAGE = /^\/(?:mod\/?|system\/?|files(?:\/.*)?)$/;
+const TAB_PAGE = /^\/(?:mod\/?|system\/?|analytics\/?|files(?:\/.*)?)$/;
 
 const filesPage: Plugin = {
   name: 'tf-files-page',

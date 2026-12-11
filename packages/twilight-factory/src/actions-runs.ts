@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type * as gh from 'twilight-gh';
+import * as gh from 'twilight-gh';
 
 // Every Actions run gh hears of, one file each for dirsql's runs tables (#2688). Derived from GitHub, so ignored by git.
 export const RUNS_DIR = path.join('.tf', 'runs');
@@ -46,9 +47,55 @@ const writer = (cwd: string, onWritten: () => void) => {
   };
 };
 
+const RETRY_MS = 10 * 60_000;
+
+// Once per start, the failing tests of failed runs that ended before tf saw them, skipping any whose jobs are on disk
+// (#2913). After an error it starts over, after the rate limit's reset or ten minutes.
+const backfill = (github: ReturnType<typeof gh.client>, repo: string, cwd: string, write: (run: gh.ActionsRun) => void) => {
+  let stopped = false;
+  let retry: NodeJS.Timeout | undefined;
+  const known = (id: number) => {
+    try {
+      return (JSON.parse(readFileSync(path.join(cwd, RUNS_DIR, `${id}.json`), 'utf8')) as gh.ActionsRun).jobs !== undefined;
+    } catch {
+      return false;
+    }
+  };
+  const fill = async () => {
+    for await (const run of gh.pastFailedRuns(github, repo, known)) {
+      if (stopped) {
+        return;
+      }
+      write(run);
+    }
+  };
+  const start = () =>
+    void fill().catch((error: unknown) => {
+      if (!stopped) {
+        retry = setTimeout(start, gh.isRateLimit(error) ? Math.max(0, error.reset.getTime() - Date.now()) : RETRY_MS);
+      }
+    });
+  start();
+  return () => {
+    stopped = true;
+    clearTimeout(retry);
+  };
+};
+
 // On the runs list's GH, which `tf test` shares. A failed read is tried again on the next poll, and a failed write on
 // the run's next change.
-export const syncRuns = (events: Pick<gh.GH, 'on'>, cwd: string, onWritten: () => void = () => undefined) => {
+export const syncRuns = (
+  events: Pick<gh.GH, 'on'>,
+  github: ReturnType<typeof gh.client>,
+  repo: string,
+  cwd: string,
+  onWritten: () => void = () => undefined,
+) => {
   const write = writer(cwd, onWritten);
-  return events.on('runs.run', ({ data }) => write(data));
+  const off = events.on('runs.run', ({ data }) => write(data));
+  const offBackfill = backfill(github, repo, cwd, write);
+  return () => {
+    off();
+    offBackfill();
+  };
 };

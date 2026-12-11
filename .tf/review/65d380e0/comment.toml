@@ -1,0 +1,14 @@
+target = "file"
+commit = "0c3ecee8"
+file = "packages/twilight-factory/src/train-ask.ts"
+line = 1
+column = 1
+level = 0
+comment = """
+Changed: Asking for a train from the system tab now also records which pull requests were picked, and the next train takes only those.
+Why: Dropping picked pull requests on the new-train zone should start a train with just them (#2872).
+Risk: It adds to stored state: the existing train-now ask file gains a line of pull request numbers. With no train in flight, tf builds the regular train from every waiting pull request and the picks are ignored.
+Check: That a drop while a train runs starts a train with only the dropped pull requests.
+"""
+source = "issue #2872"
+created = 2026-12-11T01:28:57Z

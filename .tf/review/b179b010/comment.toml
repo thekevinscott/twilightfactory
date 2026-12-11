@@ -1,0 +1,14 @@
+target = "file"
+commit = "139a99955"
+file = "tests/specs/oversight/review/review-card-header-labels.test.ts"
+line = 96
+column = 1
+level = 2
+comment = """
+Changed: Two card specs now look for the level's meaning in the card's folded details instead of its header line.
+Why: #2924 asks to move what Kevin doesn't need to make the call off the first screen, and he named that label as not fitting the flag.
+Risk: It changes existing spec assertions from #2588. The meaning is still checked, only where it shows.
+Check: Nothing, for the record.
+"""
+source = "issue #2924"
+created = 2026-12-11T01:59:57Z

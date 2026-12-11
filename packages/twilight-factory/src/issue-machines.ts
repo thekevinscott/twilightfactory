@@ -287,7 +287,7 @@ export const issueMachines = ({
 
   const stops = [
     // Not an issue's, but it lives as long as the issue machines do, beside #2659's issues (#2688).
-    syncRuns(runs, cwd, ran),
+    syncRuns(runs, github, repo, cwd, ran),
     issueFiles(events, cwd, onError, { github, repo }),
     events.on('issues', ({ type, data }) => {
       const entry = track(data.number);
