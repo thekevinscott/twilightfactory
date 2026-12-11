@@ -1,0 +1,14 @@
+target = "file"
+commit = "cae8b9df"
+file = "tests/specs/agent-lifecycle/tf-mod-start-agent-pr.test.ts"
+line = 41
+column = 1
+level = 3
+comment = """
+Changed: Nothing. The failure of tf-mod-start-agent-pr on main's run 48790785686 is left undiagnosed.
+Why: The screen dump shows only Claude Code's banner and a prompt holding `a`, so the a key most likely reached the prompt as well as the pane on a loaded runner. The pane's a key already decides with no waiting, the spec passes locally, and the trains after this commit landed with the same code (#3305).
+Risk: If the key handler still runs past Claude Code's 50 ms under load, keys can leak to the prompt in real use too, and this spec will fail again.
+Check: Whether this spec fails another run on main; a full screen dump would tell a leaked key from a missing pane.
+"""
+source = "issue #3305"
+created = 2026-12-11T13:54:16Z

@@ -32,12 +32,19 @@ test('d on a row where tf asked Kevin sends the session a prompt to explain the 
   await expectTerminal(term.getByText(/#90 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
-  // Down until the ring reaches #90, wherever the pane sorts it.
+  // Down until the ring reaches #90, wherever the pane sorts it. One Down at a time: on a loaded runner a second Down
+  // sent before the first moved the ring went past #90, off the list's last row and onto the prompt (#3305).
+  const ringedRows = () => Array.from({ length: 40 }, (_, row) => ringedText(term, row)).join('\n');
+  let pressedAt: string | undefined;
   const reaches90 = () => {
     if (holdsFocus(term, '#90 Open since last week')()) {
       return true;
     }
-    term.write('\x1b[B');
+    const ringed = ringedRows();
+    if (ringed.trim() !== '' && ringed !== pressedAt) {
+      pressedAt = ringed;
+      term.write('\x1b[B');
+    }
     return false;
   };
   await expect.poll(reaches90, { interval: 300 }).toBe(true);

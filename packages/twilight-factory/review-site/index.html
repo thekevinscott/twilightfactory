@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="./system-machines.css" />
     <link rel="stylesheet" href="./analytics.css" />
     <link rel="stylesheet" href="./countdown.css" />
+    <link rel="stylesheet" href="./place-in-line.css" />
   </head>
   <body>
     <header class="status-bar"></header>
@@ -60,9 +61,11 @@
     <script type="module">
       import { mountChat } from './chat.js';
       import { mountTabs } from './tabs.js';
+      import { mountWebmcp } from './webmcp.js';
 
       mountChat(document.querySelector('.chat'));
       mountTabs();
+      mountWebmcp();
     </script>
   </body>
 </html>
