@@ -217,6 +217,7 @@ export type { Issue, IssueComment, LabeledIssue } from './issue-watchers.js';
 export type { PullRequestHead } from './pull-request-head-watchers.js';
 export type { SubIssueChange } from './sub-issues.js';
 export * from './train-rules.js';
+export type { Ruleset, RulesetRule } from './rulesets.js';
 export type { PullRequestRecord, PullRequestRecordComment } from './pull-request-records.js';
 export type { MergeState, MergeStates } from './merge-state-watcher.js';
 export type { Release } from './release-watcher.js';
