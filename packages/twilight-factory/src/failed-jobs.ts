@@ -1,5 +1,6 @@
 import * as gh from 'twilight-gh';
 import type { GitHub } from './implementors/action.js';
+import { storedJobLogs } from './job-logs.js';
 import { runAnnotations } from './run-annotations.js';
 
 // A code block, so Markdown leaves the `>` in each test's name alone.
@@ -15,12 +16,12 @@ const jobLines = (jobs: gh.FailedJob[], annotated: Map<string, string[]>) =>
     );
   });
 
-// A failed lookup only costs the job list: the run's URL still points at its logs. The annotations come from tf's copy
-// of the run in the checkout `cwd` (#3394); without one, the jobs go without them.
-export const failedJobsSection = async (github: GitHub, repo: string, runId: number, cwd?: string): Promise<string[]> => {
+// A failed lookup only costs the job list: the run's URL still points at its logs. `cwd` is the checkout with the store,
+// which holds both the jobs' logs and their annotations (#3394).
+export const failedJobsSection = async (cwd: string, github: GitHub, repo: string, runId: number): Promise<string[]> => {
   const [jobs, annotated] = await Promise.all([
-    gh.failedJobs(github, repo, runId).catch(() => []),
-    cwd === undefined ? new Map<string, string[]>() : runAnnotations(cwd, runId).catch(() => new Map<string, string[]>()),
+    gh.failedJobs(github, repo, runId, storedJobLogs(cwd, github, repo)).catch(() => []),
+    runAnnotations(cwd, runId).catch(() => new Map<string, string[]>()),
   ]);
   return jobs.length > 0 ? ['Failed jobs:', ...jobLines(jobs, annotated)] : [];
 };

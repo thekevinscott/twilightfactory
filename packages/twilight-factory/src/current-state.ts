@@ -232,7 +232,7 @@ export const currentState = async (
   inputs: MainInputs,
   skipped?: (reason: string) => void,
   drawn?: (state: MainState & { run: gh.Run | null }) => void,
-  cwd?: string,
+  cwd = process.cwd(),
 ): Promise<MainState & { run: gh.Run | null }> => {
   const { github, repo } = inputs;
   // Read on every refresh so a broken app config shows in the status rather than falling back to the user.
@@ -244,6 +244,6 @@ export const currentState = async (
     drawn?.({ ...shown, run });
     return inputs.runListed(run?.id, LISTED_WAIT);
   };
-  await systemImplementor({ github, dispatcher: gh.dispatchClient(token, app), repo, cwd, head, lastRun: run, failed, skipped, listed })[state]();
+  await systemImplementor({ cwd, github, dispatcher: gh.dispatchClient(token, app), repo, head, lastRun: run, failed, skipped, listed })[state]();
   return { ...shown, run };
 };
