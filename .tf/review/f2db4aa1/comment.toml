@@ -1,0 +1,14 @@
+target = "file"
+commit = "c38aa722d"
+file = "packages/twilight-factory/review-site/pane-board.js"
+line = 12
+column = 3
+level = 2
+comment = """
+Changed: The board's Waiting column is now called Queued.
+Why: You weren't sure of its name (#2879). It holds issues blocked by another and issues waiting for an agent, and Queued fits both; Blocked would be wrong for the second kind.
+Risk: A guess made without you. The issue graph's own Waiting column keeps its name, so the two views now differ.
+Check: That Queued reads right on the board, and whether the graph should follow.
+"""
+source = "issue #2879"
+created = 2026-12-11T01:29:43Z

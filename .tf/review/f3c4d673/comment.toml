@@ -1,0 +1,14 @@
+target = "file"
+commit = "368ec94be"
+file = "packages/twilight-factory/src/actions-runs.ts"
+line = 1
+column = 1
+level = 3
+comment = """
+Changed: On its first start tf lists every Actions run, then reads the jobs and failing tests of each finished one, oldest first. Until that is done, new runs wait to be written. Later starts list only runs newer than the copy, or back to the oldest run on disk that had not finished.
+Why: #2707 wants every run on disk, read once and only forward from there.
+Risk: The first fill costs one or more GitHub reads per run, paced by the shared rate limit, so on a repository with thousands of runs it takes hours and uses much of the hourly limit. A run that never finishes makes every start list back to it. The runs list read is filed under audit #1392 in tests/request-paths.ts.
+Check: That tf's other work doesn't slow down while the first fill runs.
+"""
+source = "issue #2707"
+created = 2026-12-11T05:10:39Z
