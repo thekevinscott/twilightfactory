@@ -1,4 +1,5 @@
 import { escapeHtml } from '/html.js';
+import { colour, filedLabel, filedSeries, localTime } from './analytics-filed.js';
 import { machinesView } from './system-machines.js';
 import { followSystem, readSystem } from './system-stream.js';
 
@@ -70,10 +71,24 @@ const ZOOMS = {
 };
 const ORDER = Object.keys(ZOOMS);
 
+const total = values => values.reduce((all, value) => all + value, 0);
+
+const median = values => {
+  if (values.length === 0) {
+    return 0;
+  }
+  const sorted = values.toSorted((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return Math.round(sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2);
+};
+
+// Each metric's value for an event, null when it has none, and how a bucket combines them. Lead is the minutes from an
+// issue opening to its merge, so a bucket shows their median (#3210).
 const METRICS = [
-  ['merges', () => 1],
-  ['issues', event => (event.issue ? 1 : 0)],
-  ['lines', event => event.lines],
+  ['merges', () => 1, total],
+  ['issues', event => (event.issue ? 1 : 0), total],
+  ['lines', event => event.lines, total],
+  ['lead', event => event.leadMinutes ?? null, median],
 ];
 
 const buckets = (zoom, now) => {
@@ -94,12 +109,6 @@ const chartJs = () => {
   return loaded;
 };
 
-const pad = value => String(value).padStart(2, '0');
-const localDay = at => `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
-const localTime = start => {
-  const at = new Date(start);
-  return `${localDay(at)} ${pad(at.getHours())}:${pad(at.getMinutes())}`;
-};
 const TICKS = {
   minute: at => localTime(at).slice(11),
   hour: at => localTime(at).slice(5),
@@ -107,56 +116,35 @@ const TICKS = {
   week: at => localTime(at).slice(5, 10),
 };
 
-const sums = (value, events, starts) => {
-  const totals = starts.map(() => 0);
+const sums = (value, combine, events, starts) => {
+  const values = starts.map(() => []);
   for (const event of events) {
     const at = Date.parse(event.at);
     const index = starts.findLastIndex(start => start <= at);
-    if (index >= 0) {
-      totals[index] += value(event);
+    const own = value(event);
+    if (index >= 0 && own !== null) {
+      values[index].push(own);
     }
   }
-  return totals;
+  return values.map(combine);
 };
 
 // The canvas names the buckets that hold something, for a reader without the picture.
-const label = (name, zoom, totals, starts) => {
+const canvasLabel = (name, zoom, totals, starts) => {
   const points = totals.flatMap((sum, index) => (sum === 0 ? [] : [`${localTime(starts[index])} ${sum}`]));
   return `${name} per ${zoom}: ${points.length > 0 ? points.join(', ') : 'none'}`;
 };
 
 const series = (events, zoom, now) => {
   const starts = buckets(zoom, now);
-  return { starts, metrics: METRICS.map(([name, value]) => ({ name, totals: sums(value, events ?? [], starts) })) };
+  return { starts, metrics: METRICS.map(([name, value, combine]) => ({ name, totals: sums(value, combine, events ?? [], starts) })) };
 };
-
-// Issues filed per bucket, counted for each source that filed them (#3246).
-const filedSeries = (filed, starts) => {
-  const sources = [...new Set(filed.map(({ source }) => source))].sort();
-  const counts = sources.map(() => starts.map(() => 0));
-  for (const { at, source } of filed) {
-    const index = starts.findLastIndex(start => start <= Date.parse(at));
-    if (index >= 0) {
-      counts[sources.indexOf(source)][index] += 1;
-    }
-  }
-  return sources.map((source, index) => ({ source, totals: counts[index] }));
-};
-
-const filedLabel = (zoom, bySource, starts) => {
-  const points = starts.flatMap((start, index) =>
-    bySource.flatMap(({ source, totals }) => (totals[index] === 0 ? [] : [`${localTime(start)} ${source} ${totals[index]}`])),
-  );
-  return `filed per ${zoom}: ${points.length > 0 ? points.join(', ') : 'none'}`;
-};
-
-const colour = (index, count) => `hsl(${Math.round((360 * index) / Math.max(1, count))} 60% 55%)`;
 
 const charts = (events, filed, zoom, now) => {
   const { starts, metrics } = series(events, zoom, now);
   const buttons = ORDER.map(name => `<button type="button" data-zoom="${name}"${name === zoom ? ' aria-pressed="true"' : ''}>${name}</button>`).join('');
   const figure = ({ name, totals }) =>
-    `<figure data-metric="${name}"><figcaption>${name}</figcaption><div class="plot"><canvas role="img" aria-label="${escapeHtml(label(name, zoom, totals, starts))}"></canvas></div></figure>`;
+    `<figure data-metric="${name}"><figcaption>${name}</figcaption><div class="plot"><canvas role="img" aria-label="${escapeHtml(canvasLabel(name, zoom, totals, starts))}"></canvas></div></figure>`;
   const filedFigure = `<figure data-chart="filed"><figcaption>filed</figcaption><div class="plot"><canvas role="img" aria-label="${escapeHtml(filedLabel(zoom, filedSeries(filed ?? [], starts), starts))}"></canvas></div></figure>`;
   return `<div class="zoom">${buttons}</div>${metrics.map(figure).join('')}${filedFigure}`;
 };
