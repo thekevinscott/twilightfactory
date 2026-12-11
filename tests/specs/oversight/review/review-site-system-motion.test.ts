@@ -83,9 +83,13 @@ const openSystem = async (first: System) => {
   onTestFinished(() => page.close());
   const served = { answer: first };
   await page.route('**/api/system*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(served.answer) }));
-  // The page follows the loop's stream rather than polling (#2536); each reconnect gets what the loop serves now.
-  await page.route('**/api/system/stream', route =>
-    route.fulfill({ status: 200, contentType: 'text/event-stream', body: `retry: ${STREAM_RETRY_MS}\ndata: ${JSON.stringify(served.answer)}\n\n` }),
+  // The page follows the loop's one stream, `/api/machines`, rather than polling (#2536, #2701); each reconnect gets what the loop serves now.
+  await page.route('**/api/machines', route =>
+    route.fulfill({
+      status: 200,
+      contentType: 'text/event-stream',
+      body: `retry: ${STREAM_RETRY_MS}\ndata: ${JSON.stringify({ machines: [], system: served.answer })}\n\n`,
+    }),
   );
   await page.goto(new URL('/system/', url).href);
   await page.locator('section.lane[data-branch="train"]').waitFor({ timeout: WAIT_MS });
