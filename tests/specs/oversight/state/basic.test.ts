@@ -4,12 +4,13 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { test } from 'curtaincall/vitest';
+import { test, type TerminalFactory } from 'curtaincall/vitest';
 import { expect } from 'vitest';
+import type { Terminal } from 'curtaincall';
 
-const statusLine = term => term.getViewableBuffer()[0].join('');
+const statusLine = (term: Terminal) => term.getViewableBuffer()[0].join('');
 
-const shows = async (terminal, fixture: string, status: RegExp, env: Record<string, string> = { GH_TOKEN: 'gho_footer' }) =>
+const shows = async (terminal: TerminalFactory, fixture: string, status: RegExp, env: Record<string, string> = { GH_TOKEN: 'gho_footer' }) =>
   waitForStatus((await startTf(terminal, { fixture, env })).term, status);
 
 /** A repository with tests due and no run yet shows a blue dot and "tests due". */

@@ -48,7 +48,7 @@ test("With tf's loop running, the review server answers /api/reviews without ope
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
   const hooks = hookLog();
-  const url = await serve(cwd, { ...env, PATH: `${hooks.bin}:${env.PATH}` });
+  const url = await serve(cwd, { ...env, PATH: `${hooks.bin}:${process.env.PATH}` });
 
   const rows = (await (await fetch(`${url}api/reviews`)).json()) as { hash: string }[];
   expect(rows.map(({ hash }) => hash)).toEqual(['eeee']);
