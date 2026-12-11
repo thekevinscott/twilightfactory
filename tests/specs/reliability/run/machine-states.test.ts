@@ -71,7 +71,7 @@ test("tf's loop streams every machine's state and inputs over /api/machines", as
   const cwd = gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('chat-context/repo', log), GH_TOKEN: 'gho_machine_states' });
+  const env = startLoop(cwd, { ...process.env, ...proxyEnv('machine-states/repo', log), GH_TOKEN: 'gho_machine_states' });
   const site = (await serve(cwd, env)).replace(/k\/[0-9a-f]+\/$/, '');
 
   const { type, first, last } = await followUntil(
