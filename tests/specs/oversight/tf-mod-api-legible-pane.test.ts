@@ -8,9 +8,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
-import { expect, vi } from 'vitest';
-import { claudeVersion, startClaude } from '../../claude-code.ts';
+import { expect, test, vi } from 'vitest';
+import { claudeSession, claudeVersion, startClaude } from '../../claude-code.ts';
 
 const COLS = 200;
 
@@ -55,14 +54,14 @@ process.stdout.write(JSON.stringify({ state, settings: {}, agents: ${JSON.string
 
 type Term = ReturnType<typeof startClaude>;
 
-const start = async (terminal: Parameters<typeof startClaude>[0]) => {
+const session = claudeSession(async terminal => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
   const term = startClaude(terminal, { mod: tfAnswering(), env, cols: COLS, cwd: gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('#7 Legible pane')).toBeVisible({ timeout: 15_000 });
   return term;
-};
+});
 
 // The whole text of the row a match sits on.
 const rowOf = (term: Term, text: string | RegExp) => {
@@ -83,8 +82,8 @@ const statusText = (term: Term) => {
  * The mod adds no warnings of its own, such as a stale age it works out itself, so an agent reading the API sees what
  * Kevin sees (#1281).
  */
-test("The status row's stale age and read-only come from the API's warnings, and nothing else", async ({ terminal }) => {
-  const term = await start(terminal);
+test("The status row's stale age and read-only come from the API's warnings, and nothing else", async () => {
+  const term = session();
   const warnings = [READ_ONLY, ...response.warnings];
   const expected = [response.main.label, ...warnings.map(({ text }) => `⚠ ${text}`)].join(' · ');
   await expect.poll(() => statusText(term), { timeout: 15_000 }).toBe(expected);
@@ -94,8 +93,8 @@ test("The status row's stale age and read-only come from the API's warnings, and
  * The fixture's status says tests failed while its old icon says merging, so a row drawn from the icon would show the
  * wrong state (#1281).
  */
-test("An issue row's glyph follows the API's named status, not its icon", async ({ terminal }) => {
-  const term = await start(terminal);
+test("An issue row's glyph follows the API's named status, not its icon", async () => {
+  const term = session();
   const row = rowOf(term, '#7 Legible pane');
   expect(row).toContain('❌');
   expect(row).not.toContain('🚀');
@@ -140,8 +139,8 @@ const walk = async (term: Term, key: () => string, check: () => boolean) => {
 /**
  * Scheduled agents and their next fire times come from tf's API, not from the mod reading their crons itself (#1281).
  */
-test("The robot popover lists each agent's name and next fire as `tf pane --json` gives them", async ({ terminal }) => {
-  const term = await start(terminal);
+test("The robot popover lists each agent's name and next fire as `tf pane --json` gives them", async () => {
+  const term = session();
   // ctrl+x tab rings a cell, the issue's or one on the status row; walk from it to the robot button.
   term.write('\x18');
   term.write('\t');
@@ -155,4 +154,10 @@ test("The robot popover lists each agent's name and next fire as `tf pane --json
     const fire = `${next.slice(0, 10)} ${next.slice(11, 16)} UTC`;
     await expectTerminal(term.getByText(new RegExp(`${name} +${fire}`))).toBeVisible({ timeout: 15_000 });
   }
+  // Esc closes the popover onto the robot button, and Esc again hands the keys back to the prompt.
+  term.write('\x1b');
+  await expectTerminal(term.getByText('Esc close')).notToBeVisible({ timeout: 15_000 });
+  await until(ringHolds(term, /^🤖\s*$/));
+  term.write('\x1b');
+  await until(() => !ringHolds(term, /^🤖\s*$/)());
 }, 60_000);
