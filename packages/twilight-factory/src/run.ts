@@ -222,11 +222,19 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
     analytics: async () => {
       // Four weeks of merges at their own minute, so the charts zoom out to weeks; the table keeps its week (#3214).
       const { throughput, daysAgo } = await import('./throughput.js');
-      const { days, merges, tokens } = await throughput(cwd, daysAgo(27), daysAgo(6));
+      const filed = async () => (await import('./filed.js')).issuesFiled(cwd, `${daysAgo(27)}T00:00:00Z`);
+      const [{ days, merges, tokens }, issues] = await Promise.all([
+        throughput(cwd, daysAgo(27), daysAgo(6)),
+        filed().catch((error: unknown) => {
+          onError(error);
+          return [];
+        }),
+      ]);
       return {
         throughput: days.filter(({ day }) => day >= daysAgo(6)),
         events: merges.map(({ at, lines, issue }) => ({ at, lines, issue })),
         tokens,
+        filed: issues,
       };
     },
     systemChanges: onRan,
