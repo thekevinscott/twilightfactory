@@ -1,0 +1,11 @@
+target = "pr"
+commit = "7f434971"
+level = 0
+comment = """
+Changed: tf now keeps a copy of every pull request, open, closed and merged, in .twilightfactory/pull-requests/<number>.json, with its branches, head commit, merge, the issues it closes and its comments, and dirsql reads them as the pull_requests, pull_request_fixes and pull_request_comments tables.
+Why: Kevin asked for all pull requests synced to disk and queryable with dirsql, back-filled once and then fetched only going forward (#2694).
+Risk: This is stored state, which AGENTS.md avoids. No machine reads it, so a stale or deleted file changes nothing, but a partial copy is possible: tf only re-reads a pull request when GitHub reports it opened, edited, closed, reviewed or pushed to, and never re-reads old ones.
+Check: That the first back-fill on this repo finishes, about 55 GraphQL pages, and that the tables join with issues and runs the way you want.
+"""
+source = "issue #2694"
+created = 2026-12-10T20:00:57Z
