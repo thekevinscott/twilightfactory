@@ -89,7 +89,7 @@ const openBoard = async () => {
   const pane = page.locator('section.pane[aria-label="tf"] .mod-pane');
   await pane.locator('.issue-row[data-number="9"]').waitFor({ timeout: WAIT_MS });
   await pane.locator('button[data-layout="board"]').click();
-  await pane.locator('.board-card[data-card="6"]').waitFor({ timeout: WAIT_MS });
+  await pane.locator('.board-column[data-column="train"] .board-card[data-card="6"]').waitFor({ timeout: WAIT_MS });
   return pane;
 };
 
