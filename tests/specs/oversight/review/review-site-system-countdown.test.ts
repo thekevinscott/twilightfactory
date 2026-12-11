@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { RECORDS_OPERATION, recordsFromDetails } from '../../../pull-request-records.ts';
 
 const WAIT_MS = 20_000;
 const REPO = 'thekevinscott/twilightfactory';
@@ -94,10 +95,11 @@ const setUp = () => {
   const titles: Record<number, string> = { 11: 'Ride the train', 13: 'Wait for the next train', 14: 'Conflict with main' };
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-countdown-fixture-'));
   const repo = `repos/${REPO}`;
-  write(dir, `${repo}/pulls.json`, [
+  const pulls = [
     ...Object.entries(titles).map(([number, title]) => pull(Number(number), title, `issue-${number}`, heads[Number(number)] ?? '')),
     pull(20, 'Train', 'train', train),
-  ]);
+  ];
+  write(dir, `${repo}/pulls.json`, pulls);
   const details = Object.fromEntries(
     [...Object.entries(titles), ['20', 'Train']].map(([number, title]) => [
       `pr${number}`,
@@ -111,6 +113,8 @@ const setUp = () => {
     ]),
   );
   write(dir, 'graphql#PullRequestDetails.json', { data: { repository: details } });
+  // The system tab reads them from tf's store, which this query fills (#3390).
+  write(dir, `${RECORDS_OPERATION}.json`, recordsFromDetails(REPO, pulls, details));
   write(dir, `${repo}/actions/workflows/train-tests.yml/runs?head_sha=${train}.json`, {
     total_count: 1,
     workflow_runs: [

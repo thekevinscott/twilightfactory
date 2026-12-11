@@ -84,6 +84,9 @@ describe('Dragging queued pull requests onto the trains on the system tab', () =
     await expect.poll(() => page.locator('section.apart li.cell').count(), { timeout: WAIT_MS }).toBe(3);
     await expect.poll(() => loop.ticks(), { timeout: WAIT_MS }).toBeGreaterThanOrEqual(2);
     expect(opened(loop.sent())).toEqual([]);
+    // The tab draws from its own stream, which can trail the loop's ticks: picking starts once the queue it acts on is
+    // drawn, each circle pickable and showing its clock, so no later view moves them under the pointer (#3467).
+    await expect.poll(() => page.locator('section.apart li.cell[data-waiting] .countdown').count(), { timeout: WAIT_MS }).toBe(3);
 
     const apart = await boxOf(page.locator('section.apart ul.riders'));
     await page.mouse.move(apart.x - 12, apart.y - 6);
