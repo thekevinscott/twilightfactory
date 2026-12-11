@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import * as gh from 'twilight-gh';
@@ -64,9 +65,9 @@ const files = (github: GitHub, repo: string, dir: string) => {
 };
 
 // On the runs list's GH, which `tf test` shares. Each start first lists the runs newer than the copy, every run on the
-// first, and writes them oldest first, so a stop mid-way leaves no gap. The watch's runs wait until then. After an error
-// it starts over, after the rate limit's reset or ten minutes. Failures stay quiet: the copy is for queries, and nothing
-// in tf waits on it.
+// first, and writes them oldest first, so a stop mid-way leaves no gap. The watch's runs wait until then. Then it reads
+// the failed runs that ended before tf saw them. After an error each step starts over, after the rate limit's reset or
+// ten minutes. Failures stay quiet: the copy is for queries, and nothing in tf waits on it.
 export const syncRuns = (events: Pick<gh.GH, 'on'>, github: GitHub, repo: string, cwd: string) => {
   const dir = path.join(cwd, RUNS_DIR);
   const { put, putQuietly } = files(github, repo, dir);
@@ -107,24 +108,40 @@ export const syncRuns = (events: Pick<gh.GH, 'on'>, github: GitHub, repo: string
       await put(run);
     }
   };
+  const later = (again: () => void) => (error: unknown) => {
+    if (!stopped) {
+      retry = setTimeout(again, gh.isRateLimit(error) ? Math.max(0, error.reset.getTime() - Date.now()) : RETRY_MS);
+    }
+  };
+  // Failed runs older than the copy's first listing, which a later start's listing never reaches (#2913).
+  const pastFailed = async () => {
+    const known = (id: number) => {
+      try {
+        return (JSON.parse(readFileSync(path.join(dir, `${id}.json`), 'utf8')) as gh.ActionsRun).jobs !== undefined;
+      } catch {
+        return false;
+      }
+    };
+    for await (const run of gh.pastFailedRuns(github, repo, known)) {
+      if (stopped) {
+        return;
+      }
+      await put(run);
+    }
+  };
+  const fillPast = () => void pastFailed().catch(later(fillPast));
   const start = () =>
-    void backfill().then(
-      () => {
-        if (stopped) {
-          return;
-        }
-        const waiting = [...(held?.values() ?? [])].toSorted((a, b) => a.id - b.id);
-        held = undefined;
-        for (const run of waiting) {
-          live(run);
-        }
-      },
-      (error: unknown) => {
-        if (!stopped) {
-          retry = setTimeout(start, gh.isRateLimit(error) ? Math.max(0, error.reset.getTime() - Date.now()) : RETRY_MS);
-        }
-      },
-    );
+    void backfill().then(() => {
+      if (stopped) {
+        return;
+      }
+      const waiting = [...(held?.values() ?? [])].toSorted((a, b) => a.id - b.id);
+      held = undefined;
+      for (const run of waiting) {
+        live(run);
+      }
+      fillPast();
+    }, later(start));
   const off = events.on('runs.run', ({ data }) => live(data));
   start();
   return () => {

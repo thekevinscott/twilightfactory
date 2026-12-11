@@ -115,7 +115,7 @@
     gap: 1rem;
     padding-block: 0.4rem;
     padding-inline: 1rem;
-    border-block-end: 1px dashed var(--rule);
+    border-block-start: 1px dashed var(--rule);
     font-family: var(--mono);
     font-size: 0.8rem;
   }
