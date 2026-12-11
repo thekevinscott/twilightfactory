@@ -93,9 +93,9 @@ export const registerStateCommands = (program: Command) => {
     .description("cut the release the release button offers, at main's head <sha>")
     .argument('<sha>', "main's head, as `tf state --json` offers it")
     .action(async (sha: string) => {
-      const { cutRelease } = await import('./state.js');
+      const [{ loopSnapshot }, { cutOffered }] = await Promise.all([import('./loop-asks.js'), import('./state.js')]);
       try {
-        process.stdout.write(`${await cutRelease(process.cwd(), sha)}\n`);
+        process.stdout.write(`${await cutOffered(process.cwd(), sha, (await loopSnapshot(process.cwd())).release)}\n`);
       } catch (error) {
         process.stderr.write(`tf: couldn't release: ${error instanceof Error ? error.message : String(error)}\n`);
         process.exitCode = 1;

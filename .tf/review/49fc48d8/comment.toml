@@ -1,0 +1,14 @@
+target = "file"
+commit = "bb73bd36a"
+file = "packages/twilight-factory/mod/hooks/pane.ts"
+line = 181
+column = 3
+level = 3
+comment = """
+Changed: When j, k or an arrow moves the ring onto a row scrolled out of view, tf asks for the redraw again 50 ms later if it has not happened yet.
+Why: On a loaded runner the scroll spec's last Down left the ring one row short (#3487); the redraw asked from a late key hook is cut off with it, as a late focus is (#2946, #3485).
+Risk: The cause is inferred from those issues and not reproduced here. If it is wrong, the spec stays flaky, and a slow render can cost one extra redraw.
+Check: That tf-mod-pane-scroll stops failing on trains.
+"""
+source = "issue #3487"
+created = 2026-12-11T19:18:58Z
