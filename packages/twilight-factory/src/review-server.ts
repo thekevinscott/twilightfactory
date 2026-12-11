@@ -207,10 +207,6 @@ export const reviewServer = async (checkout: string) => {
       // The files tab's VS Code, built ahead, so the dev server doesn't bundle it on the first click (#2215).
       publicDir: PUBLIC,
       tsconfig: 'tsconfig.json',
-      // One folder of prebuilt libraries per NODE_ENV, the one build setting that differs between servers: a server
-      // under another NODE_ENV deleted the shared folder under running pages (#3454). Servers that agree share a warm
-      // one, so a new server's first page doesn't wait on a fresh build.
-      cacheDir: path.join(SITE, '..', 'node_modules', '.vite', `review-${(process.env.NODE_ENV || 'development').replace(/\W/g, '_')}`),
       logLevel: 'silent',
       clearScreen: false,
       // The page fades a closed row for as long as the mod does, which the same settings shorten in specs (#3051).
