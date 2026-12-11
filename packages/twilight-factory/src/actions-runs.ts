@@ -61,8 +61,18 @@ const files = (github: GitHub, repo: string, dir: string, onNew: (run: gh.Action
     return { ...run, jobs: await gh.runJobDetails(github, repo, run.id) };
   };
   return {
-    // A failed jobs read throws, so the back-fill stops below it and starts there again.
     put: async (run: gh.ActionsRun) => write(await withJobs(run)),
+    // A failed jobs read leaves the run without jobs, so the next start lists it again. The rate limit stops the
+    // back-fill instead, so it waits for the reset.
+    putListed: async (run: gh.ActionsRun) =>
+      write(
+        await withJobs(run).catch((error: unknown) => {
+          if (gh.isRateLimit(error)) {
+            throw error;
+          }
+          return run;
+        }),
+      ),
     // A failed jobs read leaves the run without jobs, so the next start lists it again.
     putQuietly: async (run: gh.ActionsRun) => write(await withJobs(run).catch(() => run)).catch(() => undefined),
   };
@@ -81,7 +91,7 @@ export const syncRuns = (
   onNew: (run: gh.ActionsRun) => Promise<void> = async () => undefined,
 ) => {
   const dir = path.join(cwd, RUNS_DIR);
-  const { put, putQuietly } = files(github, repo, dir, onNew);
+  const { put, putListed, putQuietly } = files(github, repo, dir, onNew);
   let stopped = false;
   let retry: NodeJS.Timeout | undefined;
   let held: Map<number, gh.ActionsRun> | undefined = new Map();
@@ -116,7 +126,7 @@ export const syncRuns = (
       if (stopped) {
         return;
       }
-      await put(run);
+      await putListed(run);
     }
   };
   const later = (again: () => void) => (error: unknown) => {
