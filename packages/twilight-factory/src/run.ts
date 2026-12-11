@@ -218,10 +218,11 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       // Four weeks of merges at their own minute, so the charts zoom out to weeks; the table keeps its week (#3214).
       const day = (back: number) => new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
       const [{ throughput }, { issueOpenings }] = await Promise.all([import('./throughput.js'), import('./issue-files.js')]);
-      const { days, merges } = await throughput(cwd, day(27), await issueOpenings(cwd).catch(() => ({})));
+      const { days, merges, tokens } = await throughput(cwd, day(27), await issueOpenings(cwd).catch(() => ({})), day(6));
       return {
         throughput: days.filter(({ day: date }) => date >= day(6)),
         events: merges.map(({ at, lines, issue, leadMinutes }) => ({ at, lines, issue, leadMinutes })),
+        tokens,
       };
     },
     openings: async () => ({ openings: await (await import('./issue-files.js')).issueOpenings(cwd) }),
