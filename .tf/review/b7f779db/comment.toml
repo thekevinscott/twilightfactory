@@ -1,0 +1,11 @@
+target = "pr"
+commit = "0e6451598"
+level = 3
+comment = """
+Changed: Nothing in this pull request's code. It rides the next train after only a merge of main.
+Why: Its one-rider train failed four specs (the loop's port through a refresh, a pane nesting page wait, two status-menu waits), none of which touch the bug counts this pull request adds. All three files passed on Actions at the merged head (run 48791303994).
+Risk: If one of these is a real slow-down this change causes, it would show again on the next train and be blamed here again.
+Check: That loop-restart, pane-blocked-nesting and tf-mod-status-menu stop failing trains; they look flaky under load.
+"""
+source = "pr #3229"
+created = 2026-12-11T13:24:28Z
