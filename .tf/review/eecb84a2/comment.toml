@@ -1,0 +1,14 @@
+target = "file"
+commit = "9af9a45bd"
+file = "tests/specs/twilight-factory/review/review-site-analytics-filed.test.ts"
+line = 85
+column = 1
+level = 2
+comment = """
+Changed: Nothing in tf. The filed-issues chart spec now opens the System tab, where the analytics cards moved in #3238.
+Why: Main's copy of that spec still opened the old analytics tab, so every train failed it, and this pull request's one-rider train was blamed for it twice.
+Risk: It fixes main's spec inside this pull request, against the rule that main's fixer does that. The assertion is unchanged; only the page and its selector moved.
+Check: That no red fixer makes the same change in parallel.
+"""
+source = "pr #3229"
+created = 2026-12-11T19:13:44Z
