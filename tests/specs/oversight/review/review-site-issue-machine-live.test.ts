@@ -101,3 +101,51 @@ test("An open issue's state diagram moves to the state /api/machines sends", asy
   expect(await current.getAttribute('data-state')).toBe('WAIT');
   expect(await diagram.locator(':scope > dl.inputs [data-input="agentState"]').textContent()).toBe('done');
 }, 60_000);
+
+// The loop's read of issue 42's agent machine when its diagram opens: waiting on its agent.
+const agentMachine = {
+  machine: 'agent',
+  name: 'issue #42',
+  state: 'WAIT',
+  states: ['CREATE_WORKTREE', 'START_AGENT', 'WAIT', 'DELIVER'],
+  inputs: { state: 'working' },
+};
+
+// What the stream sends once the agent machine decides again, under the agent's own id: its agent is done.
+const agentDecided = { machine: 'agent', id: 'issue #42', state: 'DELIVER', input: { state: 'done' } };
+
+/**
+ * The loop reports each agent machine on `/api/machines` under its id, `issue #N` (#3074). An opened agent diagram
+ * follows that entry on its own, with no new decision from the issue's machine.
+ */
+test("An issue's opened agent diagram moves to the state /api/machines sends for its agent", async () => {
+  const cwd = gitRepo();
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+  const url = await serve(cwd);
+  const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+  onTestFinished(() => page.close());
+  const row = { number: 42, title: 'Follow the machine', state: 'open', status: 'WORKING', pullRequests: [] };
+  const state = { builtAt: new Date().toISOString(), main: { state: 'STOP' }, issues: [row] };
+  const { promise: released, resolve: release } = Promise.withResolvers<void>();
+  const withAgent = { ...machine, entered: [{ machine: 'agent', name: 'issue #42', inputs: { state: 'working' } }] };
+  await page.route('**/api/pane*', route => route.fulfill(json({ state, settings: {}, agents: [], live: [] })));
+  await page.route('**/api/issue?*', route => route.fulfill(json(detail)));
+  await page.route('**/api/machine?*', route =>
+    route.fulfill(json(new URL(route.request().url()).searchParams.get('kind') === 'agent' ? agentMachine : withAgent)),
+  );
+  await page.route('**/api/machines', async route => {
+    await released;
+    await route.fulfill({ status: 200, contentType: 'text/event-stream', body: `data: ${JSON.stringify({ machines: [agentDecided] })}\n\n` });
+  });
+  await page.goto(new URL('mod/', url).href);
+  const pane = page.locator('section.pane[aria-label="tf"] .mod-pane');
+  await pane.locator('.issue-row[data-number="42"] .title').click({ timeout: WAIT_MS });
+  const agent = pane.locator('.issue-view section.machine[data-machine="agent"]');
+  await agent.locator('[data-open-machine="agent"]').click({ timeout: WAIT_MS });
+  await expect.poll(() => agent.getAttribute('data-state'), { timeout: WAIT_MS }).toBe('WAIT');
+
+  release();
+
+  await expect.poll(() => agent.getAttribute('data-state'), { timeout: WAIT_MS }).toBe('DELIVER');
+  expect(await agent.locator('[data-input="state"]').textContent()).toBe('done');
+}, 60_000);
