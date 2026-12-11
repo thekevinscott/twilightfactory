@@ -68,6 +68,8 @@ export const mountSystem = view => {
     drawn = undefined;
     main.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: text }));
   };
+  // The loop's first view can take many seconds to build, and an empty board until then reads as a broken page (#3225).
+  show('Loading…');
   // The stream sends only changes, so one that came during a drag is drawn when it ends.
   let latest;
   const draw = body => {
