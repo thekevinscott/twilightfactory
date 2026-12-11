@@ -3,6 +3,7 @@ import { branchIssue } from './agent-worktree.js';
 import { type Input, readState } from './current-state.js';
 import { fixTrainState } from './fix-train.js';
 import { fixTrainInput } from './fix-train-input.js';
+import { type TrainBreaks, trainBreaks } from './train-breaks.js';
 import { comments } from './pull-request-comments.js';
 import { mainLabel, type Tone } from './main-label.js';
 import { leftOutHeads } from './train.js';
@@ -110,8 +111,18 @@ export const systemView = async (
   main?: Input,
   held: GitHub = github,
   trainRun: (runId: number) => gh.TrainRun | undefined = () => undefined,
-): Promise<{ lanes: SystemLane[]; apart: SystemCell[]; nextTrain: SystemNextTrain; main?: SystemMain }> => {
+  finishedTrainRuns: () => gh.FinishedTrainRun[] | undefined = () => undefined,
+): Promise<{
+  lanes: SystemLane[];
+  apart: SystemCell[];
+  nextTrain: SystemNextTrain;
+  main?: SystemMain;
+  breaks?: TrainBreaks;
+}> => {
   const health = mainState(github, repo, main);
+  // Before gh's watch has read the runs, the first ask starts it, and main's card goes without the counts.
+  const finished = finishedTrainRuns();
+  const breaks = finished ? trainBreaks(cwd, finished).catch(() => undefined) : undefined;
   const listed = await gh.openPulls(github, repo);
   // In GitHub's order, as tf's state read asks, so the held client answers it.
   const details = new Map(
@@ -194,11 +205,12 @@ export const systemView = async (
     return 'waiting for the next train';
   };
   const apart = pulls.filter(pull => !(isTrain(pull) || riding.has(pull.number))).map(pull => cell(pull, { reason: reason(pull) }));
-  const shown = await health;
+  const [shown, broke] = await Promise.all([health, breaks]);
   return {
     lanes,
     apart,
     nextTrain: { asked: await trainAsked(cwd), runnersFull },
     ...(shown ? { main: shown } : {}),
+    ...(broke ? { breaks: broke } : {}),
   };
 };
