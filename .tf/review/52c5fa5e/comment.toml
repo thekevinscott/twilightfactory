@@ -1,0 +1,11 @@
+target = "pr"
+commit = "a244eb21"
+level = 2
+comment = """
+Changed: Pointing at a circle on the trains tab opens a small pull request card, after T3 Code's: title and status word, branch into main with +/− lines, commit count, up to six files with their own +/−, and links to the diff and the pull request.
+Why: Kevin asked to borrow T3 Code's pull request card (#3381). The trains tab gained the most, since its circles show only a number; the flag cards already show their diff, and the mod pane keeps fixed labels.
+Risk: The card opens on hover instead of turning riders into rows, to keep the circles (#2213) and their motion. The status words are my picks: waiting, on a train, testing, landing (a passed train), failed, culprit, or the circle's own why word when it can't ride. Sizes come from git over heads the train tick fetched, so a head not fetched yet shows no size.
+Check: That a hover card is enough, or whether riders on a train should be rows.
+"""
+source = "issue #3381"
+created = 2026-12-11T17:23:31Z
