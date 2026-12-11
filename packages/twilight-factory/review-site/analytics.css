@@ -1,0 +1,77 @@
+@layer review {
+  .analytics .card {
+    padding-block: 0.5rem 1rem;
+  }
+
+  .analytics h2 {
+    margin: 0;
+    padding-block: 0.5rem;
+    color: var(--muted);
+    font: 0.9rem var(--mono);
+  }
+
+  /* What `tf throughput` prints, one row per day (#2826), and the tokens agents spent (#3213). */
+  .analytics :is(.throughput, .spent) {
+    border-collapse: collapse;
+    font: 0.75rem var(--mono);
+  }
+
+  .analytics :is(.throughput, .spent) th {
+    color: var(--muted);
+    font-weight: 400;
+  }
+
+  .analytics :is(.throughput, .spent) :is(th, td) {
+    padding-block: 0.15rem;
+    padding-inline: 0.4rem;
+    text-align: end;
+  }
+
+  .analytics :is(.throughput, .spent) :is(th, td):first-child {
+    padding-inline-start: 0;
+    text-align: start;
+  }
+
+  /* One chart per metric; the zoom picks the bucket (#3214). */
+  .analytics .zoom {
+    display: flex;
+    gap: 0.25rem;
+    font: 0.75rem var(--mono);
+  }
+
+  .analytics .zoom button[aria-pressed="true"] {
+    font-weight: 700;
+  }
+
+  .analytics h3 {
+    margin-block: 0.5rem 0.25rem;
+    margin-inline: 0;
+    color: var(--muted);
+    font: 0.75rem var(--mono);
+  }
+
+  .analytics svg.chart {
+    display: block;
+    inline-size: 100%;
+    block-size: 4rem;
+    margin-block-end: 0.5rem;
+  }
+
+  .analytics svg.chart rect {
+    fill: var(--muted);
+  }
+
+  .analytics .bone.zoom {
+    inline-size: 12rem;
+    block-size: 1.2rem;
+  }
+
+  .analytics .bone.chart {
+    block-size: 4rem;
+    margin-block: 1.5rem 0.5rem;
+  }
+
+  .analytics .bone.table {
+    block-size: 8rem;
+  }
+}

@@ -5,14 +5,18 @@ import path from 'node:path';
 import { setImmediate as settle } from 'node:timers/promises';
 import type { AgentStateFile } from 'twilight-agent-machine';
 import * as gh from 'twilight-gh';
-import { type IssueInput, type IssueInputs, type IssueState, issueMachine } from 'twilight-issue-machine';
+import { type IssueInput, type IssueInputs, type IssueState, issueState } from 'twilight-issue-machine';
+import { machine } from 'twilight-state-machine';
 import { syncRuns } from './actions-runs.js';
+import { backfillRun, backfillTrains } from './train-backfill.js';
 import type { Launch } from './agent-requests.js';
 import { type Config, loadConfig } from './config.js';
 import { agentTable } from './agent-table.js';
 import { agentWorktree, branchIssue, issueBranch } from './agent-worktree.js';
 import { entity } from './entity.js';
+import { decided, forget } from './machine-states.js';
 import { issueFiles } from './issue-files.js';
+import { yieldRuns } from './yield-runs.js';
 import { type GitHub, nothing } from './implementors/action.js';
 import { agentStep, targetLastChange } from './implementors/agent.js';
 import { ISSUE_STATE_FILE, issueAgent, issueImplementor } from './implementors/issue.js';
@@ -24,6 +28,8 @@ export { issueAgentPrompt } from './issue-agent-prompt.js';
 export interface IssueMachinesOptions {
   events: Pick<gh.GH, 'on'>;
   github: GitHub;
+  // The runs list's GH, which every waiting `tf test` shares.
+  runs: Pick<gh.GH, 'on'>;
   repo: string;
   cwd: string;
   // Starts the issue's agent: requestAgent. The mod builds its prompt with issueAgentPrompt (`tf prompt`).
@@ -37,7 +43,6 @@ export interface IssueMachinesOptions {
 // One machine input, fed by pushes.
 const channel = <T>() => {
   const queued: T[] = [];
-  let last: { value: T } | undefined;
   let waiting: ((result: IteratorResult<T, undefined>) => void) | undefined;
   let ended = false;
   const done = { value: undefined, done: true } as const;
@@ -65,7 +70,6 @@ const channel = <T>() => {
     },
   };
   const push = (value: T) => {
-    last = { value };
     if (!waiting) {
       queued.push(value);
       return;
@@ -74,7 +78,7 @@ const channel = <T>() => {
     waiting = undefined;
     resolve({ value, done: false });
   };
-  return { values, push, end, latest: () => last };
+  return { values, push, end };
 };
 
 type Channels = { [K in keyof IssueInput]: ReturnType<typeof channel<IssueInput[K]>> };
@@ -106,6 +110,7 @@ const agentStateOf = (file: string) =>
 export const issueMachines = ({
   events,
   github,
+  runs,
   repo,
   cwd,
   launch,
@@ -257,7 +262,18 @@ export const issueMachines = ({
       pullRequestAgentWorking: inputs.pullRequestAgentWorking.values,
     };
     void (async () => {
-      for await (const state of issueMachine(values)) {
+      // A closed issue that has nothing left to do leaves the live view.
+      const decide = (input: IssueInput) => {
+        const state = issueState(input);
+        if (input.issue === 'closed' && state === 'WAIT') {
+          forget('issue', number);
+          forget('agent', `issue #${number}`);
+        } else {
+          decided('issue', number, state, input);
+        }
+        return state;
+      };
+      for await (const state of machine(values, decide)) {
         if (state === entry.state) {
           continue;
         }
@@ -269,10 +285,14 @@ export const issueMachines = ({
     return entry;
   };
 
+  void backfillTrains(cwd).catch(() => undefined);
   const stops = [
     // Not an issue's, but it lives as long as the issue machines do, beside #2659's issues (#2688).
-    syncRuns(github, repo, cwd),
-    issueFiles(events, cwd, onError),
+    // Each new run, as every synced run did at start, gives lineage to a train build tf has no record of (#2739).
+    syncRuns(runs, github, repo, cwd, run => backfillRun(cwd, run)),
+    // Low-priority runs give way to normal ones on the same runs reads (#2816).
+    yieldRuns(runs, github, repo, cwd, onError),
+    issueFiles(events, cwd, onError, { github, repo }),
     events.on('issues', ({ type, data }) => {
       const entry = track(data.number);
       if ((type === 'issues.labeled' || type === 'issues.unlabeled') && 'label' in data && data.label === 'claim') {
@@ -297,20 +317,6 @@ export const issueMachines = ({
   ];
 
   return {
-    // The issue's state with the inputs last pushed, for the review site's state diagram (#2535); undefined when untracked.
-    inspect: (number: number) => {
-      const entry = tracked.get(number);
-      if (!entry) {
-        return;
-      }
-      const inputs = Object.fromEntries(
-        Object.entries(entry.inputs).flatMap(([name, input]) => {
-          const pushed = input.latest();
-          return pushed ? [[name, pushed.value]] : [];
-        }),
-      ) as Partial<IssueInput>;
-      return { state: entry.state, inputs };
-    },
     // Its parent epic is open and labeled claim. #1130 feeds it to the issue machine.
     epicClaimed: (number: number) => {
       const parent = epicOf.get(number);

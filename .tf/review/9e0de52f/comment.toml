@@ -1,0 +1,11 @@
+target = "pr"
+commit = "2e6c723b2"
+level = 3
+comment = """
+Changed: Nothing more for the second failure on #3062. The port fix on this branch stays the one change.
+Why: The copy-link spec failed for #2881 (split-3046-a, c97328bc) because the pane's ring never reached issue #91 after Ctrl-X and Tab. That step comes before the review site is opened, so the review site was never involved. Every recorded failure of this spec, including that one, ran without 870a63608, which landed on main at 07:42Z. That commit fixes tf's record of the ring falling behind the screen, the cause of the spec's other failure, Enter opening nothing and no link appearing.
+Risk: Under load, Claude Code can still drop Ctrl-X or Tab before the ring reaches the pane, and the mod never sees those keys. If that happens, this spec and the other status-row specs still fail at #91, and this branch does not fix it.
+Check: Whether the copy-link spec or tf-mod-status-row-keys fails at #91 on a train built after 870a63608.
+"""
+source = "issue #3062"
+created = 2026-12-11T08:45:07Z

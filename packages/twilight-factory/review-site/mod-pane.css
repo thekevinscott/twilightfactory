@@ -7,9 +7,11 @@
     white-space: pre;
   }
 
+  /* The right gap matches the left one, which the chat's 0.5rem border gives (#2873). */
   .mod-pane {
     position: relative;
     margin-block-end: 1rem;
+    padding-inline-end: 0.5rem;
   }
 
   /* The page's top row, above the chat and the pane (#2181). Its height is fixed so the chat can stick below it. */
@@ -233,6 +235,16 @@
     font: 600 0.85rem var(--mono);
   }
 
+  .mod-pane .issue-view .machine .diagram {
+    overflow-x: auto;
+    margin-block: 0.5rem;
+  }
+
+  .mod-pane .issue-view .machine .diagram svg {
+    max-inline-size: 100%;
+    block-size: auto;
+  }
+
   .mod-pane .issue-view .machine .states {
     display: flex;
     flex-wrap: wrap;
@@ -254,6 +266,17 @@
     border-color: rgb(255 181 71);
     color: inherit;
     font-weight: 600;
+  }
+
+  .mod-pane .issue-view .machine .transitions {
+    padding: 0;
+    margin-block: 0.5rem;
+    list-style: none;
+    font-family: var(--mono);
+  }
+
+  .mod-pane .issue-view .machine .transitions time {
+    color: var(--muted);
   }
 
   .mod-pane .issue-view .machine .inputs {
@@ -409,69 +432,57 @@
     background: var(--paper);
   }
 
-  /* The issue graph pans and zooms like the system view (#2171, #2204). */
-  .mod-pane .pane-graph {
-    position: relative;
-    block-size: 70vh;
+  /* The issue board's columns share the pane's width and scroll sideways once they can't (#2689). */
+  .mod-pane .pane-board .board {
+    display: grid;
+    grid-auto-columns: minmax(12rem, 1fr);
+    grid-auto-flow: column;
+    gap: calc(1 * var(--cell));
     margin-block-start: 0.2rem;
+    padding-block-start: 0.2rem;
     border-block-start: 1px solid var(--rule);
-    overflow: hidden;
-    cursor: grab;
-    touch-action: none;
+    overflow-x: auto;
   }
 
-  .mod-pane .pane-graph.panning {
-    cursor: grabbing;
+  .mod-pane .pane-board .board-column {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    min-inline-size: 0;
   }
 
-  .mod-pane .pane-graph .canvas {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-start: 0;
-    transform-origin: 0 0;
-  }
-
-  .mod-pane .pane-graph .edges {
-    position: absolute;
-    inset: 0;
-    overflow: visible;
-    fill: none;
-    stroke: var(--muted);
-    stroke-width: 1.5;
-  }
-
-  .mod-pane .pane-graph .column-head {
-    position: absolute;
-    box-sizing: border-box;
-    padding-inline: calc(1 * var(--cell));
-    border-block-end: 1px solid var(--rule);
+  .mod-pane .pane-board h3 {
+    margin: 0;
+    font: inherit;
     color: var(--muted);
+    border-block-end: 1px solid var(--rule);
   }
 
-  .mod-pane .pane-graph .node {
-    position: absolute;
+  .mod-pane .pane-board .board-card {
     display: flex;
     align-items: center;
-    box-sizing: border-box;
     padding-inline: calc(1 * var(--cell));
     border: 1px solid var(--rule);
     border-radius: 4px;
     background: var(--paper);
+    text-align: start;
     overflow: hidden;
+    cursor: pointer;
   }
 
-  .mod-pane .pane-graph .node.ringed {
-    background: rgb(136 136 136 / 22%);
+  .mod-pane .pane-board .board-card[draggable="true"] {
+    cursor: grab;
   }
 
-  .mod-pane .pane-graph .node .title {
+  .mod-pane .pane-board .board-card .title {
     flex: 1;
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .mod-pane .pane-graph .node .pr {
+  .mod-pane .pane-board .board-card .pr {
     flex: none;
     padding-inline-start: calc(1 * var(--cell));
   }

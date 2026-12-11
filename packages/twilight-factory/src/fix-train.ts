@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import * as gh from 'twilight-gh';
+import { type Build, type Member, type Origin, recordTrain } from './train-lineage.js';
 import { stillCurrent } from './train-tick-scope.js';
 import { serially } from './worktrees.js';
 
@@ -17,6 +18,8 @@ export type FixTrainState = 'WAIT' | 'REBUILD' | 'SPLIT' | 'CULPRIT';
 
 export interface FixTrainInput {
   pulls: number[];
+  // How many pull requests its build merged, though some may have pushed or closed since (#3135).
+  riders?: number;
   // main's head is in the branch's history.
   current: boolean;
   // GitHub says its pull request doesn't merge cleanly into main. Main moving alone rebuilds nothing (#2462).
@@ -32,8 +35,10 @@ export interface FixTrainInput {
 // WAIT covers a green one too, behind main or not: its pull request's auto-merge lands it (#2462). A failed one of one
 // pull request stays the culprit behind main until its agent answered, so main moving right after the failure retries nothing (#2231).
 // REBUILD and SPLIT start train runs, so they wait while the runners are full (#2330). CULPRIT starts none.
-export const fixTrainState = ({ pulls, current, conflicting = false, run, answered, runnersFull = false }: FixTrainInput): FixTrainState => {
-  if (run === 'failed' && pulls.length === 1 && (current || !answered)) {
+export const fixTrainState = (input: FixTrainInput): FixTrainState => {
+  const { pulls, riders = pulls.length, current, conflicting = false, run, answered, runnersFull = false } = input;
+  const lone = pulls.length === 1 && riders <= 1;
+  if (run === 'failed' && lone && (current || !answered)) {
     return 'CULPRIT';
   }
   // A run in progress finishes, even on a conflict: rebuilding would cancel it (#2320).
@@ -42,7 +47,7 @@ export const fixTrainState = ({ pulls, current, conflicting = false, run, answer
   }
   // A cancelled run never passes the required check, so it is rebuilt to run again (#2232). A lone culprit its agent
   // answered is retried on the newer main (#2231).
-  const answeredCulprit = run === 'failed' && pulls.length === 1;
+  const answeredCulprit = run === 'failed' && lone;
   if (conflicting || run === 'cancelled' || answeredCulprit) {
     return runnersFull ? 'WAIT' : 'REBUILD';
   }
@@ -137,32 +142,41 @@ export const identity = async (cwd: string) =>
     ? []
     : ['-c', 'user.name=twilight factory', '-c', 'user.email=tf@localhost'];
 
-// Rebuilds the branch from main with each pull request's head; one that conflicts is left out. Returns the ones merged,
-// its members (#2721). An open fix train passes its own branch, so it keeps its pull request when its lowest member leaves (#2230).
-export const buildFixTrain = async (cwd: string, pulls: number[], branch: string): Promise<number[]> => {
+// Rebuilds the branch from main with each pull request's head; one that conflicts is left out. Returns what it built; its members
+// are the ones merged (#2721).
+// An open fix train passes its own branch, so it keeps its pull request when its lowest member leaves (#2230).
+// Each merge names its pull request's branch, as a regular train's does, so tf throughput counts its issue (#2727).
+export const buildFixTrain = async (cwd: string, pulls: number[], branch: string, branches: ReadonlyMap<number, string>): Promise<Build> => {
   const main = await fetchBranch(cwd, 'main');
   const dir = await mkdtemp(path.join(tmpdir(), `tf-${branch}-`));
   await git(cwd, 'worktree', 'add', '-q', '--detach', dir, main);
-  const members: number[] = [];
+  const members: Member[] = [];
+  const leftOut: Member[] = [];
   try {
     const as = await identity(dir);
+    const base = await git(dir, 'rev-parse', 'HEAD');
     for (const pull of ascending(pulls)) {
       await git(dir, 'fetch', '-q', 'origin', `refs/pull/${pull}/head`);
-      const merged = await git(dir, ...as, 'merge', '-q', '--no-ff', '-m', `Fix train: pull request #${pull}`, 'FETCH_HEAD').then(
+      const head = await git(dir, 'rev-parse', 'FETCH_HEAD');
+      const merged = await git(dir, ...as, 'merge', '-q', '--no-ff', '-m', fixTrainMessage(pull, branches.get(pull)), 'FETCH_HEAD').then(
         () => true,
         () => false,
       );
-      if (merged) {
-        members.push(pull);
-      } else {
+      if (!merged) {
         await git(dir, 'merge', '--abort').catch(() => undefined);
       }
+      (merged ? members : leftOut).push({ pull_request: pull, head });
     }
     await git(dir, 'push', '-q', '--force', 'origin', `HEAD:refs/heads/${branch}`);
-    return members;
+    return { sha: await git(dir, 'rev-parse', 'HEAD'), base, members, leftOut };
   } finally {
     await git(cwd, 'worktree', 'remove', '--force', dir);
   }
+};
+
+const fixTrainMessage = (pull: number, branch: string | undefined) => {
+  const message = `Fix train: pull request #${pull}`;
+  return branch ? `${message} from ${branch}` : message;
 };
 
 // The pull requests whose heads are merged into the branch, out of the open ones given.
@@ -181,13 +195,13 @@ export const fixTrainCurrent = async (cwd: string, branch: string): Promise<bool
 type GitHub = ReturnType<typeof gh.client>;
 
 // A branch that already has an open pull request keeps it; the force-push updates its head, and its body is rewritten
-// to name the new members (#2233). Returns whether it has one.
+// to name the new members (#2233). Returns its number, if it has one.
 const relistFixTrain = async (github: GitHub, repo: string, branch: string, body: string) => {
   const open = (await gh.branchPullRequests(github, repo, branch)).filter(({ closed }) => !closed);
   for (const { number } of open) {
     await gh.updatePullRequestBody(github, repo, number, body);
   }
-  return open.length > 0;
+  return open[0]?.number;
 };
 
 const whyOf = (branch: string) => {
@@ -207,7 +221,7 @@ export const relistRebuilt = async (github: GitHub, repo: string, number: number
   gh.updatePullRequestBody(github, repo, number, fixTrainBody(branch, members));
 
 // Opens the branch's pull request into main with auto-merge on, listing the members its build merged (#2721). Returns
-// whether the branch has an open pull request.
+// the number of its open pull request, if any.
 export const openFixTrain = async (github: GitHub, repo: string, branch: string, members: number[]) => {
   const body = fixTrainBody(branch, members);
   const opened = await gh.openPullRequest(github, repo, { head: branch, base: 'main', title: trainTitle(branch), body }).catch((error: { status?: number }) => {
@@ -220,15 +234,32 @@ export const openFixTrain = async (github: GitHub, repo: string, branch: string,
     return relistFixTrain(github, repo, branch, body);
   }
   await gh.enableAutoMerge(github, { nodeId: opened.nodeId, draft: false });
-  return true;
+  return opened.number;
 };
 
 export const NO_PULL_REQUEST = 'a fix train has no pull request';
 
 // Builds and opens a fix train. Returns whether its pull request is open, which starts its run. A branch left with
 // none is deleted: its members would stay suspects with no run to clear them (#2389).
-export const startFixTrain = async (cwd: string, github: GitHub, repo: string, branch: string, pulls: number[], onError: (error: Error) => void) => {
-  if (await openFixTrain(github, repo, branch, await buildFixTrain(cwd, pulls, branch))) {
+export const startFixTrain = async (
+  cwd: string,
+  github: GitHub,
+  repo: string,
+  branch: string,
+  pulls: number[],
+  branches: ReadonlyMap<number, string>,
+  onError: (error: Error) => void,
+  origin: Origin,
+) => {
+  const built = await buildFixTrain(cwd, pulls, branch, branches);
+  const number = await openFixTrain(
+    github,
+    repo,
+    branch,
+    built.members.map(({ pull_request }) => pull_request),
+  );
+  if (number !== undefined) {
+    recordTrain(cwd, branch, number, origin, built);
     return true;
   }
   await git(cwd, 'push', '-q', 'origin', '--delete', branch);
@@ -242,16 +273,27 @@ export const splitFailedTrain = async (
   cwd: string,
   github: GitHub,
   repo: string,
-  failed: { branch: string; number: number },
+  failed: { branch: string; number: number; headSha: string },
   pulls: number[],
+  branches: ReadonlyMap<number, string>,
   onError: (error: Error) => void = () => undefined,
+  run?: number,
 ) => {
   const listing = await git(cwd, 'ls-remote', '--heads', 'origin', `refs/heads/split-${failed.number}-*`);
   const taken = listing.split('\n').map(line => line.replace(/^.*\trefs\/heads\//, ''));
   const names = splitBranches(failed.branch, failed.number, taken);
+  const origin: Origin = {
+    kind: 'split',
+    trigger: 'split',
+    parentSha: failed.headSha,
+    parentPullRequest: failed.number,
+    ...(run === undefined ? {} : { parentRun: run }),
+  };
   let started = false;
   for (const [index, half] of splitTrain(pulls).entries()) {
-    started = (await startFixTrain(cwd, github, repo, names[index] ?? '', half, onError)) || started;
+    if (half.length > 0) {
+      started = (await startFixTrain(cwd, github, repo, names[index] ?? '', half, branches, onError, origin)) || started;
+    }
   }
   return started;
 };

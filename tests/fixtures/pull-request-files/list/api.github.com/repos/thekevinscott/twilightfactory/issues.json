@@ -1,0 +1,172 @@
+[
+  {
+    "number": 9,
+    "node_id": "I_node9",
+    "title": "A pull request",
+    "body": null,
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/9",
+    "state": "open",
+    "user": {
+      "login": "thekevinbot"
+    },
+    "labels": [],
+    "comments": 0,
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-24T23:00:00Z",
+    "closed_at": null,
+    "pull_request": {
+      "url": "https://api.github.com/repos/thekevinscott/twilightfactory/pulls/9"
+    }
+  },
+  {
+    "number": 8,
+    "node_id": "I_node8",
+    "title": "Iceboxed",
+    "body": null,
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/8",
+    "state": "open",
+    "user": {
+      "login": "thekevinbot"
+    },
+    "labels": [
+      {
+        "name": "bug"
+      },
+      {
+        "name": "icebox"
+      }
+    ],
+    "comments": 0,
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-24T23:00:00Z",
+    "closed_at": null
+  },
+  {
+    "number": 7,
+    "node_id": "I_node7",
+    "title": "Iceboxed by name",
+    "body": null,
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/7",
+    "state": "open",
+    "user": {
+      "login": "thekevinbot"
+    },
+    "labels": [
+      {
+        "name": "bug"
+      },
+      "icebox"
+    ],
+    "comments": 0,
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-24T23:00:00Z",
+    "closed_at": null
+  },
+  {
+    "number": 6,
+    "node_id": "I_node6",
+    "title": "A sub-issue",
+    "body": null,
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/6",
+    "state": "open",
+    "user": {
+      "login": "thekevinbot"
+    },
+    "labels": [],
+    "comments": 0,
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-24T23:00:00Z",
+    "closed_at": null
+  },
+  {
+    "number": 5,
+    "node_id": "I_node5",
+    "title": "An epic",
+    "body": null,
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/5",
+    "state": "open",
+    "user": {
+      "login": "thekevinbot"
+    },
+    "labels": [],
+    "comments": 0,
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-24T23:00:00Z",
+    "closed_at": null,
+    "sub_issues_summary": {
+      "total": 2,
+      "completed": 1,
+      "percent_completed": 50
+    }
+  },
+  {
+    "number": 4,
+    "node_id": "I_node4",
+    "title": "Its blocker closed",
+    "body": null,
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/4",
+    "state": "open",
+    "user": {
+      "login": "thekevinbot"
+    },
+    "labels": [
+      {
+        "name": "bug"
+      }
+    ],
+    "comments": 0,
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-24T23:00:00Z",
+    "closed_at": null,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "total_blocked_by": 1,
+      "blocking": 0,
+      "total_blocking": 0
+    }
+  },
+  {
+    "number": 3,
+    "node_id": "I_node3",
+    "title": "Blocked",
+    "body": null,
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/3",
+    "state": "open",
+    "user": {
+      "login": "thekevinbot"
+    },
+    "labels": [],
+    "comments": 0,
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-24T23:00:00Z",
+    "closed_at": null,
+    "issue_dependencies_summary": {
+      "blocked_by": 1,
+      "total_blocked_by": 2,
+      "blocking": 0,
+      "total_blocking": 0
+    }
+  },
+  {
+    "number": 1,
+    "node_id": "I_node1",
+    "title": "Blocks #3",
+    "body": null,
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/1",
+    "state": "open",
+    "user": {
+      "login": "thekevinbot"
+    },
+    "labels": [],
+    "comments": 0,
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-24T23:00:00Z",
+    "closed_at": null,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "total_blocked_by": 0,
+      "blocking": 1,
+      "total_blocking": 1
+    }
+  }
+]

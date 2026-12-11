@@ -1,5 +1,4 @@
 import { execFile } from 'node:child_process';
-import { createHmac, timingSafeEqual } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, statSync, watch } from 'node:fs';
 import { createServer, type IncomingMessage, type RequestListener, request, type Server } from 'node:http';
 import { connect } from 'node:net';
@@ -15,7 +14,6 @@ import { LOOP_HOST, listenPort, portFor } from './loop-port.js';
 import { answerReviewSite } from './review-api.js';
 import { answerSessionChat } from './session-chat.js';
 import type { LoopReads } from './loop-reads.js';
-import { reviewSecret } from './token.js';
 
 // One Claude Code session per repository writes: the oldest whose tf-session unit runs. tf's loop answers
 // for it over HTTP on a Unix socket, and derives it from systemd on every call, so a restart changes nothing.
@@ -57,26 +55,10 @@ export const activeSession = async (repo: string): Promise<string | undefined> =
 
 export type { LoopReads } from './loop-reads.js';
 
-// The review site's key to the loop's writes, from a secret tf keeps beside its token file. Not from the token: a loop
-// restarted on another token would turn away every page already open (#2578). Only the loop's socket, which only its
-// user can open, gives it out (#2148).
-const reviewKey = async (repo: string) =>
-  createHmac('sha256', await reviewSecret())
-    .update(`tf review site ${repo}`)
-    .digest('hex');
-
-const cookies = (header: string | undefined) => (header ?? '').split(';').map(pair => pair.slice(pair.indexOf('=') + 1).trim());
-
-const sameKey = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
-
-// A write on the port needs the key in a cookie, and a page on another origin may not send it.
-const mayWrite = async (repo: string, req: IncomingMessage) => {
+// A page on another site may not write through the port. The review site's own page may, at any name for the machine (#3228).
+const sameOrigin = (req: IncomingMessage) => {
   const { origin } = req.headers;
-  if (origin && URL.parse(origin)?.host !== req.headers.host) {
-    return false;
-  }
-  const key = await reviewKey(repo).catch(() => undefined);
-  return key !== undefined && cookies(req.headers.cookie).some(value => sameKey(value, key));
+  return !origin || URL.parse(origin)?.host === req.headers.host;
 };
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -201,10 +183,22 @@ const addDispatch = (postsAt: Map<string, (url: URL) => Promise<object>>, dispat
   }
 };
 
+// The review site's system tab (#1926) and analytics tab (#2866).
+const addTabs = (readsAt: Map<string, (url: URL) => Promise<object>>, reads?: LoopReads) => {
+  for (const [at, read] of [
+    ['/system', reads?.system],
+    ['/analytics', reads?.analytics],
+  ] as const) {
+    if (read) {
+      readsAt.set(at, read);
+    }
+  }
+};
+
 // The review site's state diagram reads one issue's machine (#2535).
 const addMachine = (readsAt: Map<string, (url: URL) => Promise<object>>, machine: LoopReads['machine']) => {
   if (machine) {
-    readsAt.set('/machine', url => machine(Number(url.searchParams.get('number'))));
+    readsAt.set('/machine', url => machine(url.searchParams));
   }
 };
 
@@ -283,10 +277,7 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
     readsAt.set('/reviews', reviews.list);
     readsAt.set('/reviews/changed', async url => ({ count: await reviews.changed(Number(url.searchParams.get('seen') ?? -1)) }));
   }
-  const system = reads?.system;
-  if (system) {
-    readsAt.set('/system', system);
-  }
+  addTabs(readsAt, reads);
   const answerState = readsAt.get('/state');
   if (answerState) {
     readsAt.set('/pane', paneRead(answerState, settings?.list, agents, reads?.live));
@@ -326,24 +317,14 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
     }
     return url.searchParams.get('session') === active ? reply(200, { honored: true }) : reply(403, { readOnly: true, session: active });
   };
-  // Only the socket gives the key, and the port takes a write only with it (#2148).
-  const gated =
-    (fromSocket: boolean): RequestListener =>
-    async (req, res) => {
-      const { pathname } = new URL(req.url ?? '/', 'http://tf');
-      const reply = (status: number, body: object) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
-      if (fromSocket && req.method === 'GET' && pathname === '/key') {
-        return reviewKey(repo).then(
-          key => reply(200, { key }),
-          (error: unknown) => reply(500, { error: message(error) }),
-        );
-      }
-      if (!fromSocket && req.method !== 'GET' && !(await mayWrite(repo, req))) {
-        return reply(403, { error: 'open the review site from the URL tf prints to act on it' });
-      }
-      return handler(req, res);
-    };
-  return listenBoth(file, gated(true), gated(false));
+  const fromPort: RequestListener = (req, res) => {
+    if (req.method !== 'GET' && !sameOrigin(req)) {
+      res.writeHead(403, { 'content-type': 'application/json' }).end(JSON.stringify({ error: 'a page on another site may not write here' }));
+      return;
+    }
+    return handler(req, res);
+  };
+  return listenBoth(file, handler, fromPort);
 };
 
 export const askLoop = (repo: string, method: 'GET' | 'POST', pathname: string) =>

@@ -1,8 +1,12 @@
 /**
  * The docs site as a reader sees it, in a browser against the built site, so a refactor can't drop a page or its content unnoticed (#1532).
  */
-import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Browser, chromium, type Page } from 'playwright-core';
@@ -18,31 +22,27 @@ const headSha = '${{ github.event.workflow_run.head_sha }}';
 const readme = (machine: string) => `${github}/blob/main/packages/state-machines/${machine}/README.md`;
 
 let browser: Browser;
-let server: ChildProcess | undefined;
+let server: Server | undefined;
 let site: string;
 
 // vitepress serve reads only the configured outDir, so the build goes there (gitignored).
+// Empty test and package trees leave out the per-spec internals pages, which the crawl skips and which made the build slow (#3049).
 beforeAll(async () => {
-  execFileSync(vitepress, ['build'], { cwd: docs, stdio: 'pipe' });
-  const port = 45_000 + Math.floor(Math.random() * 5000);
-  server = spawn(vitepress, ['serve', '--port', String(port)], { cwd: docs, stdio: ['ignore', 'pipe', 'pipe'] });
-  await new Promise<void>((resolve, reject) => {
-    let out = '';
-    server?.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes(`localhost:${port}`)) {
-        resolve();
-      }
-    });
-    server?.on('exit', code => reject(new Error(`vitepress serve exited ${code}: ${out}`)));
-  });
-  site = `http://localhost:${port}`;
+  const empty = mkdtempSync(path.join(tmpdir(), 'tf-docs-empty-'));
+  execFileSync(vitepress, ['build'], { cwd: docs, stdio: 'pipe', env: { ...process.env, TF_DOCS_TESTS: empty, TF_DOCS_PACKAGES: empty } });
+  // In process on port 0, since `vitepress serve` prints the port it was given, not the one it got (#2511).
+  const { serve } = (await import(path.join(docs, 'node_modules/vitepress/dist/node/index.js'))) as { serve: (options: object) => Promise<{ server: Server }> };
+  ({ server } = await serve({ root: docs, port: 0 }));
+  if (!server.listening) {
+    await once(server, 'listening');
+  }
+  site = `http://localhost:${(server.address() as AddressInfo).port}`;
   browser = await chromium.launch();
 }, 120_000);
 
 afterAll(async () => {
   await browser?.close();
-  server?.kill('SIGKILL');
+  server?.close();
 });
 
 const open = async (url: string) => {

@@ -1,0 +1,11 @@
+target = "pr"
+commit = "f9c507b7e"
+level = 3
+comment = """
+Changed: tf's journal now prints a second line beside its GitHub call counts, naming each watcher or read that spent calls and the route it hit, most first.
+Why: The counts by kind showed pull request reads spent most of the shared rate limit, but not whose (#2954).
+Risk: This does only the issue's first step. Pull request and issue reads are not yet cut to one list read per poll, and a restart still throws away the ETag cache, which on disk would be new stored state.
+Check: The `github calls by caller` lines in the journal after a few hours, then file the cut for the top callers.
+"""
+source = "issue #2954"
+created = 2026-12-11T03:07:18Z

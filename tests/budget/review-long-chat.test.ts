@@ -3,13 +3,11 @@
  * appear while the page replayed a long session's transcript. The pane's list and the first review card draw within
  * 500 ms of load, however long the chat is (#2315). The pane is the `mod` tab, at `/mod/`, and the first card the `review` tab, at `/`,
  * so each is timed on its own load (#2182). It runs alone on its own runner (SUITE=budget), so other specs' load doesn't move
- * the number; tests/specs/twilight-factory/review/review-site-long-chat.test.ts checks the same page without a clock.
+ * the number; tests/specs/oversight/review/review-site-long-chat.test.ts checks the same page without a clock.
  */
-import { type ChildProcess, spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
-import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { freeReviewPort, serveReview } from '../review-server.ts';
 
 const BUDGET_MS = 500;
 const WAIT_MS = 30_000;
@@ -22,22 +20,7 @@ afterAll(async () => {
   await browser?.close();
 });
 
-const serve = (cwd: string) => {
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
-  });
-};
+const serve = (cwd: string) => serveReview(cwd);
 
 const SNAPSHOT = {
   builtAt: new Date().toISOString(),
@@ -111,7 +94,7 @@ const drawnAt = async (url: string, tab: string, selector: string) => {
  */
 test('The review site draws the pane and the first card within 500 ms however long the chat is', async () => {
   const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  freeReviewPort(cwd);
   const url = await serve(cwd);
   const row = await drawnAt(url, 'mod/', '.mod-pane .issue-row[data-number="5"]');
   const card = await drawnAt(url, '/', '#reviews article.card');

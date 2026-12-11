@@ -1,0 +1,14 @@
+target = "file"
+commit = "e7c24855"
+file = "packages/twilight-factory/package.json"
+line = 1
+column = 1
+level = 0
+comment = """
+Changed: The review site's tabs now redraw by updating the page in place with the idiomorph library, so a button, text box or open menu stays the same element, keeps its focus and keeps what was typed when its tab redraws.
+Why: Two fixes hand-rolled this for one control each (#3017, #2568); the never-hand-roll rule calls for a library (#3021).
+Risk: It adds idiomorph 0.8 to the tf package's dependencies. If it matches the wrong elements, a redraw could show stale text in a box or play the system tab's motion on the wrong card.
+Check: That idiomorph is the library you want over morphdom, and that the system tab's motion still looks right.
+"""
+source = "issue #3021"
+created = 2026-12-11T04:56:18Z

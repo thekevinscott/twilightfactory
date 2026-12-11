@@ -1,12 +1,12 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { chmodSync, createWriteStream, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expect as expectTerminal } from 'curtaincall';
-import type { TerminalFactory } from 'curtaincall/vitest';
-import { onTestFinished } from 'vitest';
+import { createTerminalFactory, type TerminalFactory } from 'curtaincall/vitest';
+import { afterAll, beforeAll, onTestFinished } from 'vitest';
 
 // The version is pinned in package.json; the binary comes in the package for this platform.
 const packageJson = createRequire(import.meta.url).resolve('@anthropic-ai/claude-code/package.json');
@@ -67,7 +67,7 @@ export const loopJournal = () => {
   const file = path.join(mkdtempSync(path.join(tmpdir(), 'tf-journal-')), 'journal');
   execFileSync('mkfifo', [file]);
   const stream = createWriteStream(file);
-  onTestFinished(() => {
+  whenDone(() => {
     stream.end();
   });
   // The loop writes `changed:` once it has read the change, so the spec's loop reads GitHub before the mod hears it.
@@ -117,9 +117,27 @@ interface StartOptions {
   parent?: string;
   // How often the spec's loop polls GitHub, in ms, when it must see the fixture change.
   loopWatch?: string;
+  // Runs Claude Code on one core beside busy loops, as a loaded runner starves it (#2855).
+  loaded?: boolean;
 }
 
-const command = (mod: string, argv0?: string, parent?: string) => {
+const LOAD_CORE = '0';
+const BURNERS = 3;
+
+// Busy loops on the core Claude Code is pinned to, stopped when the test ends.
+const burnCore = () => {
+  for (let burner = 0; burner < BURNERS; burner += 1) {
+    const child = spawn('taskset', ['-c', LOAD_CORE, process.execPath, '-e', 'for(;;){}'], { stdio: 'ignore' });
+    onTestFinished(() => {
+      child.kill('SIGKILL');
+    });
+  }
+};
+
+const command = (mod: string, argv0?: string, parent?: string, loaded?: boolean): string[] => {
+  if (loaded) {
+    return ['taskset', '-c', LOAD_CORE, ...command(mod, argv0, parent)];
+  }
   if (parent) {
     return ['bash', '-c', `'exec -a "${parent}" bash -c "${binary} --plugin-dir ${mod}; exit"'`];
   }
@@ -137,40 +155,66 @@ const KEY_GAP_MS = 100;
 
 // Two writes in a row can reach Claude Code in one read, and then neither key raises the mod's ui.key hooks: Left and
 // Enter on an epic came through only about half the time. Writes sent closer than KEY_GAP_MS apart are held back to it,
-// as a person's keys arrive; a write with none before it still goes at once.
+// as a person's keys arrive; a write with none before it still goes at once. `gapMs` holds one write back less (#2855).
 const spaced = <Term extends { write: (text: string) => void }>(term: Term) => {
   const write = term.write.bind(term);
-  let free = 0;
-  term.write = (text: string) => {
+  let last = Number.NEGATIVE_INFINITY;
+  const spacedWrite = (text: string, gapMs = KEY_GAP_MS) => {
     const now = Date.now();
-    const at = Math.max(now, free);
-    free = at + KEY_GAP_MS;
+    const at = Math.max(now, last + gapMs);
+    last = at;
     if (at === now) {
       write(text);
     } else {
       setTimeout(() => write(text), at - now);
     }
   };
-  return term;
+  term.write = spacedWrite;
+  return term as Term & { write: typeof spacedWrite };
 };
 
 // `env` is the proxy session's, so every request Claude Code makes is answered and logged by the test's proxy. In a
 // repository, a loop of the spec's own answers the mod's `tf state` (#1159).
 export const startClaude = (
   terminal: TerminalFactory,
-  { mod, env, cols = 120, cwd = mkdtempSync(path.join(tmpdir(), 'tf-claude-cwd-')), argv0, parent, loopWatch }: StartOptions,
+  { mod, env, cols = 120, cwd = mkdtempSync(path.join(tmpdir(), 'tf-claude-cwd-')), argv0, parent, loopWatch, loaded }: StartOptions,
 ) => {
+  if (loaded) {
+    burnCore();
+  }
   // A runtime folder of its own, so the mod never asks a real tf loop. The stub systemd logs the session's unit, so
   // the loop lets the mod write as the one session in the repository.
   const systemd = env.TF_SYSTEMD_LOG ?? path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   const shared = startLoop(cwd, { TF_SYSTEMD_LOG: systemd, ...env, PATH: `${stubBin()}:${env.PATH ?? process.env.PATH}` }, { watch: loopWatch });
   return spaced(
-    terminal(['env', '-C', cwd, ...command(mod, argv0, parent)].join(' '), {
+    terminal(['env', '-C', cwd, ...command(mod, argv0, parent, loaded)].join(' '), {
       cols,
       rows: 40,
       env: { ...shared, CLAUDE_CONFIG_DIR: configDir(cwd), ANTHROPIC_API_KEY: API_KEY, ANTHROPIC_BASE_URL: API_URL },
     }),
   );
+};
+
+// One Claude Code session for a whole spec file, started before its tests and ended after them, since each start costs
+// about 1.5 s (#2933). `start` gets a terminal factory that outlives every test; each test must leave the session as it
+// found it. Read the session with the returned function from inside a test.
+export const claudeSession = <Session>(start: (terminal: TerminalFactory) => Promise<Session>) => {
+  const terminals: Parameters<typeof createTerminalFactory>[0] = [];
+  let session: Session | undefined;
+  beforeAll(async () => {
+    session = await start(createTerminalFactory(terminals));
+  }, 40_000);
+  afterAll(async () => {
+    for (const term of terminals) {
+      await term.kill();
+    }
+  });
+  return () => {
+    if (session === undefined) {
+      throw new Error('the file has no Claude Code session: its beforeAll failed');
+    }
+    return session;
+  };
 };
 
 const answered = async (ready: () => boolean, tries = 150): Promise<void> => {

@@ -113,13 +113,146 @@ for (const file of process.argv.slice(1)) {
   console.log(JSON.stringify({ hash: path.basename(path.dirname(file)), name: path.basename(file) }));
 }"'''
 
-# Each GitHub Actions run tf hears of from gh, .tf/runs/<id>.json (#2688). `workflow` is its file's name, such as
-# `train-tests.yml`; `pull_requests` the numbers GitHub links it to, as a JSON array for json_each. `ended` is when GitHub
-# last touched a finished run, null while it runs.
+# Each train build tf pushed, .twilightfactory/trains/<sha>.json, written once (#2720). No machine reads it: only the
+# system tab, for each train's lineage. A culprit hold reuses its failed head, so rows key on sha and branch.
+# `reconstructed` is 1 for a build tf didn't record, rebuilt later from its synced runs and git (#2739).
+[[table]]
+name = "trains"
+ddl = "CREATE TABLE trains (sha TEXT, branch TEXT, pull_request INTEGER, kind TEXT, trigger TEXT, parent_sha TEXT, parent_run INTEGER, parent_pull_request INTEGER, beside INTEGER, base TEXT, built_at TEXT, reconstructed INTEGER, PRIMARY KEY (sha, branch))"
+glob = "trains/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let train;
+  try { train = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (typeof train?.sha !== 'string' || typeof train.branch !== 'string') { continue; }
+  const text = value => (typeof value === 'string' ? value : null);
+  const number = value => (Number.isInteger(value) ? value : null);
+  console.log(JSON.stringify({
+    sha: train.sha,
+    branch: train.branch,
+    pull_request: number(train.pull_request),
+    kind: text(train.kind),
+    trigger: text(train.trigger),
+    parent_sha: text(train.parent_sha),
+    parent_run: number(train.parent_run),
+    parent_pull_request: number(train.parent_pull_request),
+    beside: number(train.beside),
+    base: text(train.base),
+    built_at: text(train.built_at),
+    reconstructed: train.reconstructed === true ? 1 : 0,
+  }));
+}"'''
+
+# The pull requests each of those builds merged, with the head it merged.
+[[table]]
+name = "train_members"
+ddl = "CREATE TABLE train_members (sha TEXT, branch TEXT, pull_request INTEGER, head TEXT, PRIMARY KEY (sha, branch, pull_request))"
+glob = "trains/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let train;
+  try { train = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (typeof train?.sha !== 'string' || typeof train.branch !== 'string' || !Array.isArray(train.members)) { continue; }
+  for (const member of train.members) {
+    if (!Number.isInteger(member?.pull_request)) { continue; }
+    console.log(JSON.stringify({ sha: train.sha, branch: train.branch, pull_request: member.pull_request, head: typeof member.head === 'string' ? member.head : null }));
+  }
+}"'''
+
+# The pull requests a build asked for and couldn't merge, with why.
+[[table]]
+name = "train_left_out"
+ddl = "CREATE TABLE train_left_out (sha TEXT, branch TEXT, pull_request INTEGER, head TEXT, why TEXT, PRIMARY KEY (sha, branch, pull_request))"
+glob = "trains/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let train;
+  try { train = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (typeof train?.sha !== 'string' || typeof train.branch !== 'string' || !Array.isArray(train.left_out)) { continue; }
+  for (const left of train.left_out) {
+    if (!Number.isInteger(left?.pull_request)) { continue; }
+    const text = value => (typeof value === 'string' ? value : null);
+    console.log(JSON.stringify({ sha: train.sha, branch: train.branch, pull_request: left.pull_request, head: text(left.head), why: text(left.why) }));
+  }
+}"'''
+
+# A copy of every pull request in the repository, .twilightfactory/pull-requests/<number>.json (#2694). No machine
+# reads it. `head` and `head_sha` join with runs by branch and commit; `state` is open, closed or merged.
+[[table]]
+name = "pull_requests"
+ddl = "CREATE TABLE pull_requests (number INTEGER PRIMARY KEY, title TEXT, body TEXT, url TEXT, author TEXT, head TEXT, base TEXT, head_sha TEXT, state TEXT, created_at TEXT, updated_at TEXT, merged_at TEXT, merge_commit TEXT)"
+glob = "pull-requests/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let pr;
+  try { pr = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Number.isInteger(pr?.number)) { continue; }
+  const text = value => (typeof value === 'string' ? value : null);
+  console.log(JSON.stringify({
+    number: pr.number,
+    title: text(pr.title),
+    body: text(pr.body),
+    url: text(pr.url),
+    author: text(pr.author),
+    head: text(pr.head),
+    base: text(pr.base),
+    head_sha: text(pr.headSha),
+    state: text(pr.state),
+    created_at: text(pr.createdAt),
+    updated_at: text(pr.updatedAt),
+    merged_at: text(pr.mergedAt),
+    merge_commit: text(pr.mergeCommit),
+  }));
+}"'''
+
+# The issues each of those pull requests closes when it merges, by GitHub's closing references: one row per pair.
+[[table]]
+name = "pull_request_fixes"
+ddl = "CREATE TABLE pull_request_fixes (pull_request INTEGER, issue INTEGER, PRIMARY KEY (pull_request, issue))"
+glob = "pull-requests/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let pr;
+  try { pr = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Number.isInteger(pr?.number) || !Array.isArray(pr.fixes)) { continue; }
+  for (const issue of new Set(pr.fixes.filter(Number.isInteger))) {
+    console.log(JSON.stringify({ pull_request: pr.number, issue }));
+  }
+}"'''
+
+# Their comments, one row each. `kind` is comment for the conversation, review for a review comment, which has a `path`.
+[[table]]
+name = "pull_request_comments"
+ddl = "CREATE TABLE pull_request_comments (id INTEGER, kind TEXT, pull_request INTEGER, author TEXT, body TEXT, url TEXT, created_at TEXT, path TEXT, PRIMARY KEY (kind, id))"
+glob = "pull-requests/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let pr;
+  try { pr = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Number.isInteger(pr?.number) || !Array.isArray(pr.comments)) { continue; }
+  const text = value => (typeof value === 'string' ? value : null);
+  for (const comment of pr.comments) {
+    if (!Number.isInteger(comment?.id)) { continue; }
+    console.log(JSON.stringify({
+      id: comment.id,
+      kind: comment.kind === 'review' ? 'review' : 'comment',
+      pull_request: pr.number,
+      author: text(comment.author),
+      body: text(comment.body),
+      url: text(comment.url),
+      created_at: text(comment.createdAt),
+      path: text(comment.path),
+    }));
+  }
+}"'''
+
+# Every GitHub Actions run in the repository, .twilightfactory/runs/<id>.json (#2688, #2707), beside the issues and
+# pull requests. `workflow` is its file's name, such as `train-tests.yml`; `pull_requests` the numbers GitHub links it
+# to, as a JSON array for json_each. `ended` is when GitHub last touched a finished run, null while it runs.
 [[table]]
 name = "runs"
 ddl = "CREATE TABLE runs (id INTEGER PRIMARY KEY, workflow TEXT, name TEXT, title TEXT, event TEXT, branch TEXT, sha TEXT, status TEXT, conclusion TEXT, attempt INTEGER, pull_requests TEXT, created TEXT, started TEXT, ended TEXT, url TEXT)"
-glob = "../.tf/runs/*.json"
+glob = "runs/*.json"
 on-file = '''node -e "
 for (const file of process.argv.slice(1)) {
   let run;
@@ -140,7 +273,7 @@ for (const file of process.argv.slice(1)) {
 [[table]]
 name = "run_jobs"
 ddl = "CREATE TABLE run_jobs (run INTEGER, id INTEGER, name TEXT, status TEXT, conclusion TEXT, started TEXT, ended TEXT, step TEXT, error TEXT, PRIMARY KEY (run, id))"
-glob = "../.tf/runs/*.json"
+glob = "runs/*.json"
 on-file = '''node -e "
 for (const file of process.argv.slice(1)) {
   let run;
@@ -159,7 +292,7 @@ for (const file of process.argv.slice(1)) {
 [[table]]
 name = "run_failures"
 ddl = "CREATE TABLE run_failures (run INTEGER, job TEXT, test TEXT, message TEXT)"
-glob = "../.tf/runs/*.json"
+glob = "runs/*.json"
 on-file = '''node -e "
 for (const file of process.argv.slice(1)) {
   let run;
@@ -172,11 +305,19 @@ for (const file of process.argv.slice(1)) {
   }
 }"'''
 
-# A copy of each issue tf hears of from GitHub, .twilightfactory/issues/<number>.json, written from gh's events (#2659).
+# A copy of every issue in the repository, open and closed, .twilightfactory/issues/<number>.json (#2659). tf fills it
+# from GitHub's issue and comment lists, then from what is newer than its newest item and from gh's events (#2693).
 # No machine reads it. `labels` is a JSON array. A file with no title holds only comments and gives no row.
+# To search them by similarity with dirsql's embeddings plugin (#2660), from the checkout. tf's loop never loads the
+# plugin, and the query reads the files as a path-table because the CLI anchors this linked file's globs at its target:
+#
+#   uvx --with dirsql-plugin-embeddings dirsql query "
+#     SELECT content ->> 'number' AS number, content ->> 'title' AS title,
+#       vec_distance_cosine(embed(content ->> 'title' || char(10, 10) || coalesce(content ->> 'body', '')), embed('<question>')) AS distance
+#     FROM './.twilightfactory/issues/*.json' WHERE content ->> 'title' IS NOT NULL ORDER BY distance LIMIT 5"
 [[table]]
 name = "issues"
-ddl = "CREATE TABLE issues (number INTEGER PRIMARY KEY, title TEXT, body TEXT, state TEXT, labels TEXT, author TEXT, url TEXT)"
+ddl = "CREATE TABLE issues (number INTEGER PRIMARY KEY, title TEXT, body TEXT, state TEXT, labels TEXT, author TEXT, url TEXT, created_at TEXT, closed_at TEXT)"
 glob = "issues/*.json"
 on-file = '''node -e "
 for (const file of process.argv.slice(1)) {
@@ -192,6 +333,8 @@ for (const file of process.argv.slice(1)) {
     labels: JSON.stringify(Array.isArray(issue.labels) ? issue.labels : []),
     author: text(issue.author),
     url: text(issue.url),
+    created_at: text(issue.createdAt),
+    closed_at: text(issue.closedAt),
   }));
 }"'''
 

@@ -94,3 +94,6 @@ export const membersOf = async (cwd: string, ref: string, listed: gh.OpenPull[])
     .map(({ number }) => number)
     .toSorted((a, b) => a - b);
 };
+
+// How many pull requests the branch's build merged: its first-parent merges past main, whatever the riders did since (#3135).
+export const ridersOf = async (cwd: string, ref: string) => Number(await git(cwd, 'rev-list', '--count', '--first-parent', '--merges', ref, '--not', MAIN));

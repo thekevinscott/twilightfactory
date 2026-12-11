@@ -3,7 +3,7 @@ name: Train tests
 # Runs the suite on pull requests from train, train-<N>, split-*, fork-* and the old train-fix-* into main, and reports the "Train tests" check
 # main's branch rules require. GitHub can't filter pull_request by head branch, so feeders skip the job (#1800).
 # One runner job per train run (#2359): a reused tests.yml would start a job of its own plus one for the check.
-# The suite step matches tests.yml's; tests/specs/ci/train-tests.test.ts keeps them equal.
+# The suite step matches tests.yml's; tests/specs/test-runs/train-tests.test.ts keeps them equal.
 on:
   pull_request:
     branches: [main]
@@ -38,6 +38,8 @@ jobs:
       - name: Specs
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          # Progress goes on the train's head, where tf looks, not on GitHub's merge commit (#2725).
+          PROGRESS_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           node .github/scripts/tests-progress.mjs tests-progress/progress.json &
           progress=$!
