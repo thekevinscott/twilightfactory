@@ -1,0 +1,14 @@
+target = "file"
+commit = "aebb1f0d8"
+file = "tests/specs/oversight/actions-runs/history.test.ts"
+line = 185
+column = 5
+level = 2
+comment = """
+Changed: The runs-history spec no longer counts the sweep for old failed runs as a second read of the runs list. The sweep now finds no failed runs there.
+Why: The spec failed at random because the sweep (#2913) also reads page 1, filtered to failures, and whether the spec saw that read came down to timing (#3450).
+Risk: It changes an existing spec. If the sweep should never read page 1 again after a restart, this hides that.
+Check: That the sweep reading page 1 of failed runs on each start is what you want.
+"""
+source = "issue #3450"
+created = 2026-12-11T18:37:27Z
