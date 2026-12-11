@@ -7,6 +7,7 @@ import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
 import { claudeSession, claudeVersion, startClaude } from '../../claude-code.ts';
 import { pressUntil } from '../../press-until.ts';
+import { answerDialog } from '../../dialog-grace.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -97,27 +98,8 @@ test("Enter on the release button asks first, and confirming cuts a GitHub Relea
   await expectTerminal(term.getByText(/Release ccccccc as v\d{4}\.\d{2}\.\d{2}-ccccccc\?/)).toBeVisible();
   await expectTerminal(term.getByText('3 commits since v2026.11.01-aaaaaaa')).toBeVisible();
   expect(requestLog(log).filter(isRelease)).toEqual([]);
-  // The dialog takes no keys for a moment after it shows: Down until the ring leaves Release, then back up to it.
-  await expect
-    .poll(
-      () => {
-        // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the whole screen.
-        const moved = term._getScreenText().includes('❯ 2. Cancel');
-        if (!moved) {
-          term.write('\x1b[B');
-        }
-        return moved;
-      },
-      { interval: 200 },
-    )
-    .toBe(true);
-  // An Enter after a quick Down and Up is dropped: let the Down land first.
-  await new Promise(resolve => {
-    setTimeout(resolve, 300);
-  });
-  term.write('\x1b[A');
   await expectTerminal(term.getByText('❯ 1. Release')).toBeVisible();
-  term.write('\r');
+  await answerDialog(term);
   const release = JSON.parse((await next(isRelease)).body);
   expect(release.target_commitish).toBe(HEAD);
   expect(release.tag_name).toMatch(/^v\d{4}\.\d{2}\.\d{2}-ccccccc$/);
