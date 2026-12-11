@@ -1,7 +1,7 @@
 import { escapeHtml } from '/html.js';
 import { runCountdowns, tickCountdowns } from './countdown.js';
 import { empty } from './system-html.js';
-import { cells, lane } from './system-lanes.js';
+import { cells, issueCell, lane } from './system-lanes.js';
 import { mainCard } from './system-main.js';
 import { animate, snapshot, still } from './system-motion.js';
 import { redraw } from './system-redraw.js';
@@ -27,14 +27,17 @@ const startTrain = (apart, { asked = false, runnersFull = false } = {}) => {
   return `<section class="ask-train"><button type="button" class="start-train"${disabled}>Start a train now</button>${line}</section>`;
 };
 
-// Columns are placed by the stylesheet: queued, trains, main left to right (#2210).
-export const systemView = ({ lanes, apart, nextTrain, main, throughput, breaks }) => {
+// Columns are placed by the stylesheet: working, queued, trains, main left to right (#2210, #2568).
+export const systemView = ({ lanes, apart, working = [], nextTrain, main, throughput, breaks }) => {
   const trains = lanes.length > 0 ? lanes.map(lane).join('') : empty(NO_TRAIN);
   const queue = [startTrain(apart, nextTrain)];
   if (apart.length > 0) {
     queue.push(`<section class="apart" aria-label="Queued">${cells(apart)}</section>`);
   }
   const shown = [`<div class="trains">${trains}</div>`, `<div class="queue">${queue.join('')}</div>`];
+  if (working.length > 0) {
+    shown.push(`<section class="working"><ul class="riders">${working.map(issueCell).join('')}</ul></section>`);
+  }
   shown.push(mainCard(main, throughput, breaks));
   return shown.join('');
 };
