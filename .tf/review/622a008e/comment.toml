@@ -1,0 +1,14 @@
+target = "file"
+commit = "cfa93a7d"
+file = "tests/specs/claude-code/tf-mod-status-menu.test.ts"
+line = 99
+column = 1
+level = 2
+comment = """
+Changed: The new spec types Up and Enter as two writes instead of one, and Enter on the status row is answered by the pane except while the run menu is open.
+Why: Sent as one write, Claude Code read neither key, so the spec could never pass; and Enter with the menu open was closing it instead of picking the item (#2782).
+Risk: The two-write spec passes on main too on an idle box, so it guards the race only on a loaded runner and may not pin the original flake.
+Check: That the status-menu specs stop flaking on trains.
+"""
+source = "pr #2783"
+created = 2026-12-11T00:40:07Z
