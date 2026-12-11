@@ -11,6 +11,8 @@ const git = async (cwd: string, ...args: string[]) => (await promisify(execFile)
 
 const lines = (text: string) => (text ? text.split('\n') : []);
 
+const isNextTrain = (ref: string) => /^refs\/remotes\/origin\/train-\d+$/.test(ref);
+
 const merges = (cwd: string, head: string, onto: string) =>
   git(cwd, 'merge-tree', '--write-tree', onto, head).then(
     () => true,
@@ -18,10 +20,10 @@ const merges = (cwd: string, head: string, onto: string) =>
   );
 
 // A pull request is a suspect while any of its commits off main is in an open fix train, so a push on top keeps it out (#1804).
-// One that doesn't merge onto an open fix train or onto main is one a rebuild left out for conflicting with the new
-// main, so it stays out too until a push makes it merge (#2234). One that merges onto main rides, though a fix train left
-// it out for conflicting with another member: it was never on that train (#2721). Read from git each time, so the fix
-// train carries no record of it (#2270). Reads origin's refs as last fetched; the caller fetches.
+// One that doesn't merge onto an open fix train is one a rebuild left out, so it stays out too until a push makes it
+// merge (#2234), whatever main says: a split's left-out is a suspect without a verdict (#2731). Only a second regular
+// train's left-out rides once it merges onto main: it was never on a failed train (#2721). Read from git each time, so
+// the fix train carries no record of it (#2270). Reads origin's refs as last fetched; the caller fetches.
 export const regularTrainPulls = async (cwd: string, pulls: TrainPull[]): Promise<number[]> => {
   const fixTrains = lines(await git(cwd, 'for-each-ref', '--format=%(refname)', ...FIX_TRAIN_GLOBS.map(glob => `refs/remotes/origin/${glob}`))).filter(ref =>
     isFixTrainBranch(ref.slice('refs/remotes/origin/'.length)),
@@ -37,7 +39,8 @@ export const regularTrainPulls = async (cwd: string, pulls: TrainPull[]): Promis
       continue;
     }
     const clean = await Promise.all(fixTrains.map(fixTrain => merges(cwd, pull.head, fixTrain)));
-    if (clean.every(Boolean) || (await merges(cwd, pull.head, 'refs/remotes/origin/main'))) {
+    const conflicts = fixTrains.filter((_, index) => !clean[index]);
+    if (conflicts.length === 0 || (conflicts.every(isNextTrain) && (await merges(cwd, pull.head, 'refs/remotes/origin/main')))) {
       riders.push(pull.number);
     }
   }

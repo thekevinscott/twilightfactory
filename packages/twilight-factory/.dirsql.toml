@@ -177,10 +177,12 @@ for (const file of process.argv.slice(1)) {
 }"'''
 
 # A copy of every pull request in the repository, .twilightfactory/pull-requests/<number>.json (#2694). No machine
-# reads it; the review site's pr card does, for its title, body and url (#3276). `head` and `head_sha` join with runs by branch and commit; `state` is open, closed or merged.
+# reads it; the review site's pr card does, for its title, body and url (#3276), and its system tab, for the open ones (#3390).
+# `head` and `head_sha` join with runs by branch and commit; `state` is open, closed or merged. `draft` is 1 for a draft;
+# `mergeable` is mergeable, conflicting or unknown, as GitHub last computed it when the copy was read.
 [[table]]
 name = "pull_requests"
-ddl = "CREATE TABLE pull_requests (number INTEGER PRIMARY KEY, title TEXT, body TEXT, url TEXT, author TEXT, head TEXT, base TEXT, head_sha TEXT, state TEXT, created_at TEXT, updated_at TEXT, merged_at TEXT, merge_commit TEXT)"
+ddl = "CREATE TABLE pull_requests (number INTEGER PRIMARY KEY, title TEXT, body TEXT, url TEXT, author TEXT, head TEXT, base TEXT, head_sha TEXT, state TEXT, draft INTEGER, mergeable TEXT, created_at TEXT, updated_at TEXT, merged_at TEXT, merge_commit TEXT)"
 glob = "pull-requests/*.json"
 on-file = '''node -e "
 for (const file of process.argv.slice(1)) {
@@ -198,6 +200,8 @@ for (const file of process.argv.slice(1)) {
     base: text(pr.base),
     head_sha: text(pr.headSha),
     state: text(pr.state),
+    draft: pr.draft === true ? 1 : 0,
+    mergeable: text(pr.mergeable),
     created_at: text(pr.createdAt),
     updated_at: text(pr.updatedAt),
     merged_at: text(pr.mergedAt),
@@ -307,7 +311,8 @@ for (const file of process.argv.slice(1)) {
 
 # A copy of every issue in the repository, open and closed, .twilightfactory/issues/<number>.json (#2659). tf fills it
 # from GitHub's issue and comment lists, then from what is newer than its newest item and from gh's events (#2693).
-# No machine reads it. `labels` is a JSON array. A file with no title holds only comments and gives no row.
+# No machine reads it. `labels` is a JSON array. A file with no title holds only comments and gives no row. `parent` is
+# the epic it sits under, `blocked_by` how many open issues block it and `state_reason` why it closed (#3404).
 # To search them by similarity with dirsql's embeddings plugin (#2660), from the checkout. tf's loop never loads the
 # plugin, and the query reads the files as a path-table because the CLI anchors this linked file's globs at its target:
 #
@@ -317,7 +322,7 @@ for (const file of process.argv.slice(1)) {
 #     FROM './.twilightfactory/issues/*.json' WHERE content ->> 'title' IS NOT NULL ORDER BY distance LIMIT 5"
 [[table]]
 name = "issues"
-ddl = "CREATE TABLE issues (number INTEGER PRIMARY KEY, title TEXT, body TEXT, state TEXT, labels TEXT, author TEXT, url TEXT, created_at TEXT, closed_at TEXT)"
+ddl = "CREATE TABLE issues (number INTEGER PRIMARY KEY, title TEXT, body TEXT, state TEXT, labels TEXT, author TEXT, url TEXT, created_at TEXT, closed_at TEXT, parent INTEGER, blocked_by INTEGER, state_reason TEXT)"
 glob = "issues/*.json"
 on-file = '''node -e "
 for (const file of process.argv.slice(1)) {
@@ -335,6 +340,9 @@ for (const file of process.argv.slice(1)) {
     url: text(issue.url),
     created_at: text(issue.createdAt),
     closed_at: text(issue.closedAt),
+    parent: Number.isInteger(issue.parent) ? issue.parent : null,
+    blocked_by: Number.isInteger(issue.blockedBy) ? issue.blockedBy : null,
+    state_reason: text(issue.stateReason),
   }));
 }"'''
 
