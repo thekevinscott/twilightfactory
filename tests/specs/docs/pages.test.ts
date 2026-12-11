@@ -2,7 +2,8 @@
  * The docs site as a reader sees it, in a browser against the built site, so a refactor can't drop a page or its content unnoticed (#1532).
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Browser, chromium, type Page } from 'playwright-core';
@@ -22,10 +23,13 @@ let server: ChildProcess | undefined;
 let site: string;
 
 // vitepress serve reads only the configured outDir, so the build goes there (gitignored).
+// Empty test and package trees leave out the per-spec internals pages, which the crawl skips and which made the build slow (#3049).
 beforeAll(async () => {
-  execFileSync(vitepress, ['build'], { cwd: docs, stdio: 'pipe' });
+  const empty = mkdtempSync(path.join(tmpdir(), 'tf-docs-empty-'));
+  const env = { ...process.env, TF_DOCS_TESTS: empty, TF_DOCS_PACKAGES: empty };
+  execFileSync(vitepress, ['build'], { cwd: docs, stdio: 'pipe', env });
   const port = 45_000 + Math.floor(Math.random() * 5000);
-  server = spawn(vitepress, ['serve', '--port', String(port)], { cwd: docs, stdio: ['ignore', 'pipe', 'pipe'] });
+  server = spawn(vitepress, ['serve', '--port', String(port)], { cwd: docs, stdio: ['ignore', 'pipe', 'pipe'], env });
   await new Promise<void>((resolve, reject) => {
     let out = '';
     server?.stdout?.on('data', chunk => {
