@@ -465,9 +465,11 @@ const unloadFailedTrain = async (
   const onBoard = boarded.map(({ number }) => number);
   const [only] = boarded;
   const parent = { branch: failed.head, number: failed.number, headSha: failed.headSha };
-  if (boarded.length === 1 && only !== undefined) {
+  // A rider that pushed or closed since the run is no longer on board, but the run tested it, so the one left isn't the
+  // culprit: it splits off alone (#3135).
+  if (boarded.length === 1 && only !== undefined && onTrain.length === 1) {
     await holdCulprit(cwd, { number: only.number, head: only.headSha }, parent, run);
-  } else if (onBoard.length > 1 && !runnersFull) {
+  } else if (onBoard.length > 0 && onTrain.length > 1 && !runnersFull) {
     await splitFailedTrain(cwd, github, repo, parent, onBoard, branchesOf(listed), onFixTrainError, run);
   }
 };
