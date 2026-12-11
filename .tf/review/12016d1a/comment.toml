@@ -1,0 +1,14 @@
+target = "file"
+commit = "1f3cd06a2"
+file = "tests/specs/docs/pages.test.ts"
+line = 30
+column = 1
+level = 3
+comment = """
+Changed: The docs pages spec now serves the built site inside the test process on a free port, instead of running `vitepress serve` on a random one.
+Why: Random ports could clash between parallel specs and fail a train on a pull request that didn't cause it (#2511).
+Risk: `vitepress serve` prints the port it was asked for, so port 0 can't go through the command; the spec calls vitepress's own serve function by its file path, which a vitepress upgrade could move.
+Check: Nothing, for the record.
+"""
+source = "issue #2511"
+created = 2026-12-11T01:44:26Z
