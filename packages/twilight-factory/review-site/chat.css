@@ -39,7 +39,8 @@
     background: var(--night);
   }
 
-  .chat-resize {
+  .chat-resize,
+  .agent-resize {
     position: sticky;
     inset-block-start: var(--status);
     flex: none;
@@ -53,6 +54,7 @@
   }
 
   .chat-resize:hover,
+  .agent-resize:hover,
   body.chat-dragging .chat-resize {
     background: var(--rule);
   }
@@ -80,7 +82,8 @@
     padding-inline: 1rem;
   }
 
-  .chat h2 {
+  .chat h2,
+  .agent-pane h2 {
     margin: 0;
     padding-block: 0.25rem 0.75rem;
     color: var(--muted);
@@ -125,6 +128,48 @@
     font: 0.85rem / 1.5 var(--mono);
     text-align: start;
     cursor: pointer;
+  }
+
+  body.agent-dragging {
+    cursor: grabbing;
+  }
+
+  /* A subagent's chat dragged out of the list, between the chat and the pane (#2923). */
+  .agent-pane {
+    position: sticky;
+    inset-block-start: var(--status);
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    inline-size: 24rem;
+    min-inline-size: 0;
+    block-size: calc(100vh - var(--status));
+    padding-block: 0.6rem 1rem;
+    padding-inline: 1rem;
+    overflow: hidden;
+    background: var(--night);
+  }
+
+  .agent-pane-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .agent-pane-collapse {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: 1rem var(--mono);
+    cursor: pointer;
+  }
+
+  .agent-pane-log {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.6rem;
+    overflow-y: auto;
   }
 
   .chat-agent-head::before {
