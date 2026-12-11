@@ -93,6 +93,8 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
     cwd,
     agentRequests: journalRequests(line => process.stdout.write(line)),
     ...(ticks ? { ticked: (machine: string, count: number) => process.stdout.write(`tick: ${machine} ${count}\n`) } : {}),
+    // The pane reads the release on offer on its next refresh, which a `changed:` line starts.
+    releasesChanged: () => process.stdout.write('changed: releases\n'),
     readState: signedIn => Promise.all([snapshot(cwd, signedIn), closedIssues(signedIn.github, signedIn.repo).catch(() => [])]),
     screen: {
       signIn: verification => print('sign in', verification && `enter ${verification.userCode} at ${verification.verificationUri}`),
