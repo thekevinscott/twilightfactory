@@ -1,0 +1,14 @@
+target = "file"
+commit = "fc10e210"
+file = "tests/specs/oversight/tf-mod-pane-scroll.test.ts"
+line = 63
+column = 13
+level = 3
+comment = """
+Changed: Nothing in tf. This pull request goes back on a train unchanged apart from a merge of main.
+Why: Its one-PR train failed only on the pane scroll spec, where pressing G did not move the selection to the last issue in time. The pull request only changes how tf counts and logs its GitHub calls, and never touches the pane. The same spec passed on this branch on Actions (run 48721814854), and the third test in that file pressed G fine in the failing run.
+Risk: Treated as a timing flake in the pane spec, a missed key on a busy runner (#2712). If it is not one, the next train fails the same way.
+Check: Whether this spec fails again on other trains.
+"""
+source = "pr #2955"
+created = 2026-12-11T05:37:11Z
