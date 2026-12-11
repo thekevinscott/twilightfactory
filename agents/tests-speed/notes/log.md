@@ -28,3 +28,13 @@ Same five runs as the first pass; nothing new to measure.
 
 - Dropped lead: worktrees.test.ts (22 tests, 35-52s; each test 1.3-3.4s, uniform). Calling the cleanup function instead of starting tf breaks the black-box spec rule (#2367), so it is not a valid finding. The per-test cost is tf start-up plus one sweep; the lever is start-up itself, which the budget spec tracks.
 - Possible later lead: test.concurrent inside files whose tests each use their own tmp repo (worktrees.test.ts qualifies). No spec uses it today. Shards are balanced by duration, so the gain is unclear without a measured run; don't file on a guess.
+
+## 2026-12-11
+
+Runs read (all Train tests on split-2843-*): 48718371600, 48717854089, 48717339967 (green), 48717352405, 48717691979 (failing).
+
+- One job now, vitest on 3 workers (`--maxWorkers=3` in train-tests.yml). Specs vitest duration 1026-1544 s; budgets step 263-293 s. Sum of spec file times 2592-3823 s.
+- Budgets run serially, so their file times are wall-clock. system-tab 141-142 s (fixed 70 s windows per case), memory 45 s (warm-up past 40 s heap growth, deliberate), idle-calls 25 s (5 s refresh for Octokit pacing, deliberate), refresh 18 s (queue drain after measuring). Filed system-tab and refresh. Left memory and idle-calls: their waits have written reasons and the logs hold one number per run, nothing showing the wait is spare.
+- Start-up budget: first status 813-1392 ms (limit 2000), ready 998-1635 ms (limit 2500). With 12-09: max ready 1768 over ten runs, 71% of the limit. Spread still wide; no ratchet.
+- Filed: docs/pages.test.ts full vitepress build (40-77 s in beforeAll; site.test.ts got the empty-tree fix in #2749 and is 4-7 s). Review site fade fixed at 6.5 s (review-site-mod-pane "keeps a row that just closed" 10.6-11 s).
+- Still slow, not filed (covered by ci-speed / #2748 / #2921): worktrees.test.ts 55-68 s, dispatch.test.ts ~65 s, tf-mod.test.ts 52-58 s, review-site-system-live "new pull request shows" 22-23 s (QUIET_MS 7 s plus ~15 s unexplained; handOver's dead-loop wait is already fixed in 52d12e765, loop is alive here).
