@@ -1,5 +1,5 @@
 /**
- * The analytics tab charts the issues filed over time, split by who filed them, so a night's backlog shows where it came
+ * The system tab charts the issues filed over time, split by who filed them, so a night's backlog shows where it came
  * from (#3246). The source comes from what each issue already carries: `red` for tf's failing-main fixers, a scheduled
  * agent's label for that agent, and otherwise the issue's author, which is the bot for issues the orchestrator files.
  * The chart reads tf's local copy of the issues, never GitHub: the review site makes no GitHub reads (#3273).
@@ -58,7 +58,7 @@ const issue = (cwd: string, number: number, at: number, author: string, labels: 
 };
 
 /** Issues filed over time, one stacked bar per bucket with a part for each source, drawn on a canvas like the other charts (#3259). */
-describe('Issues filed by source on the analytics tab', () => {
+describe('Issues filed by source on the system tab', () => {
   /**
    * In the last hour tf filed a failing-main fixer and the tests-speed agent filed a speed-up in one minute, and in the
    * next the bot filed an unlabeled issue and someone else filed a bug. Zoomed in to minutes, the filed chart has a part
@@ -82,16 +82,16 @@ describe('Issues filed by source on the analytics tab', () => {
     const url = await serve(cwd, env);
     const page = await browser.newPage();
     onTestFinished(() => page.close());
-    await page.goto(new URL('/analytics/', url).href);
+    await page.goto(new URL('/system/', url).href);
 
     const pad = (value: number) => String(value).padStart(2, '0');
     const local = (at: number) => {
       const date = new Date(at);
       return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
     };
-    const label = () => page.locator('#analytics figure[data-chart="filed"] canvas').getAttribute('aria-label', { timeout: WAIT_MS });
+    const label = () => page.locator('#system figure[data-chart="filed"] canvas').getAttribute('aria-label', { timeout: WAIT_MS });
 
-    await page.locator('#analytics button[data-zoom="minute"]').click({ timeout: WAIT_MS });
+    await page.locator('#system button[data-zoom="minute"]').click({ timeout: WAIT_MS });
     await expect
       .poll(label, { timeout: WAIT_MS })
       .toBe(`filed per minute: ${local(first)} failing main 1, ${local(first)} tests-speed 1, ${local(second)} octocat 1, ${local(second)} thekevinbot 1`);
