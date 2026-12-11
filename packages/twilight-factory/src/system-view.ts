@@ -50,6 +50,8 @@ export interface SystemIssue {
 export interface SystemLane {
   branch: string;
   number: number;
+  // Its head commit, so a split of an earlier batch on the same pull request doesn't nest in it (#3509).
+  head: string;
   url: string;
   state: (typeof STATES)[keyof typeof STATES];
   // What a running run is doing now, with how long since it started (#2574).
@@ -198,6 +200,7 @@ export const systemView = async (
     lanes.push({
       branch: pull.head,
       number: pull.number,
+      head: pull.headSha,
       url: pull.url,
       state: STATES[run],
       ...runActivity(found, run, trainRun),
