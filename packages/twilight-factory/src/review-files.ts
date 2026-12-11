@@ -3,7 +3,7 @@ import { marked } from 'marked';
 import type { DirSQL } from 'dirsql';
 import { parse } from 'smol-toml';
 import * as gh from 'twilight-gh';
-import { database } from './dirsql.js';
+import { database, onRowChange } from './dirsql.js';
 import { commentHtml } from './review-comment.js';
 import { githubRepo } from './github-repo.js';
 import { signedIn } from './state.js';
@@ -123,7 +123,6 @@ interface Changes {
   wakers: Set<() => void>;
 }
 
-// One watch per checkout, never stopped: a stopped dirsql stream kept polling (#1227).
 const watched = new Map<DirSQL, Changes>();
 
 const changes = (db: DirSQL) => {
@@ -133,21 +132,15 @@ const changes = (db: DirSQL) => {
   }
   const fresh: Changes = { count: 0, wakers: new Set() };
   watched.set(db, fresh);
-  void (async () => {
-    for await (const { table } of db.watch()) {
-      if (table === null || !REVIEW_TABLES.has(table)) {
-        continue;
-      }
-      fresh.count += 1;
-      for (const wake of fresh.wakers) {
-        wake();
-      }
-      fresh.wakers.clear();
+  onRowChange(db, ({ table }) => {
+    if (table === null || !REVIEW_TABLES.has(table)) {
+      return;
     }
-  })().catch(() => {
-    if (watched.get(db) === fresh) {
-      watched.delete(db);
+    fresh.count += 1;
+    for (const wake of fresh.wakers) {
+      wake();
     }
+    fresh.wakers.clear();
   });
   return fresh;
 };

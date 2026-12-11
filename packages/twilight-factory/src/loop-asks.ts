@@ -32,6 +32,9 @@ export const loopAgents = async (cwd: string) => (await fromLoop(cwd, '/agents')
 // Run now goes through the loop's route, as the review site's pane does (#2108), so the mod keeps no copy of it (#2118).
 export const loopRunAgent = (cwd: string, name: string) => fromLoop(cwd, `/agents/run?${new URLSearchParams({ name })}`, 'POST');
 
+// When each issue opened, from the loop's issue copy, for `tf throughput` (#3210).
+export const loopOpenings = async (cwd: string) => (await fromLoop(cwd, '/openings')).openings as Record<string, string>;
+
 export const loopReport = async (cwd: string) => (await fromLoop(cwd, '/status')).lines as string[];
 
 // Main's spells of failing since `since`, from tests runs the loop reads (#3218).

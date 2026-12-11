@@ -3,6 +3,7 @@ import { promisify } from 'node:util';
 import { isTrainBranch } from 'twilight-gh';
 import { failingByDay, type Spell } from './failing.js';
 import { localDay } from './local-day.js';
+import { byDay, withLeads } from './throughput-days.js';
 import { type Spent, tokens } from './tokens.js';
 
 export { daysAgo, localDay, weekAgo } from './local-day.js';
@@ -13,6 +14,7 @@ export interface Merge {
   pullRequest: number | null;
   issue: number | null;
   lines: number;
+  leadMinutes: number | null;
 }
 
 export interface Day {
@@ -21,6 +23,7 @@ export interface Day {
   issues: number;
   lines: number;
   medianGapMinutes: number | null;
+  medianLeadMinutes: number | null;
   // Absent when tf's loop didn't answer with main's tests runs (#3218).
   failingMinutes?: number;
   trains: number;
@@ -78,6 +81,7 @@ const parse = (chunk: string): Merge & { train: [string, string] | undefined; br
     pullRequest: Number(subject.match(/^(?:Merge|Train:|Fix train:) pull request #(?<number>\d+)/)?.groups?.number) || null,
     issue: Number(subject.match(/ from (?:\S+\/)?issue-(?<number>\d+)$/)?.groups?.number) || null,
     lines: count('insertion') + count('deletion'),
+    leadMinutes: null,
     branch,
     train: isTrainBranch(branch) ? (parents.split(' ') as [string, string]) : undefined,
     parents: parents.split(' '),
@@ -123,17 +127,9 @@ const riderIssue = async (cwd: string, [base, tip]: string[]) => {
   return Number(subjects.match(/(?:^|into )issue-(?<number>\d+)$/m)?.groups?.number) || null;
 };
 
-const median = (values: number[]) => {
-  if (values.length === 0) {
-    return null;
-  }
-  const sorted = [...values].sort((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  return Math.round(sorted.length % 2 ? (sorted[middle] as number) : ((sorted[middle - 1] as number) + (sorted[middle] as number)) / 2);
-};
-
-// Read from the merges on origin/main alone, so it needs neither GitHub nor stored state (#1646).
-export const throughput = async (cwd: string, since: string, bugIssues: BugIssue[] = [], tokensSince = since) => {
+// Read from the merges on origin/main alone, so it needs neither GitHub nor stored state (#1646). `opened` holds when
+// each issue opened, from the loop's issue copy.
+export const throughput = async (cwd: string, since: string, opened: Record<string, string> = {}, bugIssues: BugIssue[] = [], tokensSince = since) => {
   const from = new Date(`${since}T00:00:00`).toISOString();
   const range = ['--first-parent', '--merges', 'origin/main'];
   // biome-ignore lint/security/noSecrets: a git log format, not a secret.
@@ -159,45 +155,12 @@ export const throughput = async (cwd: string, since: string, bugIssues: BugIssue
       trains.push({ at: merge.at, branch, pullRequest: merge.pullRequest, pullRequests: riders.length });
     }
   }
+  withLeads(merges, opened);
   const failures = failuresOf(trains);
-  const before = (await git(cwd, ['log', '-1', '--format=%cI', `--until=${from}`, ...range])).trim();
-  let previous = before ? Date.parse(before) : undefined;
-  const days = new Map<string, Day & { gaps: number[] }>();
-  const dayOf = (at: string) => {
-    const day = localDay(at);
-    const entry = days.get(day) ?? { day, merges: 0, issues: 0, lines: 0, medianGapMinutes: null, trains: 0, failed: 0, splits: 0, passRate: null, gaps: [] };
-    days.set(day, entry);
-    return entry;
-  };
-  for (const merge of merges) {
-    const entry = dayOf(merge.at);
-    entry.merges += 1;
-    entry.issues += merge.issue ? 1 : 0;
-    entry.lines += merge.lines;
-    const at = Date.parse(merge.at);
-    if (previous !== undefined) {
-      entry.gaps.push((at - previous) / 60_000);
-    }
-    previous = at;
-  }
-  for (const train of trains) {
-    dayOf(train.at).trains += 1;
-  }
-  for (const failure of failures) {
-    const entry = dayOf(failure.at);
-    entry.failed += 1;
-    entry.splits += failure.splits.length;
-  }
+  // git's --until is inclusive, so a merge at exactly midnight would also count as the one before the range.
+  const before = (await git(cwd, ['log', '-1', '--format=%cI', `--until=${new Date(Date.parse(from) - 1000).toISOString()}`, ...range])).trim();
   return {
-    days: [...days.values()]
-      .toSorted((a, b) => a.day.localeCompare(b.day))
-      .map(
-        ({ gaps, ...day }): Day =>
-          Object.assign(day, {
-            medianGapMinutes: median(gaps),
-            passRate: day.trains + day.failed > 0 ? Math.round((100 * day.trains) / (day.trains + day.failed)) / 100 : null,
-          }),
-      ),
+    days: byDay(merges, trains, failures, before),
     merges,
     trains,
     failures,
@@ -212,7 +175,7 @@ export const withFailing = (days: Day[], spells: Spell[], since: string, now = D
   const all = new Map(days.map(day => [day.day, day]));
   for (const day of failing.keys()) {
     if (!all.has(day)) {
-      all.set(day, { day, merges: 0, issues: 0, lines: 0, medianGapMinutes: null, trains: 0, failed: 0, splits: 0, passRate: null });
+      all.set(day, { day, merges: 0, issues: 0, lines: 0, medianGapMinutes: null, medianLeadMinutes: null, trains: 0, failed: 0, splits: 0, passRate: null });
     }
   }
   return [...all.values()].sort((a, b) => a.day.localeCompare(b.day)).map(day => Object.assign(day, { failingMinutes: failing.get(day.day) ?? 0 }));
@@ -277,7 +240,7 @@ export const tokensTable = ({ days, agents }: { days: (Spent & { day: string })[
 export const throughputTable = (days: Day[]) => {
   const most = Math.max(1, ...days.map(day => day.merges));
   const rows = [
-    ['day', 'merges', 'issues', 'lines', 'gap', 'trains', 'failed', 'splits', 'pass', 'failing', ''],
+    ['day', 'merges', 'issues', 'lines', 'gap', 'trains', 'failed', 'splits', 'pass', 'lead', 'failing', ''],
     ...days.map(day => [
       day.day,
       String(day.merges),
@@ -288,6 +251,7 @@ export const throughputTable = (days: Day[]) => {
       String(day.failed),
       String(day.splits),
       day.passRate === null ? '-' : `${Math.round(day.passRate * 100)}%`,
+      gap(day.medianLeadMinutes),
       day.failingMinutes === undefined || day.failingMinutes === 0 ? '-' : gap(day.failingMinutes),
       '#'.repeat(Math.ceil((40 * day.merges) / most)),
     ]),

@@ -1,0 +1,14 @@
+target = "file"
+commit = "23f755b8"
+file = "packages/twilight-factory/src/train.ts"
+line = 92
+column = 1
+level = 2
+comment = """
+Changed: tf opens a new train pull request only when it rebuilds a failed train with the next batch. A train rebuilt after a cancelled run, a conflict with main or a fork keeps its pull request.
+Why: Opening a new one on every rebuild broke the fork spec (#2447), which expects no new train pull request, and made tf close and reopen a cancelled train on every tick (#3510's train run 48869515665).
+Risk: A guess at what counts as a new batch. If Kevin wants a fork's rebuilt train to be a batch of its own too, its splits still share the old number.
+Check: That splits of a failed train never share a name with the batch that rides after it.
+"""
+source = "pr #3515"
+created = 2026-12-11T21:06:02Z
