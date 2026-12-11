@@ -1,0 +1,14 @@
+target = "file"
+commit = "5a47e10d1"
+file = "tests/docker/compose.yaml"
+line = 24
+column = 1
+level = 3
+comment = """
+Changed: The test container now tells the kernel to hand connects waiting on a closing listener to another listener on the same port, instead of resetting them.
+Why: When a spec swaps its loop, the old loop lets go of the shared port, and reads queued on it failed with ECONNRESET, which flaked loop-restart on a train (#3288).
+Risk: The fix lives in the container setting, not in tf. Specs run outside that container, or on a kernel older than 5.14, can still see the reset.
+Check: Nothing, for the record.
+"""
+source = "issue #3288"
+created = 2026-12-11T13:28:20Z
