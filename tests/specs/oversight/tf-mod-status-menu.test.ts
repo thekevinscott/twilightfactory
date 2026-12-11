@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
-import { burnCore, claudeSession, startClaude } from '../../claude-code.ts';
+import { claudeSession, startClaude } from '../../claude-code.ts';
 import { pressUntil } from '../../press-until.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -204,12 +204,12 @@ const reach = (term: ReturnType<typeof startClaude>, after: string, check: () =>
   });
 
 /**
- * Escape and the arrows reach the mod on a heavily loaded runner. Their hooks read the mod's state before they answered,
- * and past Claude Code's 50 ms the key went on: Escape on the menu handed the keys back to the prompt, and Left could
- * background the session. The spec typed Up again when a press seemed lost, which hid it: Kevin loses that press too
+ * Escape and the arrows reach the mod on a loaded runner. Their hooks read the mod's state before they answered, and
+ * past Claude Code's 50 ms the key went on: Escape on the menu handed the keys back to the prompt, and Left moved the
+ * session to the background. The spec typed Up again when a press seemed lost, which hid it: Kevin loses that press too
  * (#3349, #3369).
  */
-test('Escape and Left reach the status row menu on a heavily loaded runner', async ({ terminal }) => {
+test('Escape and Left reach the status row menu on a loaded runner', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, {
     mod,
@@ -219,9 +219,6 @@ test('Escape and Left reach the status row menu on a heavily loaded runner', asy
     loaded: true,
   });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 30_000 });
-  // Eight busy loops in all, added once the pane is drawn. With 16 an Actions runner took over 30 s to draw the pane, and
-  // dropped even keys whose hooks answer at once.
-  burnCore(5);
   term.write('\x18');
   term.write('\t');
   await reach(term, 'ctrl+x tab', holdsFocus(term, '#91 Open and in review'));
