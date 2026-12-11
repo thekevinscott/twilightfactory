@@ -141,7 +141,8 @@ export const identity = async (cwd: string) =>
 // Rebuilds the branch from main with each pull request's head; one that conflicts is left out. Returns what it built; its members
 // are the ones merged (#2721).
 // An open fix train passes its own branch, so it keeps its pull request when its lowest member leaves (#2230).
-export const buildFixTrain = async (cwd: string, pulls: number[], branch: string): Promise<Build> => {
+// Each merge names its pull request's branch, as a regular train's does, so tf throughput counts its issue (#2727).
+export const buildFixTrain = async (cwd: string, pulls: number[], branch: string, branches: ReadonlyMap<number, string>): Promise<Build> => {
   const main = await fetchBranch(cwd, 'main');
   const dir = await mkdtemp(path.join(tmpdir(), `tf-${branch}-`));
   await git(cwd, 'worktree', 'add', '-q', '--detach', dir, main);
@@ -153,7 +154,7 @@ export const buildFixTrain = async (cwd: string, pulls: number[], branch: string
     for (const pull of ascending(pulls)) {
       await git(dir, 'fetch', '-q', 'origin', `refs/pull/${pull}/head`);
       const head = await git(dir, 'rev-parse', 'FETCH_HEAD');
-      const merged = await git(dir, ...as, 'merge', '-q', '--no-ff', '-m', `Fix train: pull request #${pull}`, 'FETCH_HEAD').then(
+      const merged = await git(dir, ...as, 'merge', '-q', '--no-ff', '-m', fixTrainMessage(pull, branches.get(pull)), 'FETCH_HEAD').then(
         () => true,
         () => false,
       );
@@ -167,6 +168,11 @@ export const buildFixTrain = async (cwd: string, pulls: number[], branch: string
   } finally {
     await git(cwd, 'worktree', 'remove', '--force', dir);
   }
+};
+
+const fixTrainMessage = (pull: number, branch: string | undefined) => {
+  const message = `Fix train: pull request #${pull}`;
+  return branch ? `${message} from ${branch}` : message;
 };
 
 // The pull requests whose heads are merged into the branch, out of the open ones given.
@@ -237,10 +243,11 @@ export const startFixTrain = async (
   repo: string,
   branch: string,
   pulls: number[],
+  branches: ReadonlyMap<number, string>,
   onError: (error: Error) => void,
   origin: Origin,
 ) => {
-  const built = await buildFixTrain(cwd, pulls, branch);
+  const built = await buildFixTrain(cwd, pulls, branch, branches);
   const number = await openFixTrain(
     github,
     repo,
@@ -264,6 +271,7 @@ export const splitFailedTrain = async (
   repo: string,
   failed: { branch: string; number: number; headSha: string },
   pulls: number[],
+  branches: ReadonlyMap<number, string>,
   onError: (error: Error) => void = () => undefined,
   run?: number,
 ) => {
@@ -279,7 +287,7 @@ export const splitFailedTrain = async (
   };
   let started = false;
   for (const [index, half] of splitTrain(pulls).entries()) {
-    started = (await startFixTrain(cwd, github, repo, names[index] ?? '', half, onError, origin)) || started;
+    started = (await startFixTrain(cwd, github, repo, names[index] ?? '', half, branches, onError, origin)) || started;
   }
   return started;
 };
