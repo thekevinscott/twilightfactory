@@ -1,0 +1,14 @@
+target = "file"
+commit = "8fc2e01b"
+file = "packages/twilight-factory/mod/hooks/review.ts"
+line = 38
+column = 1
+level = 3
+comment = """
+Changed: A session starts the review server on its own only when the pane already shows a review URL, as after a mod reload. Otherwise it starts with the review, as before.
+Why: Starting one server per session made every mod spec run its own, and the extra load timed out two review-site specs on the train (#2766).
+Risk: Guess that the load caused those timeouts; the failing specs don't touch the mod. If the URL is not kept across a reload, a reload leaves the site down until the review opens again.
+Check: That the review URL answers after a mod reload.
+"""
+source = "pr #2770"
+created = 2026-12-11T11:35:56Z

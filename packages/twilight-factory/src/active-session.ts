@@ -58,9 +58,9 @@ export const activeSession = async (repo: string): Promise<string | undefined> =
 export type { LoopReads } from './loop-reads.js';
 
 // The review site's key to the loop's writes, from a secret tf keeps beside its token file. Not from the token: a loop
-// restarted on another token would turn away every page already open (#2578). Only the loop's socket, which only its
-// user can open, gives it out (#2148).
-const reviewKey = async (repo: string) =>
+// restarted on another token would turn away every page already open (#2578). Only its user can read the secret (#2148),
+// so the review server derives it too and never waits on a loop for it (#3147).
+export const reviewKey = async (repo: string) =>
   createHmac('sha256', await reviewSecret())
     .update(`tf review site ${repo}`)
     .digest('hex');
