@@ -233,18 +233,18 @@ export const tokensTable = ({ days, agents }: { days: (Spent & { day: string })[
 export const throughputTable = (days: Day[]) => {
   const most = Math.max(1, ...days.map(day => day.merges));
   const rows = [
-    ['day', 'merges', 'issues', 'lines', 'gap', 'failing', 'trains', 'failed', 'splits', 'pass', ''],
+    ['day', 'merges', 'issues', 'lines', 'gap', 'trains', 'failed', 'splits', 'pass', 'failing', ''],
     ...days.map(day => [
       day.day,
       String(day.merges),
       String(day.issues),
       String(day.lines),
       gap(day.medianGapMinutes),
-      day.failingMinutes === undefined || day.failingMinutes === 0 ? '-' : gap(day.failingMinutes),
       String(day.trains),
       String(day.failed),
       String(day.splits),
       day.passRate === null ? '-' : `${Math.round(day.passRate * 100)}%`,
+      day.failingMinutes === undefined || day.failingMinutes === 0 ? '-' : gap(day.failingMinutes),
       '#'.repeat(Math.ceil((40 * day.merges) / most)),
     ]),
   ];
