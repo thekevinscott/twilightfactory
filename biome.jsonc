@@ -148,7 +148,8 @@
           "loopLog",
           "githubChanged",
           "runtimeDir",
-          "whenDone"
+          "whenDone",
+          "forFile"
         ]
       }
     },
@@ -227,6 +228,7 @@
         "!packages/twilight-factory/src/flakes.ts",
         "!packages/twilight-factory/src/pull-request-files.ts",
         "!packages/twilight-factory/src/issue-files.ts",
+        "!packages/twilight-factory/src/train-breaks.ts",
         "!packages/twilight-factory/src/actions-runs.ts"
       ],
       "linter": {

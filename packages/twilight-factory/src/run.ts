@@ -211,13 +211,13 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
     },
     machines: followMachines,
     system: async () => {
-      const [{ github, repo, main, trainRun, finishedTrainRuns }, signedIn] = await Promise.all([core.heldGitHub('first'), core.heldGitHub()]);
+      const [{ github, repo, main, trainRun }, signedIn] = await Promise.all([core.heldGitHub('first'), core.heldGitHub()]);
       // Open issues by the status tf's pane shows them in, from the same held read (#2534).
       const issues = async () => {
         const { issues: listed } = await snapshot(cwd, signedIn);
         return listed.filter(({ state }) => state === 'open').map(({ status }) => status);
       };
-      return (await import('./system-view.js')).systemView(cwd, github, repo, main, signedIn.github, trainRun, finishedTrainRuns, issues);
+      return (await import('./system-view.js')).systemView(cwd, github, repo, main, signedIn.github, trainRun, issues);
     },
     analytics: async () => {
       // Four weeks of merges at their own minute, so the charts zoom out to weeks; the table keeps its week (#3214).
