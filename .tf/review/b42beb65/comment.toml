@@ -1,0 +1,14 @@
+target = "file"
+commit = "32783910"
+file = "packages/twilight-factory/src/fix-train.ts"
+line = 36
+column = 1
+level = 0
+comment = """
+Changed: A train that failed with several pull requests aboard no longer names a culprit when all but one have pushed or closed since. tf splits the one left onto a train of its own and tests it alone first.
+Why: Train 2 failed with #3035 and #3058; #3058 pushed, and #3035's agent got failures #3058 caused (#3279). tf counted members by current heads, so the one left looked like a lone member.
+Risk: It changes the fix-train decision and the regular train's split. A one-member split costs one more train run before a real culprit gets its agent.
+Check: That a train failing with several aboard always splits before any agent gets its failures, and that no empty split branch appears.
+"""
+source = "issue #3279"
+created = 2026-12-11T13:21:51Z
