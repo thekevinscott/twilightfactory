@@ -7,6 +7,7 @@ import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
 import { isGithubWrite, startReadOnly } from '../../claude-code.ts';
 import { pressUntil } from '../../press-until.ts';
+import { answerDialog } from '../../dialog-grace.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -24,11 +25,6 @@ const ringed = (term: Term) => () =>
       .map(cell => cell.data)
       .join(''),
   );
-
-const settle = () =>
-  new Promise(resolve => {
-    setTimeout(resolve, 300);
-  });
 
 const until = (check: () => boolean) =>
   vi.waitFor(() => {
@@ -53,25 +49,8 @@ test('A read-only session cuts no release when Kevin confirms one', async ({ ter
   await pressUntil(term, '\x1b[C', ringHolds(term, /^release due$/));
   term.write('\r');
   await expectTerminal(term.getByText(/Release ccccccc as v\d{4}\.\d{2}\.\d{2}-ccccccc\?/)).toBeVisible();
-  // The dialog takes no keys for a moment after it shows: Down until the ring leaves Release, then back up to it.
-  await expect
-    .poll(
-      () => {
-        // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the whole screen.
-        const moved = term._getScreenText().includes('❯ 2. Cancel');
-        if (!moved) {
-          term.write('\x1b[B');
-        }
-        return moved;
-      },
-      { interval: 200 },
-    )
-    .toBe(true);
-  // An Enter after a quick Down and Up is dropped: let the Down land first.
-  await settle();
-  term.write('\x1b[A');
   await expectTerminal(term.getByText('❯ 1. Release')).toBeVisible();
-  term.write('\r');
+  await answerDialog(term);
   await expectTerminal(term.getByText(`tf: no release: ${REFUSED}`)).toBeVisible({ timeout: 15_000 });
   expect(requestLog(log).filter(isGithubWrite)).toEqual([]);
 }, 60_000);
