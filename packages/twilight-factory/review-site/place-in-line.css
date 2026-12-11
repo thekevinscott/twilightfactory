@@ -1,0 +1,17 @@
+@layer review {
+  /* tf's place-in-line badge (#3256): a stub of the queue ahead, with the place in it. */
+  .place-in-line {
+    display: inline-grid;
+    place-items: center;
+    min-inline-size: 1.1rem;
+    block-size: 1.1rem;
+    padding-inline: 0.55rem 0.3rem;
+    border-radius: 0.55rem;
+    background: radial-gradient(circle at 0.3rem 50%, var(--rule) 0.12rem, transparent 0.13rem), var(--paper);
+    box-shadow: inset 0 0 0 0.15rem rgb(255 181 71);
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+}

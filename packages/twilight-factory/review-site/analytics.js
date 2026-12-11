@@ -116,11 +116,15 @@ const charts = (events, zoom, now) => {
 export const analyticsView = ({ throughput, events, tokens }, zoom = 'hour', now = Date.now()) =>
   `<section class="card"><h2>throughput</h2>${charts(events, zoom, now)}${throughputTable(throughput)}</section>${tokensCard(tokens)}`;
 
+// The cards' shape until the first read answers, which can take many seconds, so the tab never reads as broken (#3326).
+const bone = kind => `<div class="bone ${kind}"></div>`;
+const SKELETON = `<div class="skeleton" aria-busy="true" aria-label="loading"><section class="card"><h2>throughput</h2>${bone('zoom')}${METRICS.map(() => bone('chart')).join('')}${bone('table')}</section><section class="card"><h2>tokens</h2>${bone('table')}</section></div>`;
+
 // The throughput beside the machines' diagrams and counts, which left the trains tab (#3238). The numbers move only
 // when something merges, so a slow poll is enough; a zoom redraws from the last read, and the machines follow the
 // loop's one stream (#2701).
 export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
-  let throughput = '';
+  let throughput = SKELETON;
   let machines = '';
   let drawn;
   let body;
@@ -161,6 +165,7 @@ export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
     body = read;
     throughput = analyticsView(body, zoom);
   };
+  show();
   const poll = () =>
     load()
       .catch(error => {

@@ -12,7 +12,6 @@ import { releaseButton } from '/pane-release.js';
 import { fadeColor, fadeGone, readPane, spinDots, ticker } from '/pane-motion.js';
 
 const KEEPS_ESCAPE = 'input, textarea, select, .pane-popover';
-
 // Polls tf's snapshot into `section`, and its status row into `statusCell`, the page's top row (#2181). The section gets the mod pane's keys (#2104): Up
 // from the chat's empty prompt takes them, Escape gives them back. A click on a row, or Enter, opens its issue in place of the list (#2647), and back or
 // Escape returns to the list with that row ringed (#2119). The command bar's buttons do the ringed row's keys. The ring and open epics live in this page alone.
@@ -82,7 +81,7 @@ export const mountPane = (section, { statusCell, pollMs = 3000 }) => {
     ticking(justClosed.length > 0 || section.querySelector('[data-spin]') !== null);
   };
   const shown = issueSlot({ changed: draw });
-  const layered = mountLayouts({ list, put, changed: draw, open: number => show(number) });
+  const layered = mountLayouts({ list, put, changed: draw, open: number => show(number), tell });
   views = mountViews({ popover, home: section, toast: tell, changed: draw });
   const flip = (set, number) => {
     if (!set.delete(number)) {
@@ -95,6 +94,7 @@ export const mountPane = (section, { statusCell, pollMs = 3000 }) => {
     section.focus({ preventScroll: true });
     shown.open(number);
   };
+  globalThis.addEventListener('tf:open-issue', ({ detail }) => show(detail));
   const shut = () => {
     section.focus({ preventScroll: true });
     shown.shut();
