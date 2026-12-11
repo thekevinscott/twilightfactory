@@ -1,0 +1,11 @@
+target = "pr"
+commit = "df5cd47ea"
+level = 1
+comment = """
+Changed: The review site takes every action from anyone who can open its address, with no key link or cookie.
+Why: Kevin asked to drop the write key after Start a train now kept failing (#3228).
+Risk: It removes the guard from #2148. A review site bound to a network address lets anyone on that network close issues or start agents under the bot's token; only pages on other sites are still refused.
+Check: That the review site's host in .twilightfactory.toml is one only you can reach.
+"""
+source = "issue #3228"
+created = 2026-12-11T12:20:39Z

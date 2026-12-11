@@ -1,8 +1,8 @@
 /**
- * tf's loop takes writes on its localhost port only from the review site's own user (#2148). Anyone who reaches that
- * port, or the review site that proxies to it, could otherwise close issues or start agents under the bot's token. The
- * loop's Unix socket, which only its user can open, hands out the key, and the port takes a write only with it. The spec
- * reaches the port through `tf review-server` and the socket through `tf set` (#2370).
+ * The review site's address alone is enough to act from it (#3228). tf once took a write only from a page that had
+ * opened a keyed link, so a page opened at the plain address, or at another name for the same machine, failed every
+ * action (#2148). What stays is the check that a write comes from the site's own page: a page on another site may not
+ * post to the loop. The spec reaches the loop's port through `tf review-server` and its socket through `tf set`.
  */
 import { type ChildProcess, execFile, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -28,27 +28,25 @@ const serve = (cwd: string, env: Record<string, string | undefined>) => {
 };
 
 /**
- * A write on the port without the key is refused and changes nothing. The same write over the socket goes through, as
- * the mod's do, and on the port it goes through with the key the socket gives in a cookie. The port never gives the key.
+ * tf prints the site's plain address. A write sent there with no cookie goes through, from the site's own page or with
+ * no page at all, and one whose page sits on another site is refused and changes nothing. The site serves no key.
  */
-test("tf's loop takes a write on its port only with the key its socket gives", async () => {
+test('The review site takes a write at its plain address, and not from a page on another site', async () => {
   const cwd = gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('run/go-plain', log), GH_TOKEN: 'gho_write_gate' });
   const tf = (...args: string[]) => promisify(execFile)(cli[0], [...cli.slice(1), ...args], { cwd, env, encoding: 'utf8' });
-  const url = await serve(cwd, env);
-  const key = /\/k\/(?<key>[0-9a-f]+)\/$/.exec(url)?.groups?.key ?? '';
-  const site = url.replace(/k\/[0-9a-f]+\/$/, '');
+  const site = await serve(cwd, env);
   const write = (name: string, headers: Record<string, string> = {}) =>
     fetch(`${site}api/settings?key=${name}&value=1`, { method: 'POST', headers }).then(response => response.status);
 
-  await expect.poll(() => write('stranger').catch(() => undefined)).toBe(403);
+  expect(site).toMatch(/^http:\/\/[^/]+\/$/);
+  await expect.poll(() => write('plain').catch(() => undefined)).toBe(200);
   await tf('set', 'mod', '1');
-  expect(key).toMatch(/^[0-9a-f]{32,}$/);
-  expect(await write('site', { cookie: `tf-review=${key}` })).toBe(200);
-  expect(await write('guess', { cookie: `tf-review=${'0'.repeat(64)}` })).toBe(403);
-  expect(JSON.parse((await tf('settings', '--json')).stdout)).toEqual({ 'auto-pickup': false, mod: 1, site: 1 });
+  expect(await write('page', { origin: new URL(site).origin })).toBe(200);
+  expect(await write('stranger', { origin: 'http://elsewhere.example' })).toBe(403);
+  expect(JSON.parse((await tf('settings', '--json')).stdout)).toEqual({ 'auto-pickup': false, mod: 1, page: 1, plain: 1 });
 
   expect((await fetch(`${site}api/key`)).status).toBe(404);
 }, 30_000);
