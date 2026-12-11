@@ -1,0 +1,11 @@
+target = "pr"
+commit = "757e65a4"
+level = 2
+comment = """
+Changed: Four pane specs now wait until issue #91 shows before pressing Ctrl-X and Tab. No assertion changed.
+Why: The status row shows review and release before tf's first snapshot arrives. Keyed in then, the pane takes the keys with no row to ring, and the ring does not move to #91 when the rows load, so the spec waits until it times out (#3117).
+Risk: The cause is read from the code and from the empty-list spec, which shows Tab rings nothing with no rows; it was not seen on a failing run. If Claude Code also drops Ctrl-X or Tab under load, these specs can still fail at #91.
+Check: That copy-link, status-row-keys, left-kept and settings stop failing at #91 on trains.
+"""
+source = "issue #3117"
+created = 2026-12-11T08:49:14Z
