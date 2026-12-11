@@ -1,4 +1,7 @@
-/** `tf throughput` is read from the merges on `main` alone, so it needs no stored state and no GitHub (#1646). */
+/**
+ * `tf throughput` is read from the merges on `main` alone, so it needs no stored state and no GitHub (#1646). The one
+ * exception is when each issue opened, which it reads from the copy of the issues tf's loop keeps on disk (#3210).
+ */
 import { execFile, execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -17,8 +20,10 @@ const merged = (cwd: string, branch: string, pullRequest: number, lines: number,
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
 };
 
-const throughput = async (cwd: string, ...args: string[]) =>
-  (await promisify(execFile)(cli[0], [...cli.slice(1), 'throughput', ...args], { cwd, encoding: 'utf8' })).stdout;
+const throughputIn = async (cwd: string, env: NodeJS.ProcessEnv, ...args: string[]) =>
+  (await promisify(execFile)(cli[0], [...cli.slice(1), 'throughput', ...args], { cwd, env, encoding: 'utf8' })).stdout;
+
+const throughput = (cwd: string, ...args: string[]) => throughputIn(cwd, process.env, ...args);
 
 /**
  * Per day: merges, distinct issues, lines changed and the median gap between merges. A merge from a branch that isn't `issue-<N>`
@@ -33,8 +38,8 @@ test('tf throughput counts merges, issues, lines and the gap between merges on m
   const report = JSON.parse(await throughput(cwd, '--since', '2026-12-07', '--json'));
 
   expect(report.days).toEqual([
-    { day: '2026-12-07', merges: 2, issues: 1, lines: 14, medianGapMinutes: 90, trains: 0, failed: 0, splits: 0, passRate: null },
-    { day: '2026-12-08', merges: 1, issues: 1, lines: 1, medianGapMinutes: 1320, trains: 0, failed: 0, splits: 0, passRate: null },
+    { day: '2026-12-07', merges: 2, issues: 1, lines: 14, medianGapMinutes: 90, medianLeadMinutes: null, trains: 0, failed: 0, splits: 0, passRate: null },
+    { day: '2026-12-08', merges: 1, issues: 1, lines: 1, medianGapMinutes: 1320, medianLeadMinutes: null, trains: 0, failed: 0, splits: 0, passRate: null },
   ]);
   expect(report.merges.map(({ pullRequest, issue }: { pullRequest: number; issue?: number }) => [pullRequest, issue])).toEqual([
     [7, 5],
@@ -42,6 +47,30 @@ test('tf throughput counts merges, issues, lines and the gap between merges on m
     [9, 6],
   ]);
 });
+
+/**
+ * Kevin wants the time from an issue being opened to its merge on main (#3210). Each merge from an issue's branch carries
+ * it, and each day the median of them, from the opening time in the loop's copy of the issues (#2693), which the
+ * command asks the running loop for (#1474). The fixture's
+ * issue #2 opened on 2026-01-01, so its merge two days later took 48 hours; a merge with no issue has no time.
+ */
+test('tf throughput times each issue from its opening to its merge on main', async () => {
+  const cwd = gitRepo();
+  merged(cwd, 'issue-2', 7, 1, '2026-01-03T00:00:00Z');
+  merged(cwd, 'agent-tests-speed', 8, 1, '2026-01-03T01:00:00Z');
+  const env = startLoop(cwd, { ...process.env, ...proxyEnv('issues-history'), GH_TOKEN: 'gho_throughput' });
+
+  await expect
+    .poll(async () => JSON.parse(await throughputIn(cwd, env, '--since', '2026-01-03', '--json')), { timeout: 20_000, interval: 500 })
+    .toMatchObject({
+      days: [{ day: '2026-01-03', medianLeadMinutes: 2880 }],
+      merges: [
+        { pullRequest: 7, issue: 2, leadMinutes: 2880 },
+        { pullRequest: 8, issue: null, leadMinutes: null },
+      ],
+    });
+  expect(await throughputIn(cwd, env, '--since', '2026-01-03')).toMatch(/^2026-01-03\s+2\s+1\s+2\s+1h00m\s+48h00m\b/m);
+}, 40_000);
 
 /** Without `--json`, each day prints as one aligned row, with the gap in minutes. */
 test('tf throughput prints a row per day', async () => {
