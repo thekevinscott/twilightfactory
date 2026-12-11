@@ -42,8 +42,6 @@ const card = (issue, live) => {
 
 const newestFirst = (a, b) => b.number - a.number;
 
-export const boardLoading = () => `<p class="empty">${escapeHtml('loading…')}</p>`;
-
 // `riders` holds the pull requests on a train, from the system view's read.
 export const issueBoard = (issues, iceboxed, live = [], riders = new Set()) => {
   const leaves = issue => ((issue.subIssues ?? []).length > 0 ? issue.subIssues.flatMap(leaves) : [issue]);
@@ -64,9 +62,9 @@ const READ_MS = 3000;
 
 const sameSet = (a, b) => a?.size === b.size && [...b].every(number => a.has(number));
 
-// The pull requests riding a train, read from the loop's system view at most every few seconds while the board shows:
-// undefined until the first read ends, so no card shows in the wrong column first. A failed first read leaves none on
-// a train. `changed` redraws once a read brings a different set.
+// The pull requests riding a train, read from the loop's system view at most every few seconds while the board shows.
+// None until the first read ends, so the board draws at once and its riders move over when the slow read lands (#2874).
+// `changed` redraws once a read brings a different set.
 export const trainRiders = changed => {
   let riders;
   let readAt = 0;
@@ -84,6 +82,6 @@ export const trainRiders = changed => {
     if (Date.now() - readAt >= READ_MS) {
       void read();
     }
-    return riders;
+    return riders ?? new Set();
   };
 };
