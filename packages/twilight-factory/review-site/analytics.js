@@ -48,10 +48,24 @@ const ZOOMS = {
 };
 const ORDER = Object.keys(ZOOMS);
 
+const total = values => values.reduce((all, value) => all + value, 0);
+
+const median = values => {
+  if (values.length === 0) {
+    return 0;
+  }
+  const sorted = values.toSorted((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return Math.round(sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2);
+};
+
+// Each metric's value for an event, null when it has none, and how a bucket combines them. Lead is the minutes from an
+// issue opening to its merge, so a bucket shows their median (#3210).
 const METRICS = [
-  ['merges', () => 1],
-  ['issues', event => (event.issue ? 1 : 0)],
-  ['lines', event => event.lines],
+  ['merges', () => 1, total],
+  ['issues', event => (event.issue ? 1 : 0), total],
+  ['lines', event => event.lines, total],
+  ['lead', event => event.leadMinutes ?? null, median],
 ];
 
 const buckets = (zoom, now) => {
@@ -65,15 +79,17 @@ const buckets = (zoom, now) => {
   return starts;
 };
 
-const chart = (name, value, events, starts) => {
-  const sums = starts.map(() => 0);
+const chart = (name, value, combine, events, starts) => {
+  const values = starts.map(() => []);
   for (const event of events) {
     const at = Date.parse(event.at);
     const index = starts.findLastIndex(start => start <= at);
-    if (index >= 0) {
-      sums[index] += value(event);
+    const own = value(event);
+    if (index >= 0 && own !== null) {
+      values[index].push(own);
     }
   }
+  const sums = values.map(combine);
   const most = Math.max(1, ...sums);
   const bars = sums
     .map((sum, index) => {
@@ -88,7 +104,7 @@ const chart = (name, value, events, starts) => {
 const charts = (events, zoom, now) => {
   const starts = buckets(zoom, now);
   const buttons = ORDER.map(name => `<button type="button" data-zoom="${name}"${name === zoom ? ' aria-pressed="true"' : ''}>${name}</button>`).join('');
-  return `<div class="zoom">${buttons}</div>${METRICS.map(([name, value]) => chart(name, value, events ?? [], starts)).join('')}`;
+  return `<div class="zoom">${buttons}</div>${METRICS.map(([name, value, combine]) => chart(name, value, combine, events ?? [], starts)).join('')}`;
 };
 
 export const analyticsView = ({ throughput, events }, zoom = 'hour', now = Date.now()) =>

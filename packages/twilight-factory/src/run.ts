@@ -217,12 +217,14 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
     analytics: async () => {
       // Four weeks of merges at their own minute, so the charts zoom out to weeks; the table keeps its week (#3214).
       const day = (back: number) => new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
-      const { days, merges } = await (await import('./throughput.js')).throughput(cwd, day(27));
+      const [{ throughput }, { issueOpenings }] = await Promise.all([import('./throughput.js'), import('./issue-files.js')]);
+      const { days, merges } = await throughput(cwd, day(27), await issueOpenings(cwd).catch(() => ({})));
       return {
         throughput: days.filter(({ day: date }) => date >= day(6)),
-        events: merges.map(({ at, lines, issue }) => ({ at, lines, issue })),
+        events: merges.map(({ at, lines, issue, leadMinutes }) => ({ at, lines, issue, leadMinutes })),
       };
     },
+    openings: async () => ({ openings: await (await import('./issue-files.js')).issueOpenings(cwd) }),
     systemChanges: onRan,
   };
   // A second loop for the repository would unlink the running one's socket and act on GitHub beside it (#1635).
