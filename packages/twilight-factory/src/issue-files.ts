@@ -1,10 +1,12 @@
 import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import type { DirSQL } from 'dirsql';
 import * as gh from 'twilight-gh';
-import { SETTINGS_DIR } from './dirsql.js';
+import { database, SETTINGS_DIR } from './dirsql.js';
 import type { GitHub } from './implementors/action.js';
 
 // A copy of GitHub's issues for dirsql to index (#2659). No machine reads it, so a lost or stale file changes nothing.
+// The pane reads each epic's sub-issues from it (#3399).
 const ISSUES_DIR = path.join(SETTINGS_DIR, 'issues');
 
 const RETRY_MS = 10 * 60_000;
@@ -23,6 +25,9 @@ interface IssueFile {
   // Set only by the history read, so the newest one is where the next read starts (#2693).
   updatedAt?: string;
   closedAt?: string | null;
+  stateReason?: string | null;
+  // The epic it is a sub-issue of, from gh's sub-issue events.
+  parent?: number;
   comments: StoredComment[];
 }
 
@@ -121,6 +126,14 @@ export const issueFiles = (events: Pick<gh.GH, 'on'>, cwd: string, onError: (err
       const file = read(number);
       write({ ...file, number, title, body, state, labels, author, url, comments: file?.comments ?? [] });
     }),
+    events.on('sub_issues', ({ type, data: { parent, sub } }) => {
+      const { parent: was, ...file } = read(sub) ?? { number: sub, comments: [] };
+      if (type !== 'sub_issues.sub_issue_removed') {
+        write({ ...file, parent });
+      } else if (was === parent) {
+        write(file);
+      }
+    }),
     // Pull requests' comments come too; only an issue already on file keeps them.
     events.on('issue_comment.created', ({ data }) => {
       const file = read(data.issue);
@@ -137,4 +150,58 @@ export const issueFiles = (events: Pick<gh.GH, 'on'>, cwd: string, onError: (err
       stop();
     }
   };
+};
+
+export interface StoredSubIssue {
+  number: number;
+  title: string;
+  url: string;
+  state: 'open' | 'closed';
+  stateReason?: string;
+}
+
+// An epic's sub-issues, by the epic gh's sub-issue events last put each under (#3399).
+export const storedSubIssues = async (cwd: string, epic: number): Promise<StoredSubIssue[]> => {
+  const rows = await database(cwd).query('SELECT number, title, url, state, state_reason FROM issues WHERE parent = ? ORDER BY number', [epic]);
+  return rows.map(row => {
+    const sub: StoredSubIssue = {
+      number: Number(row.number),
+      title: String(row.title ?? ''),
+      url: String(row.url ?? ''),
+      state: row.state === 'closed' ? 'closed' : 'open',
+    };
+    if (typeof row.state_reason === 'string') {
+      sub.stateReason = row.state_reason;
+    }
+    return sub;
+  });
+};
+
+// One watch per checkout, never stopped: a stopped dirsql stream kept polling (#1227).
+const subIssueWatches = new Map<DirSQL, Set<() => void>>();
+
+// Each time a sub-issue's row changes, as the copy fills after a read of it.
+export const onStoredSubIssues = (cwd: string, changed: () => void) => {
+  const db = database(cwd);
+  const known = subIssueWatches.get(db);
+  const listeners = known ?? new Set<() => void>();
+  if (!known) {
+    subIssueWatches.set(db, listeners);
+    void (async () => {
+      for await (const { table, row, oldRow } of db.watch()) {
+        if (table !== 'issues' || (row?.parent ?? oldRow?.parent ?? null) === null) {
+          continue;
+        }
+        for (const listener of listeners) {
+          listener();
+        }
+      }
+    })().catch(() => {
+      if (subIssueWatches.get(db) === listeners) {
+        subIssueWatches.delete(db);
+      }
+    });
+  }
+  listeners.add(changed);
+  return () => void listeners.delete(changed);
 };

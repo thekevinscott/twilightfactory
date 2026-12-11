@@ -44,6 +44,7 @@ export interface Entry {
   created_at: string;
   updated_at: string;
   closed_at: string | null;
+  state_reason?: string | null;
   pull_request?: unknown;
   sub_issues_summary?: { total: number; completed: number };
   issue_dependencies_summary?: { blocked_by: number };

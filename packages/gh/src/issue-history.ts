@@ -19,6 +19,8 @@ export interface HistoryIssue {
   createdAt: string;
   updatedAt: string;
   closedAt: string | null;
+  // GitHub's: `completed`, `not_planned`, ...
+  stateReason: string | null;
 }
 
 export interface HistoryComment {
@@ -84,6 +86,7 @@ export const issueHistory = async function* issueHistory(github: Octokit, repo: 
         createdAt: entry.created_at,
         updatedAt: entry.updated_at,
         closedAt: entry.closed_at,
+        stateReason: entry.state_reason ?? null,
       }));
   }
 };
