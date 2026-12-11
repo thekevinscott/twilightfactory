@@ -32,3 +32,7 @@ export const loopAgents = async (cwd: string) => (await fromLoop(cwd, '/agents')
 export const loopRunAgent = (cwd: string, name: string) => fromLoop(cwd, `/agents/run?${new URLSearchParams({ name })}`, 'POST');
 
 export const loopReport = async (cwd: string) => (await fromLoop(cwd, '/status')).lines as string[];
+
+// Main's spells of failing since `since`, from tests runs the loop reads (#3218).
+export const loopFailing = async (cwd: string, since: string) =>
+  (await fromLoop(cwd, `/failing?${new URLSearchParams({ since })}`)).failing as import('./failing.js').Spell[];
