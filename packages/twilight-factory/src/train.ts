@@ -75,6 +75,19 @@ interface Context {
   onFixTrainError?: (error: Error) => void;
 }
 
+// Whether GitHub closes a pull request whose head is pushed to equal its base is unconfirmed; left open, it would have
+// nothing to test and hold back the next train (#2065). A build that carries pull requests is a batch of its own, with a
+// new pull request, so a failed one's splits are named after it (#3510); the old one closes before the push, so it starts
+// no run on the new head. One that merged nothing but left heads out stays open: its body records them, so the next
+// tick doesn't rebuild (#2053).
+const retire = async ({ github, repo }: Context, open: gh.OpenPull, merged: number, empty: boolean) => {
+  if (empty) {
+    await gh.closePullRequest(github, repo, open.number, 'Closed: nothing is left on this train. The next pull request starts a new one.');
+  } else if (merged > 0) {
+    await gh.closePullRequest(github, repo, open.number, 'Closed: tf rebuilt this train as a new pull request.');
+  }
+};
+
 // Merges each candidate's head onto main with --no-ff; a head that doesn't merge cleanly is aborted and left out.
 const build = async ({ cwd, github, repo }: Context, candidates: Built[], open: gh.OpenPull | undefined) => {
   const dir = await mkdtemp(path.join(tmpdir(), 'tf-train-'));
@@ -105,11 +118,8 @@ const build = async ({ cwd, github, repo }: Context, candidates: Built[], open: 
       leftOut.push(pull);
     }
     empty = merged.length === 0 && leftOut.length === 0;
-    // Whether GitHub closes a pull request whose head is pushed to equal its base is unconfirmed; left open, it
-    // would have nothing to test and hold back the next train (#2065). One with left-out heads stays open: its body
-    // records them, so the next tick doesn't rebuild (#2053).
-    if (open && empty) {
-      await gh.closePullRequest(github, repo, open.number, 'Closed: nothing is left on this train. The next pull request starts a new one.');
+    if (open) {
+      await retire({ cwd, github, repo }, open, merged.length, empty);
     }
     await git(dir, 'push', '-q', '--force', 'origin', `HEAD:refs/heads/${TRAIN_BRANCH}`);
     sha = await git(dir, 'rev-parse', 'HEAD');
@@ -128,7 +138,7 @@ const build = async ({ cwd, github, repo }: Context, candidates: Built[], open: 
       members: members(merged),
       leftOut: members(leftOut),
     });
-  if (open) {
+  if (open && merged.length === 0) {
     await gh.updatePullRequestBody(github, repo, open.number, body);
     record(open.number);
   } else {
