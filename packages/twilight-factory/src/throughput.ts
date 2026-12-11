@@ -87,9 +87,34 @@ export const throughput = async (cwd: string, since: string, tokensSince = since
       .filter(chunk => chunk.trim())
       .map(parse);
   // A train lands its pull requests as merges on its own first-parent line; each counts, at the time the train landed (#1937).
+  // Trains' first-parent lines come from a few logs, one per run of trains in landing order, so a rider needs no spawn of
+  // its own (#3327). A run's oldest base is older than all its riders, so it stops each log's walk down main.
   const [landed, tips] = await Promise.all([read([`--since=${from}`, ...range]), issueBranches(cwd)]);
+  const trains = landed.flatMap(({ train }) => (train ? [train] : []));
+  const size = Math.max(1, Math.ceil(trains.length / 8));
+  const runs: [string, string][][] = [];
+  for (let at = 0; at < trains.length; at += size) {
+    runs.push(trains.slice(at, at + size));
+  }
+  const every = (await Promise.all(runs.map(run => read(['--first-parent', '--merges', `^${run[0]?.[0]}`, ...run.map(([, tip]) => tip)])))).flat();
+  const bySha = new Map(every.map(merge => [merge.sha, merge]));
+  const mainLine = new Set(landed.flatMap(({ sha, parents }) => [sha, parents[0] ?? '']));
+  // The train's first-parent line down to main, or null when it leaves what the logs read, such as at a commit that is
+  // no merge; that train is read on its own, as before.
+  const ridersOf = ([base, tip]: [string, string]) => {
+    const riders: ReturnType<typeof parse>[] = [];
+    for (let at = tip; at !== base && !mainLine.has(at); ) {
+      const rider = bySha.get(at);
+      if (!rider) {
+        return null;
+      }
+      riders.push(rider);
+      at = rider.parents[0] ?? '';
+    }
+    return riders.reverse();
+  };
   const perTrain = await inBatches(landed, async ({ train, parents: _, ...merge }) => {
-    const riders = train ? await read(['--first-parent', '--merges', `${train[0]}..${train[1]}`]) : [];
+    const riders = train ? (ridersOf(train) ?? (await read(['--first-parent', '--merges', `${train[0]}..${train[1]}`]))) : [];
     const landedRiders = await Promise.all(
       riders.map(async ({ train: _train, parents, ...rider }) =>
         Object.assign(rider, { at: merge.at, issue: rider.issue ?? (await riderIssue(cwd, tips, parents)) }),
