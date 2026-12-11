@@ -6,7 +6,7 @@ column = 5
 level = 2
 comment = """
 Changed: An issue waiting on its open pull request no longer reads its branch's pull request list on every tick. tf finds the pull request in the open list it already reads.
-Why: Every waiting issue paid one read per tick, and GitHub's lists change on any push, so those reads were rarely free (#2956).
+Why: The first calls-by-caller line from #2954 printed after this was written. Over 49 minutes, direct list reads of pull requests were the top spender, at 1003 calls (`read GET /pulls`). GraphQL reads were next, at 375. The branch-list reads this change removes are part of that 1003.
 Risk: When the open list shows a pull request on the branch, tf skips the check for an older pull request Kevin closed unmerged on that branch. tf resets such a branch before it opens another, so the case shouldn't arise.
 Check: That a pull request closed unmerged still makes its issue start over.
 """
