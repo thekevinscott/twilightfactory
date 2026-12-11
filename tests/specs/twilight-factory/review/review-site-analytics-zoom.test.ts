@@ -57,7 +57,8 @@ describe('Zoomable throughput charts on the analytics tab', () => {
   /**
    * Two pull requests merged a minute apart in the last local hour. Zoomed in to minutes, the merges chart has a bar of
    * one at each of their minutes and the lines chart their own lines. Zoomed out to hours, both fall in one bar that
-   * starts at that local hour, holding their sum. Each chart is drawn on its canvas, and no hand-drawn SVG chart is left.
+   * starts at that local hour, holding their sum. Each chart, the queue's included (#3245), is drawn on its canvas, and
+   * no hand-drawn SVG chart is left.
    */
   test('Zoomed in a bar per minute holds each merge; zoomed out to hours one bar sums them', async () => {
     const cwd = gitRepo();
@@ -92,12 +93,12 @@ describe('Zoomable throughput charts on the analytics tab', () => {
     await page.locator('#analytics button[data-zoom="minute"]').click({ timeout: WAIT_MS });
     await expect.poll(() => label('merges'), { timeout: WAIT_MS }).toBe(`merges per minute: ${local(first)} 1, ${local(second)} 1`);
     expect(await label('lines')).toBe(`lines per minute: ${local(first)} 10, ${local(second)} 4`);
-    await expect.poll(drawn, { timeout: WAIT_MS }).toEqual([true, true, true]);
+    await expect.poll(drawn, { timeout: WAIT_MS }).toEqual([true, true, true, true]);
 
     await page.locator('#analytics button[data-zoom="hour"]').click();
     await expect.poll(() => label('merges'), { timeout: WAIT_MS }).toBe(`merges per hour: ${local(hour.getTime() - 60 * MINUTE)} 2`);
     expect(await label('lines')).toBe(`lines per hour: ${local(hour.getTime() - 60 * MINUTE)} 14`);
-    await expect.poll(drawn, { timeout: WAIT_MS }).toEqual([true, true, true]);
+    await expect.poll(drawn, { timeout: WAIT_MS }).toEqual([true, true, true, true]);
     expect(await page.locator('#analytics svg').count()).toBe(0);
   }, 90_000);
 });
