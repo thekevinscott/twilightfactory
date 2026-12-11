@@ -1,0 +1,11 @@
+target = "pr"
+commit = "7c1a56c5c"
+level = 2
+comment = """
+Changed: `tf throughput` now shows, per day, the trains that landed, the trains that failed, the fix trains each failure split into with their pull requests, and the trains' pass rate.
+Why: Kevin asked to track trains over time (#3212).
+Risk: It reads them from main alone, as throughput always has (#1646), so a failure shows only once one of its halves lands. A failure whose halves all failed is missed, a culprit never counts toward its half, cancelled or rebuilt runs don't count, and the pass rate is landed trains over landed plus failed ones, not over every train run.
+Check: That these numbers are close enough, or whether he wants them read from GitHub's train runs instead.
+"""
+source = "issue #3212"
+created = 2026-12-11T12:17:00Z

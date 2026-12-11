@@ -44,7 +44,7 @@ test("The main card shows a failed run on main's head without trains", async () 
   const url = await serve(cwd, env);
   const page = await browser.newPage();
   onTestFinished(() => page.close());
-  await page.goto(new URL('/system/', url).href);
+  await page.goto(new URL('/trains/', url).href);
   const main = page.locator('section.main');
   await main.waitFor({ timeout: WAIT_MS });
   await expect.poll(() => main.getAttribute('aria-label'), { timeout: WAIT_MS }).toBe('main: failing');

@@ -53,11 +53,11 @@ describe('The system tab fits the window', () => {
       const page = await browser.newPage({ viewport });
       onTestFinished(() => page.close());
       await page.route('**/api/system*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SYSTEM) }));
-      await page.goto(new URL('/system/', url).href);
+      await page.goto(new URL('/trains/', url).href);
       await page.locator('section.main').waitFor({ timeout: WAIT_MS });
       await page.getByText('No train is open.').waitFor({ timeout: WAIT_MS });
 
-      const outside = await page.locator('#system section, #system button, #system a, #system .empty').evaluateAll(found =>
+      const outside = await page.locator('#trains section, #trains button, #trains a, #trains .empty').evaluateAll(found =>
         found
           .map(each => ({ name: `${each.tagName.toLowerCase()}.${each.className}`, box: each.getBoundingClientRect() }))
           .filter(({ box }) => box.left < 0 || box.right > document.documentElement.clientWidth)
