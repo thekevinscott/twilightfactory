@@ -1,0 +1,11 @@
+target = "pr"
+commit = "0e6451598"
+level = 2
+comment = """
+Changed: `tf throughput` and the analytics tab now count, per day, bugs filed and bugs fixed, with tf's `red` issues for a failing main in their own columns.
+Why: #3211 asks to track bugs over time, with the `bug` label plus `red` as its assumed definition.
+Risk: Three choices made without you. A bug counts as fixed on the day a merge from its `issue-<N>` branch lands, not when the issue closes, so a bug closed by hand or fixed from another branch never counts. An issue labeled both counts as red. The command asks the running loop for the issue copy, since only the loop opens dirsql (#1474), so with no loop it prints bugs empty and says why on stderr.
+Check: That the fixed counts match what you expect over a week, and whether bugs closed without a merge should count.
+"""
+source = "issue #3211"
+created = 2026-12-11T12:17:28Z
