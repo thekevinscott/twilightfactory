@@ -1,0 +1,14 @@
+target = "file"
+commit = "5c1b9c9e6"
+file = "tests/budget/system-tab.test.ts"
+line = 14
+column = 1
+level = 2
+comment = """
+Changed: The system-tab timing budget now takes seconds per case instead of 70 s: it waits until the loop goes quiet, idles 5 s, and sends its 10 polls 200 ms apart instead of 3 s.
+Why: Its fixed waits were about half of every train's budgets step (#3052).
+Risk: The one costly read it ever caught (a train-tests runs read) could not be traced for sure. If it came from gh's train-run watch, which reads every 60 s, the shorter case no longer reaches that tick, so the budget would stop seeing it. That read is on the loop's clock, not the tab's, so it was not the tab's cost to begin with.
+Check: That the budgets step drops by about two minutes, and that the spec's log line still shows 0 calls while polling.
+"""
+source = "issue #3052"
+created = 2026-12-11T05:42:15Z
