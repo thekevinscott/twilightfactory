@@ -26,8 +26,8 @@ const ringsStatus = (term: ReturnType<typeof startClaude>) => () => {
   return first !== undefined && [first, ...rest].filter(({ row }) => row === first.row).every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
-// Only the settings button at the status row's right end is ringed. Read by cell, since ⚙ is two cells wide.
-const ringsSettings = (term: ReturnType<typeof startClaude>) => () =>
+// Only the status row's button `text` is ringed. Read by cell, since ⚙ is two cells wide.
+const ringsOnly = (term: ReturnType<typeof startClaude>, text: string) => () =>
   // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the screen's size.
   Array.from({ length: term._rows }, (_, row) =>
     // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
@@ -36,7 +36,10 @@ const ringsSettings = (term: ReturnType<typeof startClaude>) => () =>
       .map(cell => cell.data)
       .join('')
       .trim(),
-  ).some(text => text === '⚙');
+  ).some(ringed => ringed === text);
+
+// Only the settings button at the status row's right end is ringed.
+const ringsSettings = (term: ReturnType<typeof startClaude>) => ringsOnly(term, '⚙');
 
 const until = (check: () => boolean, timeout?: number) =>
   vi.waitFor(
@@ -199,3 +202,39 @@ test('Enter right after the Up that rings the status opens its menu on a loaded 
   await expectTerminal(term.getByText('trigger plain run')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(SETTINGS)).notToBeVisible();
 }, 120_000);
+
+/**
+ * Escape and the arrows reach the mod on a heavily loaded runner. Their hooks read the mod's state before they answered,
+ * and past Claude Code's 50 ms the key went on: Escape on the menu handed the keys back to the prompt, and Left could
+ * background the session. The spec typed Up again when a press seemed lost, which hid it: Kevin loses that press too
+ * (#3349, #3369).
+ */
+test('Escape and Left reach the status row menu on a heavily loaded runner', async ({ terminal }) => {
+  const { log } = await proxyRequests();
+  const term = startClaude(terminal, {
+    mod,
+    env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' },
+    cols: 160,
+    cwd: gitRepo(),
+    loaded: 16,
+  });
+  await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 30_000 });
+  term.write('\x18');
+  term.write('\t');
+  await until(holdsFocus(term, '#91 Open and in review'), 15_000);
+  for (let round = 0; round < 3; round += 1) {
+    term.write('\x1b[A');
+    await until(ringsStatus(term), 15_000);
+    term.write('\r');
+    await expectTerminal(term.getByText('trigger plain run')).toBeVisible({ timeout: 15_000 });
+    term.write('\x1b');
+    await expectTerminal(term.getByText('trigger plain run')).notToBeVisible({ timeout: 15_000 });
+    await until(ringsStatus(term), 15_000);
+    term.write('\x1b[C');
+    await until(ringsOnly(term, 'review'), 15_000);
+    term.write('\x1b[D');
+    await until(ringsStatus(term), 15_000);
+    term.write('\x1b[B');
+    await until(holdsFocus(term, '#91 Open and in review'), 15_000);
+  }
+}, 240_000);

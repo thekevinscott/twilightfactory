@@ -117,16 +117,16 @@ interface StartOptions {
   parent?: string;
   // How often the spec's loop polls GitHub, in ms, when it must see the fixture change.
   loopWatch?: string;
-  // Runs Claude Code on one core beside busy loops, as a loaded runner starves it (#2855).
-  loaded?: boolean;
+  // Runs Claude Code on one core beside busy loops, as a loaded runner starves it (#2855). A number sets how many.
+  loaded?: boolean | number;
 }
 
 const LOAD_CORE = '0';
 const BURNERS = 3;
 
 // Busy loops on the core Claude Code is pinned to, stopped when the test ends.
-const burnCore = () => {
-  for (let burner = 0; burner < BURNERS; burner += 1) {
+const burnCore = (burners: number) => {
+  for (let burner = 0; burner < burners; burner += 1) {
     const child = spawn('taskset', ['-c', LOAD_CORE, process.execPath, '-e', 'for(;;){}'], { stdio: 'ignore' });
     onTestFinished(() => {
       child.kill('SIGKILL');
@@ -134,7 +134,7 @@ const burnCore = () => {
   }
 };
 
-const command = (mod: string, argv0?: string, parent?: string, loaded?: boolean): string[] => {
+const command = (mod: string, argv0?: string, parent?: string, loaded?: boolean | number): string[] => {
   if (loaded) {
     return ['taskset', '-c', LOAD_CORE, ...command(mod, argv0, parent)];
   }
@@ -180,7 +180,7 @@ export const startClaude = (
   { mod, env, cols = 120, cwd = mkdtempSync(path.join(tmpdir(), 'tf-claude-cwd-')), argv0, parent, loopWatch, loaded }: StartOptions,
 ) => {
   if (loaded) {
-    burnCore();
+    burnCore(loaded === true ? BURNERS : loaded);
   }
   // A runtime folder of its own, so the mod never asks a real tf loop. The stub systemd logs the session's unit, so
   // the loop lets the mod write as the one session in the repository.
