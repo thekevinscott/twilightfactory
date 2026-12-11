@@ -140,6 +140,7 @@
           "proxyEnv",
           "proxySession",
           "startTf",
+          "runTf",
           "waitForStatus",
           "requestLog",
           "proxyRequests",
