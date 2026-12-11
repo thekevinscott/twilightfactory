@@ -56,23 +56,20 @@ const settle = () =>
 // Up until the ring is on the status row. Up there stays put, so a press that seemed lost is typed again rather than
 // waited on: a loaded runner can drop one, and the ring then never moves (#3349).
 const upToStatusRow = async (term: ReturnType<typeof startClaude>) => {
-  const onRow = () => ringsStatus(term)() || ringsSettings(term)();
-  for (let tries = 0; tries < 10 && !onRow(); tries += 1) {
+  for (let tries = 0; tries < 10 && !ringsStatus(term)(); tries += 1) {
     term.write('\x1b[A');
-    await until(onRow, 3000).catch(() => undefined);
+    await until(ringsStatus(term), 3000).catch(() => undefined);
   }
-  await until(onRow, 15_000);
+  await until(ringsStatus(term), 15_000);
 };
 
-// ctrl+x tab rings the first issue; Up rings the status, and Enter on that opens its menu. On a loaded runner the mod
-// can miss the Up, and Claude Code's own move rings ⚙ instead, where Up stays put; Left walks back to the status (#3349).
+// ctrl+x tab rings the first issue; Up rings the status, and Enter on that opens its menu.
 const openMenu = async (term: ReturnType<typeof startClaude>) => {
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
   await until(holdsFocus(term, '#91 Open and in review'));
   await upToStatusRow(term);
-  await pressUntil(term, '\x1b[D', ringsStatus(term), { timeout: 15_000 });
   term.write('\r');
   await expectTerminal(term.getByText('trigger plain run')).toBeVisible();
 };
@@ -199,3 +196,34 @@ test('Enter right after the Up that rings the status opens its menu on a loaded 
   await expectTerminal(term.getByText('trigger plain run')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(SETTINGS)).notToBeVisible();
 }, 120_000);
+
+/**
+ * Up from the first issue rings the status on a loaded runner, never the settings button at the status row's end.
+ * There the mod's Up can answer after Claude Code has passed the key on and rung ⚙ itself, and the mod then took that
+ * ring for the person's own move (#3349, #3428).
+ */
+test('Up from the first issue rings the status, not the settings button, on a loaded runner', async ({ terminal }) => {
+  const { log } = await proxyRequests();
+  const term = startClaude(terminal, {
+    mod,
+    env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' },
+    cols: 160,
+    cwd: gitRepo(),
+    loaded: true,
+  });
+  await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 30_000 });
+  for (let round = 0; round < 5; round += 1) {
+    term.write('\x18');
+    term.write('\t');
+    await until(holdsFocus(term, '#91 Open and in review'), 15_000);
+    term.write('\x1b[A');
+    await until(() => !holdsFocus(term, '#91 Open and in review')(), 15_000);
+    await settle();
+    expect(ringsSettings(term)()).toBe(false);
+    expect(ringsStatus(term)()).toBe(true);
+    term.write('\x1b[B');
+    await until(holdsFocus(term, '#91 Open and in review'), 15_000);
+    term.write('\x1b');
+    await until(() => !holdsFocus(term, '#91 Open and in review')(), 15_000);
+  }
+}, 180_000);
