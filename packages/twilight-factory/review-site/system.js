@@ -115,6 +115,11 @@ export const mountSystem = view => {
     onDrop: pulls => ask(pulls, () => main.querySelector('button.start-train')),
   });
   main.addEventListener('click', async event => {
+    const agent = event.target.closest('button[data-agent]');
+    if (agent) {
+      globalThis.dispatchEvent(new CustomEvent('tf:agent', { detail: agent.dataset.agent }));
+      return;
+    }
     const button = event.target.closest('button.start-train');
     if (!button || button.disabled) {
       return;

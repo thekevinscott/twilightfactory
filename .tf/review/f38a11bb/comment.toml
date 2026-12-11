@@ -1,0 +1,14 @@
+target = "file"
+commit = "6ffafb285"
+file = "packages/twilight-factory/src/system-agent.ts"
+line = 22
+column = 1
+level = 3
+comment = """
+Changed: An open system tab now shows a culprit's agent start or finish within about a second, instead of on the loop's next tick.
+Why: The tab now updates only when the loop's machines run (#2536), and nothing runs when the mod starts an agent, so the card kept saying "not started" (#2870).
+Risk: The loop checks each failed train culprit's agent state file once a second. It is a small poll of a local file, not of GitHub, but it is a poll beside the stream #2536 asked for.
+Check: Nothing, for the record.
+"""
+source = "pr #2889"
+created = 2026-12-11T04:39:22Z

@@ -238,6 +238,24 @@
     }
   }
 
+  .lane .agent {
+    margin: 0;
+    padding-block: 0.4rem;
+    padding-inline: 1rem;
+    font: 0.85rem var(--mono);
+    color: var(--muted);
+  }
+
+  .lane .open-agent {
+    font: inherit;
+    color: rgb(255 181 71);
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    text-decoration: underline;
+  }
+
   .lane .empty {
     padding-inline: 1rem;
   }
