@@ -112,9 +112,9 @@ test('Esc closes the status row menu without a dispatch, and the ring goes back 
 });
 
 /**
- * Enter typed right behind the Up that rings the status still opens its menu. The press used to ride the status
- * button's own press, which a redraw landing with the key drops, so a loaded runner sometimes never saw the menu (#2782).
- * Two writes, not one: Claude Code reads Up and Enter sent in one write as neither key.
+ * Enter typed right behind the Up that rings the status opens its menu (#2782). Two writes, not one: Claude Code reads
+ * Up and Enter sent in one write as neither key. This passes without #2782's change too: the flake it chased was the
+ * gear taking the Enter on a loaded runner, which the next test pins (#2850).
  */
 test('Enter right after the Up that rings the status opens its menu', async ({ terminal }) => {
   const { log } = await proxyRequests();

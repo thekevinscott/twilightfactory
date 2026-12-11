@@ -5,6 +5,7 @@ import type { Register, UiFocusInput } from 'claude-code';
 import { agentEnded, agentRequest, followTranscripts } from './agent-requests';
 import { agentRows } from './agent-row';
 import { serveStarts } from './agents';
+import { serveToggles } from './epics';
 import { columnHeight } from './column-height';
 import { commandBar, ringedCommands, sameBar } from './command-bar';
 import { FADE_MS, HOLD_MS, envMs } from './fade';
@@ -24,6 +25,7 @@ import { about } from './prompts';
 import { SEARCH, searchField, searchKeys, searchOpen, searched } from './search';
 import { MENU } from './menu';
 import { isSpare, offInBackground } from './session';
+import { keepShownReviewServed } from './review';
 import { relayAgain, relayChat } from './session-chat';
 import type { Arrow } from './table';
 import { isSettingInput, settingsMove } from './settings';
@@ -110,6 +112,7 @@ export const register: Register = on => {
     const home = await findHome($, e.cwd);
     session.cwd = home;
     void serveStarts($, home);
+    void serveToggles($);
     const cli = cliPath($.plugin.root);
     const journal = (repo: string) => {
       if (journaling) {
@@ -205,6 +208,7 @@ export const register: Register = on => {
     $.clock.every(AGENTS_MS, () => void refreshAgents($).catch(() => undefined));
     void followTranscripts($).catch(() => undefined);
     void relayChat($).catch(() => undefined);
+    void keepShownReviewServed($).catch(() => undefined);
     await resumeFading($);
     return next(e);
   });
