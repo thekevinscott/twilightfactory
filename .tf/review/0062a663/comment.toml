@@ -1,0 +1,14 @@
+target = "file"
+commit = "dad21804"
+file = "packages/twilight-factory/review-site/agent-pane.js"
+line = 1
+column = 1
+level = 2
+comment = """
+Changed: On the review site, dragging an agent from the list past the chat's right edge opens its chat in a pane between the chat and the tf pane. Its right border resizes it, and a × button or dragging the border under 64 pixels collapses it back into the list.
+Why: Issue #2923 asks for the drag-out pane, and PR #2925's comment moved it to the review site.
+Risk: Where the pane opens, the 64-pixel snap and the × button were picked without Kevin. Several agents can be open at once, each in its own pane, which may crowd the window. The open panes are not remembered across a reload.
+Check: That the pane opens where you expect and that collapsing it feels right.
+"""
+source = "pr #2925"
+created = 2026-12-11T01:59:27Z
