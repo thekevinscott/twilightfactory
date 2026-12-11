@@ -1,8 +1,10 @@
 /**
- * A workflow tf dispatches for a scheduled agent, such as the tests-flaky agent's flaky.yml, is not urgent: it gives way
- * to CI (#2644). GitHub Actions has no run priority, so tf is the priority layer. While a flaky run is going and a train's,
- * main's or a pull request's tests run starts, tf cancels the flaky run, and dispatches it again once CI is quiet, without
- * waiting another day. Each spec runs `tf run` on a repo of its own and reads the requests it sends.
+ * A workflow tf dispatches for a scheduled agent, such as the tests-flaky agent's flaky.yml, is low priority: it gives
+ * way to normal runs (#2644, #2816). GitHub Actions has no run priority, so tf is the priority layer. A run is low
+ * priority when its title, from the workflow's `run-name`, starts with `[low]`, so the runs list alone tells the two
+ * apart. When a normal run waits for a runner behind a going flaky run, tf cancels the flaky run and dispatches it again
+ * right away, so it goes to the back of the queue. Each spec runs `tf run` on a repo of its own and reads the requests it
+ * sends.
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
@@ -26,19 +28,19 @@ const git = (cwd: string, ...args: string[]) =>
 
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 
-type Status = 'in_progress' | 'success' | 'cancelled';
+type Status = 'queued' | 'in_progress' | 'success' | 'cancelled';
 
 const run = (id: number, workflow: string, at: string, status: Status) => ({
   id,
-  status: status === 'in_progress' ? 'in_progress' : 'completed',
-  conclusion: status === 'in_progress' ? null : status,
+  status: status === 'queued' || status === 'in_progress' ? status : 'completed',
+  conclusion: status === 'queued' || status === 'in_progress' ? null : status,
   created_at: at,
   run_started_at: at,
   updated_at: at,
   head_sha: 'abc',
   head_branch: 'main',
   path: `.github/workflows/${workflow}`,
-  display_title: workflow,
+  display_title: workflow === 'flaky.yml' ? '[low] Flaky (10)' : workflow,
   html_url: `https://github.com/thekevinscott/twilightfactory/actions/runs/${id}`,
 });
 
@@ -57,7 +59,7 @@ const write = (dir: string, answers: Record<string, unknown>) => {
 };
 
 // GitHub's run listings: the newest flaky.yml run, 9, and the newest train run, each with its status and how long ago it
-// started or ended.
+// was created, started or ended.
 const runListings = ({ flaky, train }: Runs) => {
   const flakyRun = run(9, 'flaky.yml', ago(flaky.ago), flaky.status);
   const trainRun = run(12, 'train-tests.yml', ago(train.ago), train.status);
@@ -84,11 +86,13 @@ const fixture = (runs: Runs) => {
   return dir;
 };
 
-// GitHub's answer once the cancel took: the flaky run ended cancelled, and the train's tests ended `train` ago.
-const cancelled = (dir: string, train: number) =>
-  write(dir, runListings({ flaky: { status: 'cancelled', ago: train + MINUTE_MS }, train: { status: 'success', ago: train } }));
+// GitHub's answer once the cancel took: the flaky run ended cancelled, and the train's tests, which it gave way to, are
+// going.
+const cancelled = (dir: string) =>
+  write(dir, runListings({ flaky: { status: 'cancelled', ago: 40 * MINUTE_MS }, train: { status: 'in_progress', ago: MINUTE_MS } }));
 
-const GOING: Runs = { flaky: { status: 'in_progress', ago: 50 * MINUTE_MS }, train: { status: 'in_progress', ago: 45 * MINUTE_MS } };
+// The flaky run is going, and a train's tests, created after it, wait for a runner behind it.
+const QUEUED_BEHIND: Runs = { flaky: { status: 'in_progress', ago: 50 * MINUTE_MS }, train: { status: 'queued', ago: 45 * MINUTE_MS } };
 
 // origin/main holds a tests-flaky agent that has tf dispatch flaky.yml. tf dispatched run 8 an hour ago, so run 9 is the
 // one it asked for.
@@ -136,41 +140,39 @@ const RUN_LISTING = /\/actions\/(?:runs|workflows\/[^/]+\/runs)(?:\?|$)/;
 
 const poll = { timeout: 30_000, interval: 100 };
 
-/** A dispatched flaky run gives way to CI, which GitHub can't do itself: it has no run priority (#2644). */
-describe('A scheduled agent whose dispatched run is not urgent', () => {
-  /** A train's tests start while the flaky run is going, so tf cancels the flaky run to free the runners. */
-  test('tf cancels its going flaky.yml run when a train run starts', async () => {
-    const { cancels } = await loop(fixture(GOING));
+/** A dispatched flaky run gives way to normal runs, which GitHub can't do itself: it has no run priority (#2644, #2816). */
+describe('A scheduled agent whose dispatched run is low priority', () => {
+  /** A train's tests wait for a runner behind the flaky run, so tf cancels the flaky run to let them go first (#2816). */
+  test('tf cancels its going flaky.yml run when a normal run is queued behind it', async () => {
+    const { cancels } = await loop(fixture(QUEUED_BEHIND));
     await expect.poll(() => cancels().length, poll).toBeGreaterThan(0);
   }, 60_000);
 
-  /** With no CI run going, the flaky run takes nothing from anyone, so it runs on. */
-  test('tf leaves its going flaky.yml run alone while no CI run is going', async () => {
+  /** A train's tests that are going have their runners, so the flaky run takes nothing from them and runs on (#2816). */
+  test('tf leaves its going flaky.yml run alone while a normal run is going', async () => {
     const { cancels, runReads } = await loop(
-      fixture({ flaky: { status: 'in_progress', ago: 10 * MINUTE_MS }, train: { status: 'success', ago: 40 * MINUTE_MS } }),
+      fixture({ flaky: { status: 'in_progress', ago: 50 * MINUTE_MS }, train: { status: 'in_progress', ago: 45 * MINUTE_MS } }),
     );
     await expect.poll(() => runReads().length, poll).toBeGreaterThan(3);
     expect(cancels()).toEqual([]);
   }, 60_000);
 
-  /** A run tf cancelled is requeued: once CI has been quiet 30 minutes, tf dispatches it again, without waiting a day from the cancelled one. */
-  test('tf dispatches flaky.yml again once CI is quiet after it cancelled the run', async () => {
-    const dir = fixture(GOING);
-    const { cancels, dispatches } = await loop(dir);
-    await expect.poll(() => cancels().length, poll).toBeGreaterThan(0);
-    cancelled(dir, 40 * MINUTE_MS);
-    await expect.poll(() => dispatches().map(({ body }) => JSON.parse(body as string)), poll).toEqual([{ ref: 'main', inputs: { n: '10' } }]);
+  /** A normal run queued before the flaky run is ahead of it already, so cancelling the flaky run gains it nothing (#2816). */
+  test('tf leaves its going flaky.yml run alone while the only queued normal run is ahead of it', async () => {
+    const { cancels, runReads } = await loop(
+      fixture({ flaky: { status: 'in_progress', ago: 45 * MINUTE_MS }, train: { status: 'queued', ago: 50 * MINUTE_MS } }),
+    );
+    await expect.poll(() => runReads().length, poll).toBeGreaterThan(3);
+    expect(cancels()).toEqual([]);
   }, 60_000);
 
-  /** It gives way to CI on its requeue too: a CI run that ended 10 minutes ago holds the cancelled run back. */
-  test('tf does not requeue the flaky.yml run it cancelled while CI ran 10 minutes ago', async () => {
-    const dir = fixture(GOING);
-    const { cancels, dispatches, runReads } = await loop(dir);
+  /** A run tf cancelled goes to the back of the queue: tf dispatches it again right away, while the train's tests still run (#2816). */
+  test('tf dispatches flaky.yml again right away after it cancelled the run', async () => {
+    const dir = fixture(QUEUED_BEHIND);
+    const { cancels, dispatches } = await loop(dir);
     await expect.poll(() => cancels().length, poll).toBeGreaterThan(0);
-    cancelled(dir, 10 * MINUTE_MS);
-    const seen = runReads().length;
-    await expect.poll(() => runReads().length, poll).toBeGreaterThan(seen + 3);
-    expect(dispatches()).toEqual([]);
+    cancelled(dir);
+    await expect.poll(() => dispatches().map(({ body }) => JSON.parse(body as string)), poll).toEqual([{ ref: 'main', inputs: { n: '10' } }]);
   }, 60_000);
 
   /** A flaky run cancelled by someone else, or by a job's timeout, is not tf's to requeue: tf starts the agent on it as on any finished run. */
