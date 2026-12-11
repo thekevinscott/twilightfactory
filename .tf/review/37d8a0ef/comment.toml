@@ -1,0 +1,11 @@
+target = "pr"
+commit = "74a3295cb"
+level = 2
+comment = """
+Changed: `tf throughput` and the review site's analytics tab now list how many times tf started each issue's and pull request's agent, and how many were restarts. Both show the 20 most started; `--json` has all of them with each start's time.
+Why: Many restarts point at a stuck or confused agent (#3219).
+Risk: tf stores nothing for this. It counts the transcripts Claude Code keeps for each `issue #N` and `pr #N` subagent in the main checkout's session folder, so it only sees starts on this box, and Claude Code deletes old transcripts after its cleanup period (30 days by default). A "restart" is any start after the target's first one still on disk.
+Check: That the counts look right against what you saw tf do, and that 20 rows is the right cut.
+"""
+source = "issue #3219"
+created = 2026-12-11T12:17:55Z

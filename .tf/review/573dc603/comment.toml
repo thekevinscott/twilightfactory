@@ -1,0 +1,14 @@
+target = "file"
+commit = "808764765"
+file = "tests/request-paths.ts"
+line = 15
+column = 1
+level = 3
+comment = """
+Changed: Nothing in the list of allowed direct GitHub reads. The pull-request tick no longer makes the recent pull request read, but its route stays listed.
+Why: #3388 asks to remove the read from the list, but the list goes by route, and the same route still serves the open pull request list, the worktree sweep's recent list and the merged brief, all under the same audit issues.
+Risk: The list can't show that this read is gone. It shrinks only once those other reads move to the local copy too.
+Check: That follow-ups move the open list, the worktree sweep and the merged brief to the local copy.
+"""
+source = "issue #3388"
+created = 2026-12-11T17:34:53Z

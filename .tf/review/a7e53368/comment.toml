@@ -1,0 +1,14 @@
+target = "file"
+commit = "2d59a23d7"
+file = "packages/twilight-factory/src/throughput.ts"
+line = 255
+column = 1
+level = 4
+comment = """
+Changed: In `tf throughput`, the lead column now comes after the pass rate, at the end of the table, not next to the gap column.
+Why: Main added the train columns at the same time (#3212), and its spec expects them right after gap.
+Risk: Where the column goes was picked without Kevin. Nothing breaks either way.
+Check: nothing, for the record.
+"""
+source = "pr #3272"
+created = 2026-12-11T17:06:49Z
