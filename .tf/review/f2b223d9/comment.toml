@@ -1,0 +1,14 @@
+target = "file"
+commit = "c288286d"
+file = "tests/specs/oversight/review/review-server-options.test.ts"
+line = 34
+column = 1
+level = 2
+comment = """
+Changed: The review server's settings spec now expects the printed address to end in the site's write key, where it used to expect the bare host and port.
+Why: Since #3147 the review server works out the key itself, so its address carries it even with no loop running, which is the case in these specs.
+Risk: It changes an existing spec to fit an issue. Host and port are still checked exactly; only the key part after them is new.
+Check: Nothing, for the record.
+"""
+source = "pr #3150"
+created = 2026-12-11T11:36:16Z
