@@ -204,6 +204,18 @@ const addDispatch = (postsAt: Map<string, (url: URL) => Promise<object>>, dispat
   }
 };
 
+// The review site's system tab (#1926) and analytics tab (#2866).
+const addTabs = (readsAt: Map<string, (url: URL) => Promise<object>>, reads?: LoopReads) => {
+  for (const [at, read] of [
+    ['/system', reads?.system],
+    ['/analytics', reads?.analytics],
+  ] as const) {
+    if (read) {
+      readsAt.set(at, read);
+    }
+  }
+};
+
 // The review site's state diagram reads one issue's machine (#2535).
 const addMachine = (readsAt: Map<string, (url: URL) => Promise<object>>, machine: LoopReads['machine']) => {
   if (machine) {
@@ -286,10 +298,7 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
     readsAt.set('/reviews', reviews.list);
     readsAt.set('/reviews/changed', async url => ({ count: await reviews.changed(Number(url.searchParams.get('seen') ?? -1)) }));
   }
-  const system = reads?.system;
-  if (system) {
-    readsAt.set('/system', system);
-  }
+  addTabs(readsAt, reads);
   const answerState = readsAt.get('/state');
   if (answerState) {
     readsAt.set('/pane', paneRead(answerState, settings?.list, agents, reads?.live));
