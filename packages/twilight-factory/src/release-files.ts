@@ -1,5 +1,6 @@
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import type { DirSQL } from 'dirsql';
 import * as gh from 'twilight-gh';
 import { database, SETTINGS_DIR } from './dirsql.js';
 
@@ -7,6 +8,33 @@ import { database, SETTINGS_DIR } from './dirsql.js';
 export const RELEASES_DIR = path.join(SETTINGS_DIR, 'releases');
 
 const file = (cwd: string) => path.join(cwd, RELEASES_DIR, 'releases.json');
+
+// One watch per checkout, never stopped: a stopped dirsql stream kept polling (#1227), and each watch holds a libuv
+// pool thread (#1214).
+const watched = new Map<DirSQL, Set<() => void>>();
+
+const listeners = (db: DirSQL) => {
+  const known = watched.get(db);
+  if (known) {
+    return known;
+  }
+  const all = new Set<() => void>();
+  watched.set(db, all);
+  void (async () => {
+    for await (const { table } of db.watch()) {
+      if (table === 'releases' || table === 'releases_copied') {
+        for (const changed of all) {
+          changed();
+        }
+      }
+    }
+  })().catch(() => {
+    if (watched.get(db) === all) {
+      watched.delete(db);
+    }
+  });
+  return all;
+};
 
 // Its own GH, quiet on errors: a failed read leaves the copy as it was until the next poll. `changed` hears each new
 // copy once dirsql holds it.
@@ -20,18 +48,11 @@ export const releaseFiles = (github: ReturnType<typeof gh.client>, repo: string,
     writeFileSync(temp, `${JSON.stringify(data, null, 2)}\n`);
     renameSync(temp, target);
   });
-  const db = database(cwd);
-  let watching = true;
-  void (async () => {
-    for await (const { table } of db.watch()) {
-      // Never stopped: a stopped dirsql stream kept polling (#1227).
-      if (watching && (table === 'releases' || table === 'releases_copied')) {
-        changed();
-      }
-    }
-  })().catch(() => undefined);
+  const all = listeners(database(cwd));
+  const listener = () => changed();
+  all.add(listener);
   return () => {
-    watching = false;
+    all.delete(listener);
     stop();
     void events.stop();
   };
