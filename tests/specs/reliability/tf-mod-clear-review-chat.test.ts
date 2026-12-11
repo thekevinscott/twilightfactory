@@ -2,7 +2,7 @@
  * After /clear, the review site's chat follows the new session's transcript (#2266). /clear starts a new session in
  * the same Claude Code, so the mod points the chat at the new transcript and the page drops the old one.
  */
-import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +11,7 @@ import { test } from 'curtaincall/vitest';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished } from 'vitest';
 import { startClaude } from '../../claude-code.ts';
+import { freeReviewPort, serveReview } from '../../review-server.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -36,26 +37,11 @@ const flaggedRepo = () => {
   git(cwd, 'add', '.tf');
   git(cwd, 'commit', '-q', '-m', 'flags');
   git(cwd, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  freeReviewPort(cwd);
   return cwd;
 };
 
-const serve = (cwd: string, env: Record<string, string | undefined>) => {
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
-  });
-};
+const serve = (cwd: string, env: Record<string, string | undefined>) => serveReview(cwd, env);
 
 /**
  * Kevin types a prompt with the review page open, runs /clear, then types another. The page's chat empties of the
