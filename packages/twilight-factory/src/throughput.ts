@@ -95,7 +95,8 @@ export const throughput = async (cwd: string, since: string, opened: Record<stri
     merges.push(...(landedRiders.length > 0 ? landedRiders : [merge]));
   }
   withLeads(merges, opened);
-  const before = (await git(cwd, ['log', '-1', '--format=%cI', `--until=${from}`, ...range])).trim();
+  // git's --until is inclusive, so a merge at exactly midnight would also count as the one before the range.
+  const before = (await git(cwd, ['log', '-1', '--format=%cI', `--until=${new Date(Date.parse(from) - 1000).toISOString()}`, ...range])).trim();
   let previous = before ? Date.parse(before) : undefined;
   const days = new Map<string, Day & { gaps: number[]; leads: number[] }>();
   for (const merge of merges) {
