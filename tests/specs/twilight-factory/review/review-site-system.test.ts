@@ -175,6 +175,7 @@ test('The system tab shows each train as a lane of the pull requests riding it, 
 
   expect(await page.locator('section.lane').evaluateAll(lanes => lanes.map(each => (each as HTMLElement).dataset.branch))).toEqual(['train', 'split-19-a']);
   expect(await lane(page, 'train').getAttribute('data-state')).toBe('testing');
+  expect(await lane(page, 'train').locator('header a.run').getAttribute('href')).toBe(`https://github.com/${REPO}/actions/runs/1`);
   expect(await cells(lane(page, 'train'))).toEqual(['#11', '#12']);
   expect(await lane(page, 'train').locator('li.cell', { hasText: '#11' }).locator('.title').textContent()).toBe('Add the first rider');
   // Its branch is issue-11, so its circle links issue #11 too (#2213).
@@ -249,7 +250,7 @@ test('A train whose run is in its specs shows the step and the specs count, with
 /**
  * gh's own watch reads a running train's jobs and progress check, conditionally with ETags, and the train tick and the
  * system tab read only its events (#2595). #2574 first read them on every train tick, outside gh, against the rule that
- * tf learns about GitHub from gh's events.
+ * tf learns about GitHub from gh's events. Its run text links the running job, where its log shows what it runs (#2724).
  */
 test("A running train's step and specs count come from gh's watch, with no jobs or check-run read outside it", async () => {
   const { cwd, train, fixture } = setUp();
@@ -264,6 +265,7 @@ test("A running train's step and specs count come from gh's watch, with no jobs 
         {
           id: 7,
           name: 'Train tests',
+          html_url: `https://github.com/${REPO}/actions/runs/1/job/7`,
           status: 'in_progress',
           conclusion: null,
           started_at: '2026-12-01T00:01:00Z',
@@ -295,6 +297,7 @@ test("A running train's step and specs count come from gh's watch, with no jobs 
 
   await page.locator('nav.pages').getByRole('link', { name: 'system', exact: true }).click();
   await lane(page, 'train').locator('header .state', { hasText: 'running specs, 312 of 545' }).waitFor({ timeout: WAIT_MS });
+  expect(await lane(page, 'train').locator('header a.run').getAttribute('href')).toBe(`https://github.com/${REPO}/actions/runs/1/job/7`);
 
   const sent = (pathname: string) => requestLog(loopLog(log)).filter(({ url: at }) => new URL(at).pathname === pathname);
   // Ten of gh's pull-request polls, at the same pace as its train watch, span several of the loop's ticks.

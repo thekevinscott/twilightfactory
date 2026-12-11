@@ -34,7 +34,7 @@ test("A start request that takes over a running subagent marks the worktree's st
   onTestFinished(() => {
     journal.end();
   });
-  // The model starts a background subagent named `issue #91`; it and the session each wait 15s, then answer.
+  // The model starts a background subagent named `issue #91`; it and the session each wait for a `release` file, then answer.
   const env = { ...proxyEnv('tf-mod/adopted-agent', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: fifo, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd });
   await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 20_000 });
@@ -44,5 +44,9 @@ test("A start request that takes over a running subagent marks the worktree's st
   journal.write(`agent: start ${JSON.stringify({ kind: 'issue', number: 91, dir, stateFile })}\n`);
   const readState = () => JSON.parse(readFileSync(stateFile, 'utf8'));
   await vi.waitFor(() => expect(readState()).toMatchObject({ state: 'working', pid: expect.any(Number) }), { timeout: 10_000 });
-  await vi.waitFor(() => expect(readState()).toMatchObject({ state: 'complete', tries: 1 }), { timeout: 40_000 });
-}, 90_000);
+  // Both commands run until the takeover has happened, then answer (#2748).
+  for (const folder of [cwd, dir]) {
+    writeFileSync(path.join(folder, 'release'), '');
+  }
+  await vi.waitFor(() => expect(readState()).toMatchObject({ state: 'complete', tries: 1 }), { timeout: 20_000 });
+}, 60_000);
