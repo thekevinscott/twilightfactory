@@ -123,7 +123,8 @@ const withTrain = () => {
 describe("The countdown clock on a testing train's run", () => {
   /**
    * The budget is how long recent green train runs took, the same estimate the run's text gave as "about 30m left"
-   * before the clock replaced it: 40 minutes. Ten minutes in, about 30 are left and a quarter of the ring is gone.
+   * before the clock replaced it: 40 minutes. Ten minutes in, about 30 are left and a quarter of the ring is gone. The
+   * run's text no longer says it too.
    */
   test("A testing train's lane shows a clock with the time left against recent green train runs", async () => {
     const { cwd, dir } = withTrain();
@@ -142,6 +143,7 @@ describe("The countdown clock on a testing train's run", () => {
     const left = Number(await clock.evaluate(each => getComputedStyle(each).getPropertyValue('--left')));
     expect(left).toBeGreaterThan(0.7);
     expect(left).toBeLessThan(0.8);
+    expect(await lane.locator('header .run').textContent()).not.toMatch(/left/);
     expect(await page.locator('section.lane li.cell .countdown').count()).toBe(0);
   }, 90_000);
 });
