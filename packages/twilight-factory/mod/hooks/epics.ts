@@ -33,3 +33,30 @@ export async function toggleClosed($: EngineInterface, epic: number) {
   await resize($);
   await $.ui.focus({ requestId: PANE, key: closedToggleKey(epic) }).catch(() => undefined);
 }
+
+// e and Enter ask here, and the session's own hooks toggle. A key's hook that runs past its 50 ms has Claude Code cut off
+// the work it started, so the list could open while the pane never grew for it (#2092, #3191).
+const asked: { epic: number; closed: boolean }[] = [];
+let wake: (() => void) | undefined;
+
+export function askToggle(epic: number, { closed = false } = {}) {
+  asked.push({ epic, closed });
+  wake?.();
+}
+
+const nextAsk = () =>
+  new Promise<void>(resolve => {
+    wake = resolve;
+    if (asked.length > 0) {
+      resolve();
+    }
+  });
+
+// Run from session.start for the session's life. In order, so e pressed twice opens and closes.
+export async function serveToggles($: EngineInterface) {
+  await nextAsk();
+  for (let ask = asked.shift(); ask; ask = asked.shift()) {
+    await (ask.closed ? toggleClosed($, ask.epic) : toggleEpic($, ask.epic)).catch(() => undefined);
+  }
+  void serveToggles($);
+}
