@@ -71,7 +71,7 @@ describe('debug 3140', () => {
       });
       page.on('response', r => {
         if (r.url().includes('/api/train')) {
-          note(`response ${r.status()}`);
+          note(`response ${r.status()} ${r.url()}`);
         }
       });
       await page.goto(url);
@@ -108,12 +108,22 @@ describe('debug 3140', () => {
         const ev = await page.evaluate(() => (globalThis as unknown as { tfEvents: string[] }).tfEvents);
         const html = await page.locator('.board').innerHTML();
         const out = loop.output();
+        const one = (text: string) => text.replace(/\n/g, ' ¦ ');
+        const sent = loop
+          .sent()
+          .map(s => `${s.method} ${pathOf(s)}`)
+          .filter(s => !s.startsWith('GET'))
+          .join(', ');
+        const lines = out.split('\n').filter(line => !/^tick: (?:system|issue)/.test(line));
         throw new Error(
-          `${String(error)}\nLOG\n${log.join('\n')}\nEVENTS\n${ev.join('\n')}\nHTML\n${html.slice(0, 3000)}\nSENT\n${loop
-            .sent()
-            .map(s => `${s.method} ${pathOf(s)}`)
-            .join('\n')
-            .slice(-3000)}\nOUTPUT\n${out.slice(-8000)}`,
+          [
+            `LOG ${one(log.join('\n'))}`,
+            `EVENTS ${one(ev.join('\n'))}`,
+            `SENT ${sent}`,
+            `OUT ${one(lines.slice(-60).join('\n')).slice(-6000)}`,
+            `HTML ${html.replace(/<[^>]*title="[^"]*"/g, '<').slice(0, 2500)}`,
+            String(error).slice(0, 100),
+          ].join('\n'),
           { cause: error },
         );
       }
