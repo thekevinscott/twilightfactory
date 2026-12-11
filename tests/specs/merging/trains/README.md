@@ -7,3 +7,5 @@ These specs start tf with `merge = "train"` through `startTf`, or its loop under
 `train-split.test.ts` follows a failed batch down to its culprit (#2401): a failed train of four splits into its lower and upper halves, each fix train's pull request body lists its members, a failed fix train of two splits into one fix train per pull request, and a failed fix train of one names its pull request the culprit and starts its agent with the failed run. Its repo, fix-train and fixture helpers live in `train-repos.ts`.
 
 `main-runs.test.ts` covers tests on main under trains (#2463): tf runs one at a time, and once the run in flight ends it tests main's newest head.
+
+`keeps-conflicting.test.ts` covers a pull request that keeps conflicting with main (#2844): once it has merged main in and conflicts again, a newer pull request that would conflict with it stays off the train until it lands.
