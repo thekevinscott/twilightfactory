@@ -7,6 +7,7 @@ import { comments } from './pull-request-comments.js';
 import { mainLabel, type Tone } from './main-label.js';
 import { leftOutHeads } from './train.js';
 import { hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train-refs.js';
+import { type Day, throughput } from './throughput.js';
 import { regularTrainPulls } from './train-suspects.js';
 import { trainAsked } from './train-ask.js';
 
@@ -117,13 +118,18 @@ export const systemView = async (
   main?: Input,
   held: GitHub = github,
   trainRun: (runId: number) => gh.TrainRun | undefined = () => undefined,
-): Promise<{ lanes: SystemLane[]; apart: SystemCell[]; working: SystemIssue[]; nextTrain: SystemNextTrain; main?: SystemMain }> => {
+): Promise<{ lanes: SystemLane[]; apart: SystemCell[]; working: SystemIssue[]; nextTrain: SystemNextTrain; main?: SystemMain; throughput?: Day[] }> => {
   const health = mainState(github, repo, main);
   // Held only: tf's state read lists open issues, so the tab sends no issue read of its own.
   const issues = (async () => {
     const agents = await agentIssues(cwd);
     return { agents, open: agents.length > 0 ? await gh.openIssues(held, repo) : [] };
   })().catch(() => ({ agents: [], open: [] }));
+  // What `tf throughput` prints for its default week, read the same way (#2826).
+  const perDay = throughput(cwd, new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10)).then(
+    ({ days }) => days,
+    () => undefined,
+  );
   const listed = await gh.openPulls(github, repo);
   // In GitHub's order, as tf's state read asks, so the held client answers it.
   const details = new Map(
@@ -214,6 +220,13 @@ export const systemView = async (
     .filter(({ number }) => worked.has(number) && !paired.has(number))
     .map(({ number, title, url }) => ({ number, title, url }))
     .toSorted((a, b) => a.number - b.number);
-  const shown = await health;
-  return { lanes, apart, working, nextTrain: { asked: await trainAsked(cwd), runnersFull }, ...(shown ? { main: shown } : {}) };
+  const [shown, week] = await Promise.all([health, perDay]);
+  return {
+    lanes,
+    apart,
+    working,
+    nextTrain: { asked: await trainAsked(cwd), runnersFull },
+    ...(shown ? { main: shown } : {}),
+    ...(week ? { throughput: week } : {}),
+  };
 };
