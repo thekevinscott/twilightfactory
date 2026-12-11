@@ -1,0 +1,14 @@
+target = "file"
+commit = "594b00495"
+file = "tests/specs/claude-code/tf-mod-epic-expand-key.test.ts"
+line = 77
+column = 3
+level = 2
+comment = """
+Changed: The epic expand-key spec now waits for "e expand" to leave the bar on a plain issue, instead of checking once.
+Why: It read the bar mid-redraw and blamed an unrelated pull request on a train (#2832).
+Risk: It changes an existing spec to fit an issue. The assertion is the same; it only waits up to the poll's default timeout, so a bar that never drops e still fails.
+Check: Nothing, for the record.
+"""
+source = "issue #2832"
+created = 2026-12-11T00:03:45Z
