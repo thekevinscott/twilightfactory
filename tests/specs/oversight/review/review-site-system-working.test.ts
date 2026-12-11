@@ -121,7 +121,7 @@ describe('Working issues on the system tab', () => {
     const url = await serve(cwd, env);
     const page = await browser.newPage();
     onTestFinished(() => page.close());
-    await page.goto(new URL('/system/', url).href);
+    await page.goto(new URL('/trains/', url).href);
 
     const working = page.locator('section.working li.cell[data-issue="30"]');
     await working.waitFor({ timeout: WAIT_MS });

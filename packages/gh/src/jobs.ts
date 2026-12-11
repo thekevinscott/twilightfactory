@@ -37,17 +37,17 @@ const errorLine = (log: string, step: string): string | undefined => {
 
 const FAIL = /^FAIL\s+(?<name>\S+ > .+)$/;
 const MAX_FAILING_TESTS = 10;
-const MAX_MESSAGE_LINES = 6;
 
 const endsMessage = (line: string) => FAIL.test(line) || line.startsWith('⎯') || line.startsWith('##[');
 
-// The lines after a `FAIL` line: its error, up to its `❯ file:line` location.
+// The lines after a `FAIL` line: its whole error, up to its `❯ file:line` location. A pane spec's error holds the
+// captured screen, whose last rows often show the cause, so none is cut (#3356).
 const failureMessage = (after: string[]): string[] => {
   const end = after.findIndex(endsMessage);
   const section = end < 0 ? after : after.slice(0, end);
   const location = section.find(line => line.startsWith('❯'));
   const before = location ? section.slice(0, section.indexOf(location)) : section;
-  const message = before.filter(Boolean).slice(0, MAX_MESSAGE_LINES);
+  const message = before.filter(Boolean);
   return location ? [...message, location] : message;
 };
 

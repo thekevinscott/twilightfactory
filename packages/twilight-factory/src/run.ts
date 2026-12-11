@@ -172,7 +172,7 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       fileIssue: async (hash: string, text: string) => (await reviewFiles()).fileReviewIssue(cwd, hash, text),
       changed: async (seen: number) => (await reviewFiles()).reviewChanges(cwd, seen),
       diff: async (hash: string) => (await reviewFiles()).reviewDiff(cwd, hash),
-      pullRequest: async (hash: string) => (await reviewFiles()).reviewPullRequest(cwd, hash, await core.heldGitHub('first')),
+      pullRequest: async (hash: string) => (await reviewFiles()).reviewPullRequest(cwd, hash),
     },
     files: async (file: string) => {
       const entry = await (await repoFiles()).repoEntry(cwd, file);
@@ -185,6 +185,11 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
     start: async (number: number) => {
       await (await import('./claim.js')).claim(cwd, number, async () => core.gitHub());
       return { number };
+    },
+    icebox: async (number: number, on: boolean) => {
+      const { github, repo } = await core.gitHub();
+      await (on ? gh.addLabel : gh.removeLabel)(github, repo, number, gh.ICEBOX_LABEL);
+      return { number, iceboxed: on };
     },
     close: async (number: number, pullRequests: number[]) => {
       await (await import('./close.js')).closeIssue(cwd, number, pullRequests, async () => core.gitHub());
@@ -206,22 +211,30 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
     },
     machines: followMachines,
     system: async () => {
-      const [{ github, repo, main, trainRun, finishedTrainRuns }, signedIn] = await Promise.all([core.heldGitHub('first'), core.heldGitHub()]);
+      const [{ github, repo, main, trainRun }, signedIn] = await Promise.all([core.heldGitHub('first'), core.heldGitHub()]);
       // Open issues by the status tf's pane shows them in, from the same held read (#2534).
       const issues = async () => {
         const { issues: listed } = await snapshot(cwd, signedIn);
         return listed.filter(({ state }) => state === 'open').map(({ status }) => status);
       };
-      return (await import('./system-view.js')).systemView(cwd, github, repo, main, signedIn.github, trainRun, finishedTrainRuns, issues);
+      return (await import('./system-view.js')).systemView(cwd, github, repo, main, signedIn.github, trainRun, issues);
     },
     analytics: async () => {
       // Four weeks of merges at their own minute, so the charts zoom out to weeks; the table keeps its week (#3214).
-      const day = (back: number) => new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
-      const { days, merges, tokens } = await (await import('./throughput.js')).throughput(cwd, day(27), day(6));
+      const { throughput, daysAgo } = await import('./throughput.js');
+      const filed = async () => (await import('./filed.js')).issuesFiled(cwd, `${daysAgo(27)}T00:00:00Z`);
+      const [{ days, merges, tokens }, issues] = await Promise.all([
+        throughput(cwd, daysAgo(27), daysAgo(6)),
+        filed().catch((error: unknown) => {
+          onError(error);
+          return [];
+        }),
+      ]);
       return {
-        throughput: days.filter(({ day: date }) => date >= day(6)),
+        throughput: days.filter(({ day }) => day >= daysAgo(6)),
         events: merges.map(({ at, lines, issue }) => ({ at, lines, issue })),
         tokens,
+        filed: issues,
       };
     },
     systemChanges: onRan,

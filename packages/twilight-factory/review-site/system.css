@@ -1,5 +1,5 @@
 @layer review {
-  body[data-tab="system"] .pane {
+  body[data-tab="trains"] .pane {
     position: sticky;
     inset-block-start: var(--status);
     display: flex;
@@ -8,7 +8,7 @@
     block-size: calc(100vh - var(--status));
   }
 
-  body[data-tab="system"] .tab[data-tab="system"] {
+  body[data-tab="trains"] .tab[data-tab="trains"] {
     display: flex;
     flex: 1;
     flex-direction: column;
@@ -238,6 +238,24 @@
     }
   }
 
+  .lane .agent {
+    margin: 0;
+    padding-block: 0.4rem;
+    padding-inline: 1rem;
+    font: 0.85rem var(--mono);
+    color: var(--muted);
+  }
+
+  .lane .open-agent {
+    font: inherit;
+    color: rgb(255 181 71);
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    text-decoration: underline;
+  }
+
   .lane .empty {
     padding-inline: 1rem;
   }
@@ -437,5 +455,16 @@
     .lane[data-state="testing"] > header .state {
       animation: none;
     }
+  }
+
+  .system .skeleton {
+    display: flex;
+    grid-column: 1 / -1;
+    gap: 1.25rem;
+  }
+
+  .system .bone.lane {
+    flex: 1;
+    block-size: 12rem;
   }
 }

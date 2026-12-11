@@ -1,0 +1,11 @@
+target = "pr"
+commit = "954a2115"
+level = 3
+comment = """
+Changed: Nothing in the charts. This pull request only merges main in and rides the next train again.
+Why: Its train failed once on the pane nesting spec, whose page never asked for its pane data. That spec does not touch the throughput charts, and it passed on Actions against this branch (run 48796984092).
+Risk: A guess that it was a flake. One candidate root: every review server in a test run shares one Vite dependency cache, and a server started with a different plugin set wipes and rebuilds it while another server's page is loading. Chart.js makes that rebuild a little larger.
+Check: Whether the pane nesting spec fails again on later trains; if it does, the shared Vite cache is the place to look.
+"""
+source = "pr #3260"
+created = 2026-12-11T14:06:24Z

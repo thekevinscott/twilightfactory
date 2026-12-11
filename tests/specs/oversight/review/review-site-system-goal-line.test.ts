@@ -68,7 +68,7 @@ const open = async (answer: ReturnType<typeof system>) => {
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
   onTestFinished(() => page.close());
   await page.route('**/api/system*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answer) }));
-  await page.goto(new URL('/system/', url).href);
+  await page.goto(new URL('/trains/', url).href);
   await page.locator('section.main').waitFor({ timeout: WAIT_MS });
   return page;
 };

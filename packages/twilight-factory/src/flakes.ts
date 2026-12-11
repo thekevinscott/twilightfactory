@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import * as gh from 'twilight-gh';
 import { githubRepo } from './github-repo.js';
+import { localDay } from './local-day.js';
 import { githubToken } from './token.js';
 
 // A train failure is a flake when every pull request on it later landed on main with the head it failed at: its tests
@@ -69,7 +70,7 @@ export const flakes = async (cwd: string, since: string): Promise<Flakes> => {
   try {
     const github = gh.client(token);
     const repo = await githubRepo(cwd);
-    const from = Date.parse(`${since}T00:00:00Z`);
+    const from = new Date(`${since}T00:00:00`).getTime();
     const failed = (await gh.listFinishedTrainRuns(github, repo)).filter(run => gh.isRed(run) && Date.parse(run.createdAt) >= from);
     const landed = await landedHeads(cwd);
     const days = new Map<string, number>();
@@ -80,7 +81,7 @@ export const flakes = async (cwd: string, since: string): Promise<Flakes> => {
       if (heads.length === 0 || heads.some(head => !landed.has(head))) {
         continue;
       }
-      const day = new Date(run.createdAt).toISOString().slice(0, 10);
+      const day = localDay(run.createdAt);
       days.set(day, (days.get(day) ?? 0) + 1);
       const jobs = await gh.runJobDetails(github, repo, run.id).catch(() => []);
       const failing = new Set(jobs.flatMap(job => (job.failures ?? []).map(failure => failure.test)));

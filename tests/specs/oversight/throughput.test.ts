@@ -22,7 +22,7 @@ const throughput = async (cwd: string, ...args: string[]) =>
 
 /**
  * Per day: merges, distinct issues, lines changed and the median gap between merges. A merge from a branch that isn't `issue-<N>`
- * counts with no issue.
+ * counts with no issue. With no trains, the day's train counts are zero and it has no pass rate (#3212).
  */
 test('tf throughput counts merges, issues, lines and the gap between merges on main per day', async () => {
   const cwd = gitRepo();
@@ -33,8 +33,8 @@ test('tf throughput counts merges, issues, lines and the gap between merges on m
   const report = JSON.parse(await throughput(cwd, '--since', '2026-12-07', '--json'));
 
   expect(report.days).toEqual([
-    { day: '2026-12-07', merges: 2, issues: 1, lines: 14, medianGapMinutes: 90 },
-    { day: '2026-12-08', merges: 1, issues: 1, lines: 1, medianGapMinutes: 1320 },
+    { day: '2026-12-07', merges: 2, issues: 1, lines: 14, medianGapMinutes: 90, trains: 0, failed: 0, splits: 0, passRate: null },
+    { day: '2026-12-08', merges: 1, issues: 1, lines: 1, medianGapMinutes: 1320, trains: 0, failed: 0, splits: 0, passRate: null },
   ]);
   expect(report.merges.map(({ pullRequest, issue }: { pullRequest: number; issue?: number }) => [pullRequest, issue])).toEqual([
     [7, 5],
@@ -140,6 +140,25 @@ test('tf throughput counts the issue of a pull request a fix train lands', async
 
   expect(report.days).toMatchObject([{ day: '2026-12-07', merges: 1, issues: 1, lines: 1 }]);
   expect(report.merges.map(({ pullRequest, issue }: { pullRequest: number; issue?: number }) => [pullRequest, issue])).toEqual([[7, 5]]);
+});
+
+/**
+ * Days run midnight to midnight in the machine's own time zone, not UTC: a merge at 9pm in New York on the 10th
+ * belongs to the 10th, though it is already the 11th in UTC, and `--since` names a local day (#3206).
+ */
+test('tf throughput groups merges by day in the local time zone', async () => {
+  const cwd = gitRepo();
+  merged(cwd, 'issue-5', 7, 1, '2026-12-10T02:00:00-05:00');
+  merged(cwd, 'issue-6', 8, 1, '2026-12-10T21:00:00-05:00');
+  merged(cwd, 'issue-7', 9, 1, '2026-12-11T09:00:00-05:00');
+
+  const env = { ...process.env, TZ: 'America/New_York' };
+  const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'throughput', '--since', '2026-12-10', '--json'], { cwd, encoding: 'utf8', env });
+
+  expect(JSON.parse(stdout).days.map(({ day, merges }: { day: string; merges: number }) => [day, merges])).toEqual([
+    ['2026-12-10', 2],
+    ['2026-12-11', 1],
+  ]);
 });
 
 /**
