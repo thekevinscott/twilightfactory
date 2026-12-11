@@ -219,9 +219,9 @@ test('Escape and Left reach the status row menu on a heavily loaded runner', asy
     loaded: true,
   });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 30_000 });
-  // 16 busy loops in all, added once the pane is drawn: with all of them from the start, an Actions runner took over
-  // 30 s to draw it.
-  burnCore(13);
+  // Eight busy loops in all, added once the pane is drawn. With 16 an Actions runner took over 30 s to draw the pane, and
+  // dropped even keys whose hooks answer at once.
+  burnCore(5);
   term.write('\x18');
   term.write('\t');
   await reach(term, 'ctrl+x tab', holdsFocus(term, '#91 Open and in review'));
