@@ -6,6 +6,8 @@ import { failedJobsSection } from '../failed-jobs.js';
 import type { Action, GitHub } from './action.js';
 
 export interface SystemContext {
+  // The checkout, whose store holds the job logs the fixer's issue quotes (#3393).
+  cwd: string;
   github: GitHub;
   // Dispatches tests.yml, as the GitHub App when one is set up.
   dispatcher: GitHub;
@@ -28,7 +30,7 @@ const DEADLINE = 120_000;
 const fixerTitle = (run: gh.Run) => `main fails at ${run.headSha.slice(0, 7)}`;
 
 // GitHub's issue lists lag a new issue by seconds, so the open list and the commit's mark are read again right before filing.
-const fileFixer = async ({ github, repo, failed: run }: SystemContext) => {
+const fileFixer = async ({ cwd, github, repo, failed: run }: SystemContext) => {
   if (!run) {
     return;
   }
@@ -36,7 +38,7 @@ const fileFixer = async ({ github, repo, failed: run }: SystemContext) => {
   if (open.length > 0 || (await gh.fixerFiled(github, repo, run.headSha).catch(() => false))) {
     return;
   }
-  const failedJobs = await failedJobsSection(github, repo, run.id);
+  const failedJobs = await failedJobsSection(cwd, github, repo, run.id);
   const body = [`${gh.WORKFLOW} run ${run.id} on main failed at ${run.headSha}: ${run.url}`, `Conclusion: ${run.conclusion}`, ...failedJobs].join('\n\n');
   const issue = await gh.createIssue(github, repo, { title: fixerTitle(run), body, labels: [gh.RED_LABEL, 'claim'] });
   await gh.markRedIssue(github, repo, run.headSha, run.id, issue).catch(() => undefined);

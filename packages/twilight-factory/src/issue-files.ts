@@ -1,8 +1,9 @@
 import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import * as gh from 'twilight-gh';
-import { SETTINGS_DIR } from './dirsql.js';
+import { database, SETTINGS_DIR } from './dirsql.js';
 import type { GitHub } from './implementors/action.js';
+import type { BugIssue } from './throughput.js';
 
 // A copy of GitHub's issues for dirsql to index (#2659). No machine reads it, so a lost or stale file changes nothing.
 const ISSUES_DIR = path.join(SETTINGS_DIR, 'issues');
@@ -23,6 +24,10 @@ interface IssueFile {
   // Set only by the history read, so the newest one is where the next read starts (#2693).
   updatedAt?: string;
   closedAt?: string | null;
+  // The epic it sits under, null once taken out of it.
+  parent?: number | null;
+  blockedBy?: number;
+  stateReason?: string | null;
   comments: StoredComment[];
 }
 
@@ -117,9 +122,17 @@ export const issueFiles = (events: Pick<gh.GH, 'on'>, cwd: string, onError: (err
 
   const stops = [
     events.on('issues', ({ data }) => {
-      const { number, title, body, state, labels, author, url } = data;
+      const { number, title, body, state, labels, author, url, blockedBy } = data;
       const file = read(number);
-      write({ ...file, number, title, body, state, labels, author, url, comments: file?.comments ?? [] });
+      write({ ...file, number, title, body, state, labels, author, url, blockedBy, stateReason: data.stateReason ?? null, comments: file?.comments ?? [] });
+    }),
+    events.on('sub_issues', ({ type, data: { parent, sub } }) => {
+      const file = read(sub) ?? { number: sub, comments: [] };
+      if (type !== 'sub_issues.sub_issue_removed') {
+        write({ ...file, parent });
+      } else if (file.parent === parent) {
+        write({ ...file, parent: null });
+      }
     }),
     // Pull requests' comments come too; only an issue already on file keeps them.
     events.on('issue_comment.created', ({ data }) => {
@@ -137,4 +150,17 @@ export const issueFiles = (events: Pick<gh.GH, 'on'>, cwd: string, onError: (err
       stop();
     }
   };
+};
+
+// The copy's issues labeled `bug` or `red`, for `tf throughput` (#3211). One with both counts as red.
+export const bugIssues = async (cwd: string): Promise<BugIssue[]> => {
+  const db = database(cwd);
+  await db.ready;
+  const labeled = (label: string) => `EXISTS (SELECT 1 FROM json_each(labels) WHERE value = '${label}')`;
+  const rows = await db.query(`SELECT number, created_at, ${labeled('red')} AS red FROM issues WHERE ${labeled('bug')} OR ${labeled('red')}`);
+  return rows.map(row => ({
+    number: Number(row.number),
+    kind: row.red ? 'red' : 'bug',
+    createdAt: typeof row.created_at === 'string' ? row.created_at : null,
+  }));
 };

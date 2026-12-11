@@ -26,8 +26,8 @@ const ringsStatus = (term: ReturnType<typeof startClaude>) => () => {
   return first !== undefined && [first, ...rest].filter(({ row }) => row === first.row).every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
-// Only the settings button at the status row's right end is ringed. Read by cell, since ⚙ is two cells wide.
-const ringsSettings = (term: ReturnType<typeof startClaude>) => () =>
+// What the ring holds on screen, row by row. Read by cell, since ⚙ is two cells wide.
+const ringRows = (term: ReturnType<typeof startClaude>) =>
   // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the screen's size.
   Array.from({ length: term._rows }, (_, row) =>
     // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
@@ -36,7 +36,13 @@ const ringsSettings = (term: ReturnType<typeof startClaude>) => () =>
       .map(cell => cell.data)
       .join('')
       .trim(),
-  ).some(text => text === '⚙');
+  ).filter(Boolean);
+
+// Only the status row's button `text` is ringed.
+const ringsOnly = (term: ReturnType<typeof startClaude>, text: string) => () => ringRows(term).includes(text);
+
+// Only the settings button at the status row's right end is ringed.
+const ringsSettings = (term: ReturnType<typeof startClaude>) => ringsOnly(term, '⚙');
 
 const until = (check: () => boolean, timeout?: number) =>
   vi.waitFor(
@@ -53,25 +59,15 @@ const settle = () =>
     setTimeout(resolve, 300);
   });
 
-// Up until the ring is on the status row. Up there stays put, so a press that seemed lost is typed again rather than
-// waited on: a loaded runner can drop one, and the ring then never moves (#3349).
-const upToStatusRow = async (term: ReturnType<typeof startClaude>) => {
-  const onRow = () => ringsStatus(term)() || ringsSettings(term)();
-  for (let tries = 0; tries < 10 && !onRow(); tries += 1) {
-    term.write('\x1b[A');
-    await until(onRow, 3000).catch(() => undefined);
-  }
-  await until(onRow, 15_000);
-};
-
-// ctrl+x tab rings the first issue; Up rings the status, and Enter on that opens its menu. On a loaded runner the mod
-// can miss the Up, and Claude Code's own move rings ⚙ instead, where Up stays put; Left walks back to the status (#3349).
+// ctrl+x tab rings the first issue; one Up rings the status, and Enter on that opens its menu. On a loaded runner Claude
+// Code's own move for the Up can ring ⚙ instead, where Up stays put; Left walks back to the status (#3349, #3369).
 const openMenu = async (term: ReturnType<typeof startClaude>) => {
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
   await until(holdsFocus(term, '#91 Open and in review'));
-  await upToStatusRow(term);
+  term.write('\x1b[A');
+  await until(() => ringsStatus(term)() || ringsSettings(term)(), 15_000);
   await pressUntil(term, '\x1b[D', ringsStatus(term), { timeout: 15_000 });
   term.write('\r');
   await expectTerminal(term.getByText('trigger plain run')).toBeVisible();
@@ -199,3 +195,46 @@ test('Enter right after the Up that rings the status opens its menu on a loaded 
   await expectTerminal(term.getByText('trigger plain run')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(SETTINGS)).notToBeVisible();
 }, 120_000);
+
+// Waits for `check` after a key, and on a timeout names the key and shows what the ring holds and the screen.
+const reach = (term: ReturnType<typeof startClaude>, after: string, check: () => boolean) =>
+  until(check, 15_000).catch(() => {
+    // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the screen.
+    throw new Error(`not reached after ${after}; ringed: ${ringRows(term).join(' | ') || 'nothing'}\n${term._getScreenText()}`);
+  });
+
+/**
+ * Escape and the arrows reach the mod on a loaded runner. Their hooks read the mod's state before they answered, and
+ * past Claude Code's 50 ms the key went on: Escape on the menu handed the keys back to the prompt, and Left moved the
+ * session to the background. The spec typed Up again when a press seemed lost, which hid it: Kevin loses that press too
+ * (#3349, #3369).
+ */
+test('Escape and Left reach the status row menu on a loaded runner', async ({ terminal }) => {
+  const { log } = await proxyRequests();
+  const term = startClaude(terminal, {
+    mod,
+    env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' },
+    cols: 160,
+    cwd: gitRepo(),
+    loaded: true,
+  });
+  await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 30_000 });
+  term.write('\x18');
+  term.write('\t');
+  await reach(term, 'ctrl+x tab', holdsFocus(term, '#91 Open and in review'));
+  for (let round = 0; round < 3; round += 1) {
+    term.write('\x1b[A');
+    await reach(term, `Up in round ${round}`, ringsStatus(term));
+    term.write('\r');
+    await expectTerminal(term.getByText('trigger plain run')).toBeVisible({ timeout: 15_000 });
+    term.write('\x1b');
+    await expectTerminal(term.getByText('trigger plain run')).notToBeVisible({ timeout: 15_000 });
+    await reach(term, `Escape in round ${round}`, ringsStatus(term));
+    term.write('\x1b[C');
+    await reach(term, `Right in round ${round}`, ringsOnly(term, 'review'));
+    term.write('\x1b[D');
+    await reach(term, `Left in round ${round}`, ringsStatus(term));
+    term.write('\x1b[B');
+    await reach(term, `Down in round ${round}`, holdsFocus(term, '#91 Open and in review'));
+  }
+}, 240_000);
