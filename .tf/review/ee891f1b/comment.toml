@@ -1,0 +1,11 @@
+target = "pr"
+commit = "f81dfbea2"
+level = 3
+comment = """
+Changed: The clock now shows on testing trains and on scheduled agents' next runs, on the review site and, as a circle glyph with the time left, in the mod's scheduled list.
+Why: #2952 asks for it wherever tf counts down.
+Risk: Two countdowns are left out: an agent's 20-minute quiet timeout before tf takes it for hung, and the 30-minute-and-doubling backoff before a conflicted pull request's agent starts again. Neither has a place on screen yet, and the mod pane's status row has no train clock.
+Check: Whether those should get a clock, as their own issues.
+"""
+source = "issue #2952"
+created = 2026-12-11T05:40:32Z

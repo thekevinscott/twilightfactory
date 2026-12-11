@@ -45,6 +45,8 @@ export interface SystemLane {
   doing?: string;
   // Its running job on GitHub Actions, else its run (#2724).
   runUrl?: string;
+  // When a running run should end, by the last passed train's run (#2952).
+  due?: SystemDeparture;
   riders: SystemCell[];
 }
 
@@ -120,6 +122,18 @@ const departure = async (cwd: string, heads: string[]): Promise<SystemDeparture 
   return Number.isFinite(first) ? { ends: new Date(first * 1000 + NEXT_AFTER_MS).toISOString(), totalMs: NEXT_AFTER_MS } : undefined;
 };
 
+// A failed train stops early, so only the newest passed train's run says how long one takes.
+const runBudget = (finished: gh.FinishedTrainRun[] | undefined) => {
+  const passed = finished?.find(({ conclusion }) => conclusion === 'success');
+  const seconds = passed ? gh.duration(passed) : null;
+  return seconds ? seconds * 1000 : undefined;
+};
+
+const runDue = (found: gh.Run | null, run: keyof typeof STATES, budget: number | undefined): Pick<SystemLane, 'due'> => {
+  const started = found && run === 'running' ? Date.parse(found.startedAt ?? found.createdAt) : Number.NaN;
+  return budget && Number.isFinite(started) ? { due: { ends: new Date(started + budget).toISOString(), totalMs: budget } } : {};
+};
+
 // The regular train first, then the others by pull request.
 const laneOrder = ({ head, number }: gh.OpenPull) => (head === TRAIN_BRANCH ? -1 : number);
 
@@ -148,6 +162,7 @@ export const systemView = async (
   // Before gh's watch has read the runs, the first ask starts it, and main's card goes without the counts.
   const finished = finishedTrainRuns();
   const breaks = finished ? trainBreaks(cwd, finished).catch(() => undefined) : undefined;
+  const budget = runBudget(finished);
   const listed = await gh.openPulls(github, repo);
   // In GitHub's order, as tf's state read asks, so the held client answers it.
   const details = new Map(
@@ -200,6 +215,7 @@ export const systemView = async (
       url: open.url,
       state: STATES[run],
       ...runActivity(found, run, trainRun),
+      ...runDue(found, run, budget),
       riders: feeders.filter(({ number }) => members.includes(number)).map(pull => cell(pull, culprit ? { culprit: true } : {})),
     });
   }

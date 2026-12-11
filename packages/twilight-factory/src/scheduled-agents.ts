@@ -245,6 +245,8 @@ export interface ListedScheduledAgent {
   cron: string;
   // The cron's next fire, as the robot button lists it; undefined for a cron that doesn't parse.
   next?: string;
+  // The fire before it, so the list's clock counts down the time between them (#2952).
+  last?: string;
   // An inactive agent's cron starts nothing, so the list shows it as off (#2347).
   active: boolean;
 }
@@ -261,7 +263,8 @@ export const listScheduledAgents = async (root: string, now = Date.now()): Promi
   const rows = await database(root).query('SELECT name, cron, active FROM scheduled WHERE disabled = 0 ORDER BY name');
   return rows.map(row => {
     const [name, cron] = [String(row.name), String(row.cron)];
-    return { name, cron, next: cron ? fire(nextFire, cron, now) : undefined, active: row.active !== 0 };
+    const [next, last] = cron ? [fire(nextFire, cron, now), fire(latestFire, cron, now)] : [];
+    return { name, cron, next, last, active: row.active !== 0 };
   });
 };
 

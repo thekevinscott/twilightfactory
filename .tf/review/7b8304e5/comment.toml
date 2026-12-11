@@ -1,0 +1,11 @@
+target = "pr"
+commit = "f81dfbea2"
+level = 2
+comment = """
+Changed: A testing train on the System tab now shows a clock that counts down to when its run should end.
+Why: #2952 asks for the clock wherever tf counts down, naming a train run's time left against its budget.
+Risk: tf has no train budget, so I took how long the last passed train's run took, as the old status row did for main (#1023). A slow or fast last run makes the clock read early or late.
+Check: That the last passed run is the budget you meant, and not the workflow's 75-minute time limit.
+"""
+source = "issue #2952"
+created = 2026-12-11T05:40:32Z

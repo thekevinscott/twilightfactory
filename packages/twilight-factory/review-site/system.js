@@ -44,13 +44,16 @@ const cell = ({ number, title, url, issue, culprit, reason, departs }) => {
 const cells = list => `<ul class="riders">${list.map(cell).join('')}</ul>`;
 
 // What a running train's run is doing, else how it ended (#2574).
-// It links the running job, else the run (#2724).
-const lane = ({ branch, number, url, state, doing, runUrl, riders }) => {
+// It links the running job, else the run (#2724), and counts down to when the run should end (#2952).
+const lane = ({ branch, number, url, state, doing, runUrl, due, riders }) => {
   const shown = span('state', doing ?? state);
   const run = runUrl ? link(runUrl, shown, 'run') : `<span class="run">${shown}</span>`;
-  const header = [link(url, escapeHtml(branch), 'branch'), span('pull', numbered(number)), run].join(' ');
+  const header = [link(url, escapeHtml(branch), 'branch'), span('pull', numbered(number)), run];
+  if (due) {
+    header.push(countdown({ ...due, label: 'the run should end in' }));
+  }
   const body = riders.length > 0 ? cells(riders) : empty(NO_RIDERS);
-  return `<section class="lane" data-branch="${escapeHtml(branch)}" data-pull="${number}" data-state="${escapeHtml(state)}"><header>${header}</header>${body}</section>`;
+  return `<section class="lane" data-branch="${escapeHtml(branch)}" data-pull="${number}" data-state="${escapeHtml(state)}"><header>${header.join(' ')}</header>${body}</section>`;
 };
 
 // The system view's reason for a pull request no train holds yet.
