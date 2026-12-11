@@ -39,7 +39,7 @@ export interface ActionsRun {
 
 export const CI_WORKFLOWS = [WORKFLOW, TRAIN_WORKFLOW, PR_WORKFLOW];
 
-type ListedRun = ApiRun & {
+export type ListedRun = ApiRun & {
   path: string;
   head_branch: string | null;
   name?: string | null;
@@ -61,7 +61,7 @@ const newest = (runs: ListedRun[]) => {
   return found;
 };
 
-const actionsRun = (run: ListedRun): ActionsRun => ({
+export const actionsRun = (run: ListedRun): ActionsRun => ({
   id: run.id,
   workflow: fileOf(run),
   name: run.name ?? '',
@@ -81,7 +81,7 @@ const actionsRun = (run: ListedRun): ActionsRun => ({
 
 // A run that ended over this long ago before tf first saw it gets no jobs read, so a restart doesn't read every one.
 const RECENT_MS = 60 * 60 * 1000;
-const recent = (run: ActionsRun) => Date.now() - Date.parse(run.updatedAt ?? run.createdAt) < RECENT_MS;
+export const recent = (run: ActionsRun) => Date.now() - Date.parse(run.updatedAt ?? run.createdAt) < RECENT_MS;
 
 // Seen to end: done now and going at the last read, or done lately when first seen.
 const ended = (run: ActionsRun, before: string | undefined) =>
