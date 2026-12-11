@@ -247,7 +247,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
             onError,
             conflicts,
             closed,
-            { hub, watch: every, poll, github: clientFor(token) },
+            { hub, watch: every, poll, refresh, github: clientFor(token) },
             number => void pullRequest(number),
             comment => addComment(pullRequestComments, comment),
             facts,

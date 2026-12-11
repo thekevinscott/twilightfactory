@@ -3,6 +3,7 @@ import { type ConflictReactions, conflictPass } from './conflicts.js';
 import { entity, listen } from './entity.js';
 import { githubRepo } from './github-repo.js';
 import { addHead, type PullRequestFacts } from './pull-request-facts.js';
+import { mergeStateFiles, onMergeStates } from './merge-states.js';
 import { pullRequestFiles } from './pull-request-files.js';
 import { githubToken, type Verification } from './token.js';
 import { closedBranches, pullMain, sweepWorktrees } from './worktrees.js';
@@ -49,6 +50,8 @@ export interface Watches {
   // ms between polls of the endpoints the passes read, and of GH's conflict event.
   watch: number;
   poll: number;
+  // ms between polls of the open pull requests' merge states, which the machines once read on each tick (#3400).
+  refresh?: number;
   // The loop's one client; without it the events sign in for their own.
   github?: GitHub;
 }
@@ -61,7 +64,7 @@ export const pullRequestEvents = async (
   onError: (error: unknown) => void,
   conflicts: ConflictReactions | undefined,
   closed: ClosedReactions,
-  { hub, watch, poll, github: shared }: Watches,
+  { hub, watch, poll, refresh, github: shared }: Watches,
   // Runs the machine of the pull request an event names at once; with no number, every open one's.
   onPullRequest: (number?: number) => void,
   // A new comment on an issue or pull request, which the pull request machine keeps instead of reading again (#1387).
@@ -74,7 +77,7 @@ export const pullRequestEvents = async (
   const run = (pass: () => Promise<void>) => () => void pass().catch(onError);
   const closedPass = run(closedPullRequests(cwd, github, repo, closed));
   const conflictsPass = conflicts ? run(entity(conflictPass(github, repo, conflicts, onError))) : undefined;
-  const events = new gh.GH({ github, repo, interval: poll, onError, streams: true });
+  const events = new gh.GH({ github, repo, interval: poll, intervals: refresh ? { merge_states: refresh } : {}, onError, streams: true });
   const stops: (() => void)[] = [];
   return {
     // Main's inputs changed.
@@ -83,7 +86,7 @@ export const pullRequestEvents = async (
       closedPass();
       const machine = ({ data }: { data: { number: number } }) => onPullRequest(data.number);
       // Not `pull_request.conflicted`: its poll reads each open pull request, which costs rate limit on every push to
-      // the repo (#1139). The machine reads every pull request's conflicts in one query on each tick instead.
+      // the repo (#1139). The machine reads every pull request's conflicts from the merge states' copy instead (#3400).
       stops.push(
         events.on('pull_request.opened', machine),
         events.on('pull_request.edited', machine),
@@ -96,6 +99,11 @@ export const pullRequestEvents = async (
         }),
       );
       stops.push(pullRequestFiles(github, repo, cwd));
+      // Every open pull request's machine reads the merge states, so a change runs them all once dirsql has it.
+      stops.push(
+        onMergeStates(cwd, () => onPullRequest()),
+        mergeStateFiles(events, cwd, onError),
+      );
       if (facts) {
         stops.push(events.on('pull_request_head', ({ data }) => addHead(facts, data)));
       }

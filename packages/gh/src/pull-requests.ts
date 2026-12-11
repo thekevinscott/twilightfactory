@@ -124,25 +124,3 @@ export const openPullRequestNumbers = async (github: Octokit, repo: string): Pro
   const { data } = await github.rest.pulls.list({ owner, repo: name, state: 'open', per_page: PER_PAGE });
   return { open: data.filter(({ draft }) => !draft).map(({ number }) => number), drafts: data.filter(({ draft }) => draft).map(({ number }) => number) };
 };
-
-interface MergeStateNode {
-  number: number;
-  mergeable: string;
-  mergeStateStatus?: string;
-}
-
-const conflictsQuery = `
-query Conflicts($owner: String!, $repo: String!) {
-  repository(owner: $owner, name: $repo) { pullRequests(states: OPEN, first: 100) { nodes { number mergeable mergeStateStatus } } }
-}`;
-
-// The open pull requests that conflict with their base, and those GitHub blocks, in one query. A REST read per pull
-// request costs rate limit each time: its answer embeds the repository, which every push to any branch changes, so its
-// ETag never holds (#1139).
-export const mergeStates = async (github: Octokit, repo: string): Promise<{ conflicting: Set<number>; blocked: Set<number> }> => {
-  const [owner = '', name = ''] = repo.split('/');
-  const result = await github.graphql<{ repository?: { pullRequests: { nodes: MergeStateNode[] } } } | undefined>(conflictsQuery, { owner, repo: name });
-  const nodes = result?.repository?.pullRequests.nodes ?? [];
-  const where = (keep: (node: MergeStateNode) => boolean) => new Set(nodes.filter(keep).map(({ number }) => number));
-  return { conflicting: where(({ mergeable }) => mergeable === 'CONFLICTING'), blocked: where(({ mergeStateStatus }) => mergeStateStatus === 'BLOCKED') };
-};
