@@ -215,9 +215,15 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       return (await import('./system-view.js')).systemView(cwd, github, repo, main, signedIn.github, trainRun, finishedTrainRuns, issues);
     },
     analytics: async () => {
+      // Four weeks of merges at their own minute, so the charts zoom out to weeks; the tables keep their week (#3214).
+      const day = (back: number) => new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
       const [{ throughput }, { bugIssues }] = await Promise.all([import('./throughput.js'), import('./issue-files.js')]);
-      const { days, bugs } = await throughput(cwd, new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10), await bugIssues(cwd));
-      return { throughput: days, bugs };
+      const { days, merges, bugs } = await throughput(cwd, day(27), await bugIssues(cwd));
+      return {
+        throughput: days.filter(({ day: date }) => date >= day(6)),
+        events: merges.map(({ at, lines, issue }) => ({ at, lines, issue })),
+        bugs: bugs.filter(({ day: date }) => date >= day(6)),
+      };
     },
     bugIssues: async () => ({ issues: await (await import('./issue-files.js')).bugIssues(cwd) }),
     systemChanges: onRan,
