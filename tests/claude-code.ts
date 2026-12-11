@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expect as expectTerminal } from 'curtaincall';
-import type { TerminalFactory } from 'curtaincall/vitest';
-import { onTestFinished } from 'vitest';
+import { createTerminalFactory, type TerminalFactory } from 'curtaincall/vitest';
+import { afterAll, beforeAll } from 'vitest';
 
 // The version is pinned in package.json; the binary comes in the package for this platform.
 const packageJson = createRequire(import.meta.url).resolve('@anthropic-ai/claude-code/package.json');
@@ -67,7 +67,7 @@ export const loopJournal = () => {
   const file = path.join(mkdtempSync(path.join(tmpdir(), 'tf-journal-')), 'journal');
   execFileSync('mkfifo', [file]);
   const stream = createWriteStream(file);
-  onTestFinished(() => {
+  whenDone(() => {
     stream.end();
   });
   // The loop writes `changed:` once it has read the change, so the spec's loop reads GitHub before the mod hears it.
@@ -193,6 +193,28 @@ export const startClaude = (
       env: { ...shared, CLAUDE_CONFIG_DIR: configDir(cwd), ANTHROPIC_API_KEY: API_KEY, ANTHROPIC_BASE_URL: API_URL },
     }),
   );
+};
+
+// One Claude Code session for a whole spec file, started before its tests and ended after them, since each start costs
+// about 1.5 s (#2933). `start` gets a terminal factory that outlives every test; each test must leave the session as it
+// found it. Read the session with the returned function from inside a test.
+export const claudeSession = <Session>(start: (terminal: TerminalFactory) => Promise<Session>) => {
+  const terminals: Parameters<typeof createTerminalFactory>[0] = [];
+  let session: Session | undefined;
+  beforeAll(async () => {
+    session = await start(createTerminalFactory(terminals));
+  }, 40_000);
+  afterAll(async () => {
+    for (const term of terminals) {
+      await term.kill();
+    }
+  });
+  return () => {
+    if (session === undefined) {
+      throw new Error('the file has no Claude Code session: its beforeAll failed');
+    }
+    return session;
+  };
 };
 
 const answered = async (ready: () => boolean, tries = 150): Promise<void> => {

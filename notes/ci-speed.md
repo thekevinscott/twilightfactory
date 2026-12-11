@@ -118,3 +118,51 @@ Caveat on #1: sharding does not cut CPU time, only wall-clock time. Before #2359
 ## Keep the data
 
 The per-test numbers here came from a throwaway reporter (`tests/slow-reporter.ts`, added and reverted on this branch). To keep tracking the target, a train could print its slowest tests as a notice. That is not a saved durations file (#2456), but it is close enough that Kevin should decide.
+
+## More workers than cores (#2919)
+
+Measured 2026-12-11. The question: since specs mostly wait, would 6 or 8 vitest workers on the 4 vCPU, 16 GB runner cut a train's wall time against today's 3?
+
+### How
+
+- The full suite ran through `tf test` on `pr-tests.yml`, the same runner type and image as a train. It ran in six `--shard`s at each count, because one `tf test` step is capped at 10 minutes. Each shard ran on its own runner, at that worker count.
+- A throwaway reporter (`tests/load-reporter.ts`, added and reverted on this branch) printed a notice with the shard's wall time, the runner's peak memory in use (`MemTotal - MemAvailable`, sampled every 0.5 s), its peak 1-minute load average, and the names of failed tests.
+- One round: 18 runs from commit `c4d5fd43e`, all started within a minute of each other. Wall time below is the sum of the six shards, so it is worker-minutes on six runners, not a train's real wall time. Each shard pays its own startup and tail, and that cost is the same at every worker count.
+
+### Results
+
+| Workers | Wall, six shards summed | Slowest shard | Peak memory in use | Peak load (4 vCPU) | Failed tests |
+| ------- | ----------------------- | ------------- | ------------------ | ------------------ | ------------ |
+| 3       | 1,220 s                 | 278 s         | 3.9 GB             | 8.8                | 1            |
+| 6       | 1,229 s                 | 323 s         | 4.8 GB             | 17.3               | 8            |
+| 8       | 1,165 s                 | 309 s         | 5.6 GB             | 19.1               | 14           |
+
+Per shard, in seconds (3 / 6 / 8 workers): 1/6 201 / 323 / 309; 2/6 179 / 234 / 215; 3/6 278 / 213 / 189; 4/6 156 / 179 / 147; 5/6 193 / 138 / 163; 6/6 213 / 142 / 142.
+
+Failures by count:
+
+- 3 workers: `oversight/tf-mod-left-kept` "Left in the review keeps the review shown". It failed at 6 and 8 too.
+- 6 workers adds: `docs/internals-prose`, `docs/incidents`, `reliability/config/timing` ("refresh_ms sets how often tf refreshes its status"), `oversight/tf-mod-epics`, `agent-lifecycle/tf-mod-scheduled-agents`, `oversight/review-server`, `oversight/tf-mod-review-copy-link`.
+- 8 workers adds, besides most of those: `oversight/tf-mod-search`, `oversight/review-url-browser`, `oversight/review/review-site-system-start-train`, `oversight/review/review-site-tabs-keep-chat`, `oversight/tf-mod-status-row-keys`, `oversight/tf-mod-dot-colors`, `agent-briefs/chat-context/orchestrator`, `reliability/token/token`.
+
+`docs/internals-prose` failed at 6 and 8 with `Cannot find package 'vue'` from a VitePress build. That looks like two docs builds racing on the shared `.vitepress/.temp` folder when more workers run them at once, not a timing wait.
+
+### What it shows
+
+- **The premise does not hold on this runner.** At 3 workers the load average already peaks near 9 on 4 vCPUs. Specs wait on fixed sleeps, but the processes they start (tf, Claude Code, Chromium, VitePress) keep the CPU busy. At 6 and 8 workers the load doubles while total time stays flat, within 5%. More workers only queue for the same cores.
+- **More workers are flakier.** Failures went from 1 at 3 workers to 8 at 6 and 14 at 8. They are the waits and tick bounds `#2810` warns about: pane and review-site specs that time out under load. In a train, each one blames the wrong pull request.
+- **Memory is not the limit.** Peak use rose from 3.9 GB to 5.6 GB of 16 GB.
+- One round is thin evidence for flake rates, but it is enough here. With no wall-time gain, a second round could not justify a higher count. It would also spend the shared GitHub token: 18 `tf test`s at once hit tf's rate limit, and 15 of them lost track of runs that went on to finish. Read the results from the Actions API instead.
+
+### `test.concurrent`
+
+Not without harness changes, and it would not help on this runner. It adds load the same way more workers do. What blocks it:
+
+- One test proxy per file. Its refusals are drained into one list per file in `afterEach` (`tests/setup.ts` 84-89, `packages/test-proxy/src/index.ts` 98-103), so one test's refusal could fail another test that runs at the same time. Fixtures are already keyed per proxy session, so they would not mix.
+- `startLoop`'s port and hand-over waits use `spawnSync` loops for up to 15 s (`tests/loop-swap.ts`). They block the worker, so tests in the same file would run one at a time anyway.
+- Some train specs set `process.env.GIT_COMMITTER_DATE` (`merging/trains/run-states`, `main-moves`). About 100 spec files keep state in file-level `let`s.
+- 380 of 518 spec files have one or two tests, so there is little to overlap. About 57 files have three or more slow tests and no file-level state, e.g. `merging/trains/breakage`, `oversight/pr-pane/pr-pane-keys` and `agent-lifecycle/issue-agent/dispatch`.
+
+### Decision
+
+The train keeps 3 workers. Neither 6 nor 8 is faster, and both are flakier. Removing the waits (strategy 2 above) cuts CPU and wall time together. After that, more workers might pay off, and this measurement is worth repeating then.

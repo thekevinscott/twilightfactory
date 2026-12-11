@@ -3,6 +3,5 @@
   "cron": "0 4 * * *",
   "label": "speed",
   "runs": 5,
-  "trains": true,
-  "active": false
+  "trains": true
 }

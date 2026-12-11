@@ -1,0 +1,14 @@
+target = "file"
+commit = "c19e566a"
+file = "packages/twilight-factory/src/system-view.ts"
+line = 233
+column = 3
+level = 2
+comment = """
+Changed: The clock appears only while the train is testing, and counts down to 30 minutes after the oldest waiting pull request's last commit, which is how tf decides when the next train leaves.
+Why: With no train testing, or once it passed, waiting pull requests board the next build right away, so there is nothing to count down (#2217, #2618).
+Risk: Picked without you. If the train machine's rule changes, the clock can disagree with when the train really leaves, and while the runners are full it sits empty past its time.
+Check: That the clock runs out about when the next train starts.
+"""
+source = "issue #2944"
+created = 2026-12-11T03:01:23Z

@@ -1,0 +1,11 @@
+target = "pr"
+commit = "c19e566a"
+level = 3
+comment = """
+Changed: The countdown clock shows only on pull requests waiting for the next train, on the review site's system tab.
+Why: The issue asks for one shared clock, first used for the next train (#2944).
+Risk: The issue also asks to use it everywhere else tf counts down; those uses are not done here, and the mod pane, a terminal, can't draw this clock as is.
+Check: Which other countdowns you want it on, as new issues.
+"""
+source = "issue #2944"
+created = 2026-12-11T03:01:23Z
