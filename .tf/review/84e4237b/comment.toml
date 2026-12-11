@@ -1,0 +1,11 @@
+target = "pr"
+commit = "c089df846"
+level = 3
+comment = """
+Changed: tf throughput and the analytics tab show how long each issue took from being opened to its merge on main, as a "lead" column per day and a "lead" chart, each the median of the merges in that day or bar.
+Why: Kevin asked to track the time from issue to merge (#3210).
+Risk: The opening time comes from the issue copy tf's loop keeps on disk, which records it on the loop's start-up read, so an issue opened and merged between two loop restarts shows no time until the next restart, and tf throughput shows none when no loop runs.
+Check: That the lead column fills in for most merged issues on this repo.
+"""
+source = "issue #3210"
+created = 2026-12-11T12:55:32Z

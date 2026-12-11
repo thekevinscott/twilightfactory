@@ -1,0 +1,12 @@
+target = "commit"
+commit = "6b0036541"
+file = "packages/twilight-factory/src/dirsql.ts"
+level = 3
+comment = """
+Changed: The loop now keeps one dirsql watch per checkout, shared by the merge states, the review files and the agent table, instead of one each.
+Why: This pull request added a fourth watch, and the code records that each watch holds one of the four libuv pool threads, which once starved every file read (#1209, #3400).
+Risk: The commit's message says it fixed the train's analytics failure; it did not. That spec fails on main as it is: it opens /analytics/, which #3238 renamed to /system/, so the zoom buttons never show. The shared watch is a guard, not a proven fix.
+Check: That the failing-main fixer for review-site-analytics-filed.test.ts lands, and that review and agent-end updates still arrive.
+"""
+source = "pr #3423"
+created = 2026-12-11T19:17:13Z
