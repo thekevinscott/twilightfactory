@@ -43,7 +43,7 @@
     font-weight: 700;
   }
 
-  .analytics figure[data-metric] {
+  .analytics figure:is([data-metric], [data-chart]) {
     margin-block: 0.5rem;
     margin-inline: 0;
   }
