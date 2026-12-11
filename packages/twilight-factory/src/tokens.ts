@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { localDay } from './local-day.js';
 
 export interface Spent {
   input: number;
@@ -44,7 +45,7 @@ const turnOf = (line: string, agent: string, since: number) => {
     }
     const turn: Turn = {
       agent,
-      day: new Date(at).toISOString().slice(0, 10),
+      day: localDay(at),
       input: usage.input_tokens ?? 0,
       output: usage.output_tokens ?? 0,
       cacheRead: usage.cache_read_input_tokens ?? 0,
@@ -110,7 +111,7 @@ const all = ({ input, output, cacheRead, cacheWrite }: Spent) => input + output 
 
 // The tokens tf's agents spent from `since` on, per day and per agent, read from Claude Code's transcripts (#3213).
 export const tokens = async (cwd: string, since: string) => {
-  const from = Date.parse(`${since}T00:00:00Z`);
+  const from = Date.parse(`${since}T00:00:00`);
   const days = new Map<string, Spent & { day: string }>();
   const agents = new Map<string, Spent & { agent: string }>();
   const files = await transcriptsOf(cwd);
