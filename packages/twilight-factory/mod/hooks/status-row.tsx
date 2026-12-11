@@ -193,12 +193,9 @@ export async function statusMenu($: Render$, ui: Ui) {
   return (await read($, menu)).open ? menuItems(ui, choose) : null;
 }
 
-// The pane keeps the keys. On a loaded runner an Escape that ran past its 50 ms also went on, and handed them to the
-// prompt (#3369).
 async function closeMenu($: EngineInterface) {
   await update($, menu, () => ({ open: false }));
   await resize($);
-  await $.ui.open({ id: PANE, title: TITLE, rows: session.paneRows, focus: true }).catch(() => undefined);
   await $.ui.focus({ requestId: PANE, key: 'status' }).catch(() => undefined);
 }
 
