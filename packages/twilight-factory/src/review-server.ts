@@ -242,6 +242,9 @@ export const reviewServer = async (checkout: string) => {
       // That cache is one folder per install by default, and servers starting cold together rebuild it under each other's
       // pages, which then never read the pane (#3558). One per checkout keeps specs' servers apart.
       cacheDir: path.join(tmpdir(), 'tf-review-site', createHash('sha256').update(`${SITE}\0${checkout}`).digest('hex').slice(0, 16)),
+      // A fresh cache found by discovery held the page's first load about 600ms after the URL printed; the page's
+      // libraries named up front are built before it prints. A new library the page imports goes in this list.
+      optimizeDeps: { noDiscovery: true, include: ['idiomorph', 'marked'] },
       server: {
         proxy: repo === undefined ? {} : { '/api': toLoop(repo) },
         // "localhost" can bind ::1 alone, while clients that resolve localhost to 127.0.0.1 get refused (#1216).
