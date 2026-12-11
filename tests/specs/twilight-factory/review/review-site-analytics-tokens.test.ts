@@ -62,11 +62,11 @@ describe("the tokens tf's agents spent on the analytics tab", () => {
     const url = await serve(cwd, env);
     const page = await browser.newPage();
     onTestFinished(() => page.close());
-    await page.goto(new URL('/analytics/', url).href);
+    await page.goto(new URL('/system/', url).href);
 
     const shown = (key: string) =>
       page
-        .locator(`#analytics .tokens tr[data-${key}]`)
+        .locator(`#system .tokens tr[data-${key}]`)
         .evaluateAll(
           (rows, name) =>
             rows.map(row => [(row as HTMLElement).getAttribute(`data-${name}`), ...[...row.querySelectorAll('[data-kind]')].map(cell => cell.textContent)]),
