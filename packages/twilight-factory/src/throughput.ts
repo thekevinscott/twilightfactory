@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { isTrainBranch } from 'twilight-gh';
+import { agentStarts } from './agent-starts.js';
 import { type Spent, tokens } from './tokens.js';
 
 export interface Merge {
@@ -98,6 +99,7 @@ export const throughput = async (cwd: string, since: string, tokensSince = since
   return {
     days: [...days.values()].map(({ gaps, ...day }): Day => Object.assign(day, { medianGapMinutes: median(gaps) })),
     merges,
+    agents: await agentStarts(cwd, from),
     tokens: await tokens(cwd, tokensSince),
   };
 };
