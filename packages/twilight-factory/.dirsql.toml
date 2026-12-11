@@ -177,7 +177,7 @@ for (const file of process.argv.slice(1)) {
 }"'''
 
 # A copy of every pull request in the repository, .twilightfactory/pull-requests/<number>.json (#2694). No machine
-# reads it. `head` and `head_sha` join with runs by branch and commit; `state` is open, closed or merged.
+# reads it; the review site's pr card does, for its title, body and url (#3276). `head` and `head_sha` join with runs by branch and commit; `state` is open, closed or merged.
 [[table]]
 name = "pull_requests"
 ddl = "CREATE TABLE pull_requests (number INTEGER PRIMARY KEY, title TEXT, body TEXT, url TEXT, author TEXT, head TEXT, base TEXT, head_sha TEXT, state TEXT, created_at TEXT, updated_at TEXT, merged_at TEXT, merge_commit TEXT)"
@@ -361,4 +361,39 @@ for (const file of process.argv.slice(1)) {
       bot: comment.bot === true ? 1 : 0,
     }));
   }
+}"'''
+
+# A copy of GitHub's newest 100 releases, .twilightfactory/releases/releases.json, replaced whole on each change (#3397).
+# The release check reads the latest from it: the newest that is neither a draft nor a prerelease.
+[[table]]
+name = "releases"
+ddl = "CREATE TABLE releases (id INTEGER PRIMARY KEY, tag TEXT, name TEXT, target TEXT, url TEXT, draft INTEGER, prerelease INTEGER, created_at TEXT, published_at TEXT)"
+glob = "releases/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let releases;
+  try { releases = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Array.isArray(releases)) { continue; }
+  const text = value => (typeof value === 'string' ? value : null);
+  for (const release of releases) {
+    if (!Number.isInteger(release?.id) || typeof release.tag !== 'string') { continue; }
+    console.log(JSON.stringify({
+      id: release.id, tag: release.tag, name: text(release.name), target: text(release.target), url: text(release.url),
+      draft: release.draft === true ? 1 : 0, prerelease: release.prerelease === true ? 1 : 0,
+      created_at: text(release.createdAt), published_at: text(release.publishedAt),
+    }));
+  }
+}"'''
+
+# One row once the loop has copied the releases, so a repository with none reads apart from a copy not made yet.
+[[table]]
+name = "releases_copied"
+ddl = "CREATE TABLE releases_copied (file TEXT PRIMARY KEY, count INTEGER)"
+glob = "releases/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let releases;
+  try { releases = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Array.isArray(releases)) { continue; }
+  console.log(JSON.stringify({ file: require('node:path').basename(file), count: releases.length }));
 }"'''
