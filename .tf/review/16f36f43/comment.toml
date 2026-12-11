@@ -1,0 +1,14 @@
+target = "file"
+commit = "c62c22da"
+file = "packages/twilight-factory/mod/hooks/settings.tsx"
+line = 40
+column = 1
+level = 2
+comment = """
+Changed: When the settings popover opens or closes, tf now tries again to move the ring if Claude Code refuses the move, for up to two seconds, until a key moves the ring.
+Why: The settings spec timed out waiting for the ring on ⚙ after Esc on a train for an unrelated pull request (#3184).
+Risk: The cause is read from the code, as the run's log wasn't available here: on a loaded runner the redraw that closes the popover moves the ring first and refuses tf's move. If the cause is elsewhere, the spec can still time out. The run may also have predated #3117's wait for #91, which would explain a timeout at the first ring check instead.
+Check: That the settings spec stops timing out on trains. The robot button's popover moves its ring the same way and was left alone.
+"""
+source = "issue #3184"
+created = 2026-12-11T11:12:30Z
