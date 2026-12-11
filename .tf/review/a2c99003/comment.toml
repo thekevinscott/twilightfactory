@@ -1,0 +1,11 @@
+target = "pr"
+commit = "62dc5cba"
+level = 2
+comment = """
+Changed: The analytics tab now has a zoomable chart for merges, issues and lines, with minute, hour, day and week buttons (the mouse wheel over a chart also zooms). The per-day table stays below.
+Why: Kevin asked for charts kept to the minute that aggregate as you zoom out (#3214).
+Risk: The Chart.js charts from #3207 and the metrics from #3210 to #3213 are not on main yet, so this charts only what throughput reads today, drawn as plain SVG with no chart library. Gap between merges is left out of the charts, since a median does not add up across buckets.
+Check: That plain SVG bars are fine, or whether you want Chart.js back once #3207 lands; and that new metrics add a chart as they land.
+"""
+source = "issue #3214"
+created = 2026-12-11T12:15:26Z
