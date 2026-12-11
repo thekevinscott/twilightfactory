@@ -28,7 +28,8 @@ export interface MainValues {
   // Whether GitHub refused tf's last dispatch of tests on main's head (#1343).
   'main.dispatch_failed': boolean;
   // The statuses of main's head, and of the newest completed run's commit when that run failed, for tf's store (#3396).
-  'main.statuses': { sha: string; statuses: CommitStatus[] }[];
+  // `null` when GitHub's list failed, so a GO can tell an unread commit from one with no marks.
+  'main.statuses': { sha: string; statuses: CommitStatus[] | null }[];
 }
 
 // One base...head pair never changes its count, so each pair is compared once.
@@ -105,19 +106,18 @@ const read = async (context: PollContext, reads: ReturnType<typeof shared>, want
     'main.fix_passed': fixed,
     // Only a GO state shows it, which the watcher can't tell, so a failed read shows no flag rather than failing the poll.
     'main.dispatch_failed': async () => statusesOf(await head()).then(dispatchFailedIn, () => false),
-    // Only tf's store reads it, so a failed read skips that commit rather than failing the poll.
+    // Only tf's store reads it, so a failed read marks that commit unread rather than failing the poll.
     'main.statuses': async () => {
       const found: (string | undefined)[] = await Promise.all([head(), failedHead()]).catch(() => []);
       const shas = [...new Set(found.filter((sha): sha is string => sha !== undefined && sha !== ''))];
-      const lists = await Promise.all(
+      return Promise.all(
         shas.map(sha =>
           statusesOf(sha).then(
-            listed => [{ sha, statuses: listed }],
-            () => [],
+            listed => ({ sha, statuses: listed }),
+            () => ({ sha, statuses: null }),
           ),
         ),
       );
-      return lists.flat();
     },
   };
   const types = (Object.keys(values) as (keyof MainValues)[]).filter(wanted);

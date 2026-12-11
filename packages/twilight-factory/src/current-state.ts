@@ -121,20 +121,35 @@ export const mainInputs = (shared: GitHub, repo: string, interval: number, chang
       }),
     );
   };
-  // Main's commit statuses go into tf's store, which the GO and the fixer read instead of GitHub (#3396).
-  const offStatuses = source.on('main.statuses', ({ data }) => {
-    for (const { sha, statuses: listed } of data) {
-      void statuses.put(sha, listed).catch(() => undefined);
-    }
-    statusesHeard = true;
-    wake();
-  });
+  // Main's commit statuses go into tf's store, which the GO and the fixer read instead of GitHub (#3396). Watched from
+  // the first tick that acts, so an idle tf never reads them (#1377). Each commit maps to whether its last list was read.
+  const statusesRead = new Map<string, boolean>();
+  let offStatuses: (() => void) | undefined;
+  const watchStatuses = () => {
+    offStatuses ??= source.on('main.statuses', ({ data }) => {
+      for (const { sha, statuses: listed } of data) {
+        if (listed === null) {
+          statusesRead.set(sha, statusesRead.get(sha) ?? false);
+          continue;
+        }
+        statusesRead.set(sha, true);
+        void statuses.put(sha, listed).catch(() => undefined);
+      }
+      statusesHeard = true;
+      wake();
+    });
+  };
   // Once the first statuses read is in the store, or the input wait passes, so a restart's GO sees its earlier mark.
-  const statusesStored = async () => {
+  // With `sha`, GitHub must have listed that commit's statuses: a GO that can't see its earlier mark must not dispatch.
+  const statusesStored = async (sha?: string) => {
+    watchStatuses();
     const deadline = Date.now() + inputWait();
-    const unheard = () => !statusesHeard && failure === undefined && Date.now() < deadline;
+    const unheard = () => (sha === undefined ? !statusesHeard : !statusesRead.has(sha)) && failure === undefined && Date.now() < deadline;
     while (unheard()) {
       await Promise.race([news(), sleep(deadline - Date.now(), undefined, { ref: false })]);
+    }
+    if (sha !== undefined && statusesRead.get(sha) !== true) {
+      throw failure ?? new Error(`could not read the statuses of ${sha.slice(0, 7)}`);
     }
     await statuses.settled();
   };
@@ -171,7 +186,7 @@ export const mainInputs = (shared: GitHub, repo: string, interval: number, chang
     statuses,
     statusesStored,
     stop: async () => {
-      offStatuses();
+      offStatuses?.();
       for (const off of offs.values()) {
         off();
       }
@@ -267,7 +282,7 @@ export const currentState = async (
     return inputs.runListed(run?.id, LISTED_WAIT);
   };
   if (state !== 'STOP') {
-    await inputs.statusesStored();
+    await inputs.statusesStored(state === 'GO' && head !== '' ? head : undefined);
   }
   await systemImplementor({ github, dispatcher: gh.dispatchClient(token, app), repo, head, lastRun: run, failed, skipped, listed, statuses: inputs.statuses })[
     state
