@@ -5,11 +5,9 @@
  * whole chat streams in (#2182). How fast they draw is a timing budget, in tests/budget/review-long-chat.test.ts, so a
  * slow runner can't fail this spec (#2293).
  */
-import { type ChildProcess, spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
-import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { freeReviewPort, serveReview } from '../../../review-server.ts';
 
 const WAIT_MS = 30_000;
 
@@ -21,22 +19,7 @@ afterAll(async () => {
   await browser?.close();
 });
 
-const serve = (cwd: string) => {
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
-  });
-};
+const serve = (cwd: string) => serveReview(cwd);
 
 const SNAPSHOT = {
   builtAt: new Date().toISOString(),
@@ -98,7 +81,7 @@ const drawn = async (url: string, tab: string, selector: string) => {
  */
 test('The review site draws the pane and the first card while a long chat streams in', async () => {
   const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  freeReviewPort(cwd);
   const url = await serve(cwd);
   const mod = await drawn(url, 'mod/', '.mod-pane .issue-row[data-number="6"]');
   await mod.locator('.mod-pane .issue-row[data-number="5"]').waitFor({ timeout: WAIT_MS });
