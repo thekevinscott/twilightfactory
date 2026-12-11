@@ -1,4 +1,3 @@
-import { chartsHtml, drawCharts } from './analytics-charts.js';
 import { escapeHtml } from '/html.js';
 
 // As `tf throughput` prints a gap.
@@ -92,29 +91,25 @@ const charts = (events, zoom, now) => {
   return `<div class="zoom">${buttons}</div>${METRICS.map(([name, value]) => chart(name, value, events ?? [], starts)).join('')}`;
 };
 
-// The daily charts sit beside the table they draw from (#3207).
 export const analyticsView = ({ throughput, events }, zoom = 'hour', now = Date.now()) =>
-  `<section class="card"><h2>throughput</h2>${charts(events, zoom, now)}<div class="throughput-views">${throughputTable(throughput)}${throughput?.length ? chartsHtml(throughput) : ''}</div></section>`;
+  `<section class="card"><h2>throughput</h2>${charts(events, zoom, now)}${throughputTable(throughput)}</section>`;
 
 // The numbers move only when something merges, so a slow poll is enough; a zoom redraws from the last read.
 export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
   let drawn;
   let body;
   let zoom = 'hour';
-  const show = (html, days = []) => {
+  const show = html => {
     if (html !== drawn) {
       view.innerHTML = html;
       drawn = html;
-      if (days.length > 0) {
-        drawCharts(view, days);
-      }
     }
   };
   const zoomTo = name => {
     if (ZOOMS[name] && name !== zoom) {
       zoom = name;
       if (body) {
-        show(analyticsView(body, zoom), body.throughput ?? []);
+        show(analyticsView(body, zoom));
       }
     }
   };
@@ -136,7 +131,7 @@ export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
       throw new Error(read.error ?? `the analytics view answered ${answer.status}`);
     }
     body = read;
-    show(analyticsView(body, zoom), body.throughput ?? []);
+    show(analyticsView(body, zoom));
   };
   const poll = () =>
     load()

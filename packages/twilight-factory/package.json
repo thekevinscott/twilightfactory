@@ -40,7 +40,6 @@
     "@codingame/monaco-vscode-yaml-default-extension": "41.0.0",
     "@earendil-works/pi-coding-agent": "1.7.0",
     "@earendil-works/pi-tui": "1.7.0",
-    "chart.js": "^4.6.3",
     "commander": "^15.1.0",
     "diff": "^9.0.0",
     "dirsql": "^0.4.183",

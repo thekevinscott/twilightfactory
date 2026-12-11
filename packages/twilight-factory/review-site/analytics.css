@@ -60,33 +60,4 @@
   .analytics svg.chart rect {
     fill: var(--muted);
   }
-
-  /* The table and the charts drawn from it, side by side while there is room (#3207). */
-  .analytics .throughput-views {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 1.5rem;
-  }
-
-  .analytics .charts {
-    display: grid;
-    flex: 1 1 32rem;
-    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
-    gap: 1rem;
-  }
-
-  .analytics .charts figure {
-    margin: 0;
-  }
-
-  .analytics .charts figcaption {
-    color: var(--muted);
-    font: 0.75rem var(--mono);
-  }
-
-  .analytics .charts .plot {
-    position: relative;
-    block-size: 10rem;
-  }
 }
