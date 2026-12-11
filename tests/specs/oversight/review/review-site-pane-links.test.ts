@@ -3,11 +3,9 @@
  * the site a browser copy of Claude Code with the pane. An issue opens in the pane's own issue view, as a row does
  * (#2119); anything else, such as a pull request or a run on GitHub, is a real link that opens in a new tab.
  */
-import { type ChildProcess, spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
-import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { freeReviewPort, serveReview } from '../../../review-server.ts';
 
 const WAIT_MS = 15_000;
 
@@ -19,22 +17,7 @@ afterAll(async () => {
   await browser?.close();
 });
 
-const serve = (cwd: string) => {
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
-  });
-};
+const serve = (cwd: string) => serveReview(cwd);
 
 const ISSUE_URL = 'https://github.com/o/r/issues/8';
 const RUN_URL = 'https://github.com/o/r/actions/runs/99';
@@ -50,7 +33,7 @@ const SNAPSHOT = {
 // The loop is stubbed at the browser, so the page reads exactly this snapshot.
 const openSite = async () => {
   const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  freeReviewPort(cwd);
   const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
