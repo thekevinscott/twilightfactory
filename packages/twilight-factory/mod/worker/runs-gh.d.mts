@@ -9,4 +9,3 @@ export function commitOptions(rest: string[]): { noVerify: boolean; all: boolean
 export function runsGhOrPush(command: string): boolean;
 export function runsTests(command: string): boolean;
 export function skipsHook(command: string): boolean;
-export function addsDependencyIn(command: string, root: string): boolean;

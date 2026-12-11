@@ -1,6 +1,7 @@
 import type { AgentReportInput, AgentReportResult, EngineInterface, Register, ToolCheckResult } from 'claude-code';
 
-import { addsDependencyIn, gitCall, runsGhOrPush, runsTests, skipsHook, walk } from '../worker/runs-gh.mjs';
+import { addsDependencyIn } from '../worker/adds-dependency.mjs';
+import { gitCall, runsGhOrPush, runsTests, skipsHook, walk } from '../worker/runs-gh.mjs';
 import { onSampleRepo } from '../worker/sample-repo.mjs';
 import { isWorkerType } from './worker';
 
