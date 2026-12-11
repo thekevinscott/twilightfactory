@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Page } from 'playwright-core';
 import { onTestFinished } from 'vitest';
+import { RECORDS_OPERATION, recordsFromRest } from '../../../pull-request-records.ts';
 
 export const WAIT_MS = 20_000;
 export const REPO = 'thekevinscott/twilightfactory';
@@ -113,11 +114,18 @@ export const setUp = () => {
   const fixture = (trainRun: ReturnType<typeof run>, more: (dir: string, repo: string) => void = () => undefined) => {
     const dir = mkdtempSync(path.join(tmpdir(), 'tf-system-fixture-'));
     const repo = `repos/${REPO}`;
-    write(dir, `${repo}/pulls.json`, [
+    const pulls = [
       ...Object.entries(titles).map(([number, title]) => pull(Number(number), title, `issue-${number}`, heads[Number(number)] ?? '')),
       pull(20, 'Train', 'train', train),
       pull(21, 'Split of #19, half a', 'split-19-a', fix),
-    ]);
+    ];
+    write(dir, `${repo}/pulls.json`, pulls);
+    // The system tab reads them from tf's store, which this query fills (#3390).
+    write(
+      dir,
+      `${RECORDS_OPERATION}.json`,
+      recordsFromRest(REPO, pulls, number => ({ conflicting: number === 14, body: number === 20 ? trainBody : '' })),
+    );
     const details = Object.fromEntries(
       [...Object.entries(titles), ['20', 'Train'], ['21', 'Split of #19, half a']].map(([number, title]) => [
         `pr${number}`,

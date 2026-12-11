@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import * as gh from 'twilight-gh';
 import { githubRepo } from './github-repo.js';
+import { storedJobLogs } from './job-logs.js';
 import { localDay } from './local-day.js';
 import { githubToken } from './token.js';
 
@@ -83,7 +84,7 @@ export const flakes = async (cwd: string, since: string): Promise<Flakes> => {
       }
       const day = localDay(run.createdAt);
       days.set(day, (days.get(day) ?? 0) + 1);
-      const jobs = await gh.runJobDetails(github, repo, run.id).catch(() => []);
+      const jobs = await gh.runJobDetails(github, repo, run.id, storedJobLogs(cwd, github, repo)).catch(() => []);
       const failing = new Set(jobs.flatMap(job => (job.failures ?? []).map(failure => failure.test)));
       for (const test of failing) {
         tests.set(test, (tests.get(test) ?? 0) + 1);
