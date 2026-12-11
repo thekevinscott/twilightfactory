@@ -4,12 +4,12 @@
  */
 import { expect } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { test, type TerminalFactory } from 'curtaincall/vitest';
 
 const HINT = '↑↓ move · Enter open · Esc back';
 
 // In the pr-pane/recent fixture #91 is the newest open issue, on the row just above the pane's bottom rule.
-const reloaded = async terminal => {
+const reloaded = async (terminal: TerminalFactory) => {
   const { term } = await startTf(terminal, { fixture: 'pr-pane/recent', env: { GH_TOKEN: 'gho_pane' }, cols: 120, rows: 40 });
   await expectTerminal(term.getByText(/#91\s+●/)).toBeVisible();
   term.write('/tf-reload');

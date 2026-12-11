@@ -2,9 +2,9 @@
  * The status row while a tests run on main is in progress: the green dot, "tests running" and the run's kind (#233).
  */
 import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { test, type TerminalFactory } from 'curtaincall/vitest';
 
-const status = async (terminal, fixture: string) => (await startTf(terminal, { fixture, env: { GH_TOKEN: 'gho_pane' }, cols: 120 })).term;
+const status = async (terminal: TerminalFactory, fixture: string) => (await startTf(terminal, { fixture, env: { GH_TOKEN: 'gho_pane' }, cols: 120 })).term;
 
 /** A run in progress is normal flow, not a fix, so it never shows as fixing or stuck. */
 test('It shows the green dot, with tests running and the kind as a detail, while a plain run is in progress', async ({ terminal }) => {
