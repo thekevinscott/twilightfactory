@@ -1,0 +1,14 @@
+target = "file"
+commit = "6d89423a"
+file = "tests/specs/reliability/run/first-run.test.ts"
+line = 11
+column = 1
+level = 3
+comment = """
+Changed: Nothing. This pull request's train failed only on the first-run spec, and its agent left that spec alone.
+Why: That spec covers a repository without trains, and this pull request changes only how a failed train is split (#3135). The same spec passed on Actions at this branch's head (run 48767893535).
+Risk: The spec looks flaky. It waits for three refreshes and then expects a dispatch to have happened, so a slow runner can check before tf dispatches. Until someone fixes it, it can fail a train and name an innocent pull request the culprit.
+Check: Whether first-run.test.ts fails on other trains; if so, it needs its own issue to wait for the dispatch itself.
+"""
+source = "pr #3136"
+created = 2026-12-11T10:55:28Z

@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { isTrainBranch } from 'twilight-gh';
+import { type Spent, tokens } from './tokens.js';
 
 export interface Merge {
   sha: string;
@@ -71,7 +72,7 @@ const median = (values: number[]) => {
 };
 
 // Read from the merges on origin/main alone, so it needs neither GitHub nor stored state (#1646).
-export const throughput = async (cwd: string, since: string, bugIssues: BugIssue[] = []) => {
+export const throughput = async (cwd: string, since: string, bugIssues: BugIssue[] = [], tokensSince = since) => {
   const from = `${since}T00:00:00Z`;
   const range = ['--first-parent', '--merges', 'origin/main'];
   // biome-ignore lint/security/noSecrets: a git log format, not a secret.
@@ -113,6 +114,7 @@ export const throughput = async (cwd: string, since: string, bugIssues: BugIssue
     days: [...days.values()].map(({ gaps, ...day }): Day => Object.assign(day, { medianGapMinutes: median(gaps) })),
     merges,
     bugs: bugDays(bugIssues, from, merges),
+    tokens: await tokens(cwd, tokensSince),
   };
 };
 
@@ -162,6 +164,15 @@ export const bugsTable = (days: BugDay[]) =>
     ['day', 'bugs filed', 'bugs fixed', 'red filed', 'red fixed'],
     ...days.map(day => [day.day, String(day.bugsFiled), String(day.bugsFixed), String(day.redFiled), String(day.redFixed)]),
   ]);
+
+const SPENT = ['input', 'output', 'cache read', 'cache write'];
+const spent = ({ input, output, cacheRead, cacheWrite }: Spent) => [input, output, cacheRead, cacheWrite].map(String);
+
+export const tokensTable = ({ days, agents }: { days: (Spent & { day: string })[]; agents: (Spent & { agent: string })[] }) =>
+  [
+    aligned([['day', ...SPENT], ...days.map(day => [day.day, ...spent(day)])]),
+    aligned([['agent', ...SPENT], ...agents.map(agent => [agent.agent, ...spent(agent)])]),
+  ].join('\n\n');
 
 export const throughputTable = (days: Day[]) => {
   const most = Math.max(1, ...days.map(day => day.merges));
