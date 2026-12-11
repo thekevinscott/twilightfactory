@@ -77,10 +77,11 @@ const files = (github: GitHub, repo: string, dir: string, onNew: (run: gh.Action
   return {
     put: async (run: gh.ActionsRun) => write(await withJobs(run)),
     // A failed jobs read leaves the run without jobs, so the next start lists it again. The rate limit stops the
-    // back-fill instead, so it waits for the reset.
+    // back-fill instead, so it waits for the reset. A run that ended in the last hour is left to the watch, which reads
+    // its jobs when it first sees it, so they are not read twice.
     putListed: async (run: gh.ActionsRun) =>
       write(
-        await withJobs(run).catch((error: unknown) => {
+        await (gh.recent(run) ? Promise.resolve(run) : withJobs(run)).catch((error: unknown) => {
           if (gh.isRateLimit(error)) {
             throw error;
           }

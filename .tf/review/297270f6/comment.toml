@@ -1,0 +1,14 @@
+target = "file"
+commit = "04c2404e"
+file = "packages/twilight-factory/src/actions-runs.ts"
+line = 84
+column = 1
+level = 3
+comment = """
+Changed: When tf starts, its catch-up of past Actions runs no longer reads the jobs of a run that ended in the last hour; the live runs watch reads them instead.
+Why: Both read the same run's jobs, so a just-finished run's jobs and logs were read twice, which failed main (#3430).
+Risk: A run that ended in the last hour but is not among the newest 100 runs is never seen by the watch, so its jobs stay missing until tf next restarts.
+Check: Nothing, for the record.
+"""
+source = "issue #3430"
+created = 2026-12-11T18:02:07Z

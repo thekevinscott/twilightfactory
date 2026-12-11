@@ -219,4 +219,4 @@ export type { SubIssueChange } from './sub-issues.js';
 export * from './train-rules.js';
 export type { PullRequestRecord, PullRequestRecordComment } from './pull-request-records.js';
 export type { Release } from './release-watcher.js';
-export { type ActionsRun, CI_WORKFLOWS, type CiActivity, type LowPriorityRun, type RunsValues } from './runs-watcher.js';
+export { type ActionsRun, CI_WORKFLOWS, type CiActivity, type LowPriorityRun, type RunsValues, recent } from './runs-watcher.js';
