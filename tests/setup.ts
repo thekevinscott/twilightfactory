@@ -95,8 +95,8 @@ afterEach(() => {
 afterAll(() => (proxy === noProxy ? undefined : proxy.stop()));
 
 // What a helper started outside a test, as in a file's beforeAll, lives until the file ends (#2933).
-const fileDone: (() => unknown)[] = [];
-const whenDone = (done: () => unknown) => {
+const fileDone: (() => void | Promise<void>)[] = [];
+const whenDone = (done: () => void | Promise<void>) => {
   try {
     onTestFinished(done);
   } catch {

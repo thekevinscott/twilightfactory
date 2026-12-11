@@ -4,7 +4,7 @@
  */
 import { expect, vi } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { test, type TerminalFactory } from 'curtaincall/vitest';
 
 type Term = Awaited<ReturnType<typeof startTf>>['term'];
 
@@ -18,7 +18,7 @@ const highlighted = (term: Term) =>
     return cell !== undefined && term._getCharAt(cell.row, cell.col).reverse;
   });
 
-const onEpic = async terminal => {
+const onEpic = async (terminal: TerminalFactory) => {
   const { term } = await startTf(terminal, { fixture: 'pr-pane/epics', env: { GH_TOKEN: 'gho_epics' }, cols: 120, rows: 40 });
   await expectTerminal(term.getByText(/#120\s+●.*Nest the pane\s+1\/3/)).toBeVisible();
   term.keyUp();
@@ -30,7 +30,7 @@ const onEpic = async terminal => {
   return term;
 };
 
-const expanded = async terminal => {
+const expanded = async (terminal: TerminalFactory) => {
   const term = await onEpic(terminal);
   term.keyRight();
   await expectTerminal(term.getByText(/#121\s+●\s+First child task/)).toBeVisible();

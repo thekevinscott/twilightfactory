@@ -4,7 +4,7 @@
  */
 import { expect } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { test, type TerminalFactory } from 'curtaincall/vitest';
 
 type Term = Awaited<ReturnType<typeof startTf>>['term'];
 
@@ -18,7 +18,7 @@ const highlighted = (term: Term) =>
     return cell !== undefined && term._getCharAt(cell.row, cell.col).reverse;
   });
 
-const pane = async terminal => {
+const pane = async (terminal: TerminalFactory) => {
   const { term } = await startTf(terminal, { fixture: 'pr-pane/recent', env: { GH_TOKEN: 'gho_pane' }, cols: 120, rows: 40 });
   await expectTerminal(term.getByText(/#90\s+●/)).toBeVisible();
   return term;
