@@ -1,6 +1,7 @@
 import { escapeHtml } from '/html.js';
 import { mountPicking } from './system-drag.js';
 import { animate, snapshot, still } from './system-motion.js';
+import { followSystem, readSystem } from './system-stream.js';
 
 const NO_RIDERS = 'No open pull request rides it.';
 const NO_TRAIN = 'No train is open.';
@@ -211,25 +212,23 @@ const redraw = (board, html) => {
   }
 };
 
-// The loop answers from what it holds, so a poll sends nothing to GitHub.
+// The first read draws the tab; the loop's stream then sends each change, with no poll (#2536).
 // The tab is a fixed layout that fills its width, with no pan or zoom (#2633); only the lanes scroll.
-export const mountSystem = (view, { pollMs = 3000 } = {}) => {
+export const mountSystem = view => {
   const main = Object.assign(document.createElement('div'), { className: 'board' });
   view.replaceChildren(main);
-  // An unchanged answer leaves the DOM alone, so a poll never detaches the elements a reader or a test is holding.
+  // An unchanged answer leaves the DOM alone, so an update never detaches the elements a reader or a test is holding.
   let drawn;
-  // A drag in progress holds the board still; the next poll draws what came meanwhile.
+  // A drag in progress holds the board still.
   let held = false;
   const show = text => {
     drawn = undefined;
     main.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: text }));
   };
-  const load = async () => {
-    const answer = await fetch('/api/system');
-    const body = await answer.json();
-    if (!answer.ok) {
-      throw new Error(body.error ?? `the system view answered ${answer.status}`);
-    }
+  // The stream sends only changes, so one that came during a drag is drawn when it ends.
+  let latest;
+  const draw = body => {
+    latest = body;
     const html = systemView(body);
     if (html !== drawn && !held) {
       const before = drawn === undefined || still() ? undefined : snapshot(main);
@@ -241,6 +240,13 @@ export const mountSystem = (view, { pollMs = 3000 } = {}) => {
       }
     }
   };
+  const load = async () => {
+    const body = await readSystem();
+    // The stream may have drawn something newer while this read was out.
+    if (drawn === undefined) {
+      draw(body);
+    }
+  };
   const ask = async (pulls, near) => {
     const query = pulls.length > 0 ? `?pulls=${pulls.join(',')}` : '';
     const answer = await fetch(`/api/train/start${query}`, { method: 'POST' }).catch(() => undefined);
@@ -250,12 +256,17 @@ export const mountSystem = (view, { pollMs = 3000 } = {}) => {
       near()?.after(Object.assign(document.createElement('p'), { className: 'why', textContent: `Couldn't ask: ${why}` }));
       return false;
     }
-    await load().catch(error => show(error.message));
+    await readSystem()
+      .then(draw)
+      .catch(error => show(error.message));
     return true;
   };
   const picking = mountPicking(main, {
     onHold: on => {
       held = on;
+      if (!on && latest) {
+        draw(latest);
+      }
     },
     onDrop: pulls => ask(pulls, () => main.querySelector('button.start-train')),
   });
@@ -269,9 +280,10 @@ export const mountSystem = (view, { pollMs = 3000 } = {}) => {
       button.disabled = false;
     }
   });
-  const poll = () =>
-    load()
-      .catch(error => show(error.message))
-      .finally(() => setTimeout(poll, pollMs));
-  poll();
+  load().catch(error => {
+    if (drawn === undefined) {
+      show(error.message);
+    }
+  });
+  followSystem(draw);
 };
