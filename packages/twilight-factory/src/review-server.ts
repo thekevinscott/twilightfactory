@@ -135,28 +135,20 @@ const followReviews = async (repo: string, send: () => void) => {
   follow((await changed(repo, -1)) ?? -1);
 };
 
-// Vite's listen takes port 0 by finding a free port, closing it and binding it again, so another process can take it
-// in between (#3364). Listening on its HTTP server ourselves binds port 0 once.
-const listenOnce = (server: ViteDevServer) =>
-  new Promise<void>((resolve, reject) => {
-    const http = server.httpServer;
-    if (http === null) {
-      reject(new Error('The review server has no HTTP server'));
-      return;
-    }
-    const { host } = server.config.server;
-    http.once('error', reject);
-    http.listen(0, typeof host === 'string' ? host : undefined, () => {
-      http.off('error', reject);
-      resolve();
-    });
-  });
-
 // Two sessions of one checkout can start at once, as a mod's own server and the review command (#2766). The one
 // that loses the port prints the winner's URL once it answers.
+// Vite takes port 0 by finding a free port, closing it and binding again, so a process in between can take it first.
+const listenFree = async (server: ViteDevServer, port: number, tries = 5): Promise<unknown> =>
+  server.listen().catch(error => {
+    if (port !== 0 || tries <= 1 || !/already in use/.test(String(error))) {
+      throw error;
+    }
+    return listenFree(server, port, tries - 1);
+  });
+
 const listenOrFind = async (server: ViteDevServer, port: number, url: () => string) => {
   try {
-    await (port === 0 ? listenOnce(server) : server.listen());
+    await listenFree(server, port);
     return { port: (server.httpServer?.address() as AddressInfo | null)?.port ?? port, own: true };
   } catch (error) {
     await server.close();
