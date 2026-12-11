@@ -1,6 +1,7 @@
 /**
  * A review card's header reads on its own: the level spelled out, its fields labeled, no bare commit hash, and the row
- * wraps so the subject is never cut off (#2588). Kevin could not make sense of a header of unlabeled tokens.
+ * wraps so the subject is never cut off (#2588). Kevin could not make sense of a header of unlabeled tokens. The
+ * level's meaning moved to the card's folded details, off the first screen (#2924).
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -84,16 +85,17 @@ const open = async (url: string, flagged: Record<string, unknown>, width: number
 };
 
 /**
- * Every level's header says what the level means and where the flag came from, and shows no seven-character hash,
- * which told Kevin nothing.
+ * Every level's card says what the level means in its folded details, its header says where the flag came from, and
+ * the header shows no seven-character hash, which told Kevin nothing.
  */
-test('Each level of review card spells out its meaning in the header, labels its source, and shows no bare commit hash', async () => {
+test('Each level of review card spells out its meaning in its details, labels its source, and shows no bare commit hash', async () => {
   const url = await serve(gitRepo());
   for (const [level, meaning] of MEANINGS.entries()) {
     const page = await open(url, flag(level), 1600);
     const header = ((await page.locator('#reviews article.card header').textContent()) ?? '').replace(/\s+/g, ' ');
     expect(header).toContain(`L${level}`);
-    expect(header).toContain(meaning);
+    const details = ((await page.locator('#reviews article.card details.evidence').textContent()) ?? '').replace(/\s+/g, ' ');
+    expect(details).toContain(meaning);
     expect(header).toContain('from issue #2447');
     expect(header).not.toMatch(/\b[0-9a-f]{7}\b/);
   }

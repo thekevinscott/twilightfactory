@@ -21,7 +21,7 @@ import { fetchRefs, git, hasRef, isAncestor, isFeeder, isTrain, lines, MAIN, mem
 import { kindOf, type Origin, recordTrain } from './train-lineage.js';
 import { regularTrainPulls } from './train-suspects.js';
 import { decided } from './machine-states.js';
-import { dropTrainAsk, trainAsked } from './train-ask.js';
+import { askedPulls, dropTrainAsk, trainAsked } from './train-ask.js';
 import { heldPulls } from './train-holder.js';
 
 // One tick of the train machine under merge = "train" (packages/state-machines/train/README.md).
@@ -325,8 +325,8 @@ const act = async (context: Context, state: TrainState, { feeders, train, open, 
     const candidates = feeders.filter(f => !(f.merged || f.conflicting)).toSorted((a, b) => a.number - b.number);
     await build(context, candidates, open);
   }
-  if (state === 'NEXT' && train && open) {
-    await startNextTrain(context, feeders, train.riders, open.number);
+  if (state === 'NEXT' && train) {
+    await startNextTrain(context, feeders, train.riders, await askedPulls(context.cwd), open?.number);
   }
   if (state === 'AUTO_MERGE' && open) {
     await gh.enableAutoMerge(context.github, { nodeId: open.nodeId, draft: open.draft });
@@ -337,15 +337,23 @@ const act = async (context: Context, state: TrainState, { feeders, train, open, 
 };
 
 // The pull requests waiting behind a train in flight ride their own, on main, as a fix train does (#2217). Once it
-// opens they count as suspects, so the regular train leaves them out until it lands or they leave it.
-const startNextTrain = async ({ cwd, github, repo, onFixTrainError = () => undefined }: Context, feeders: Pull[], onTrain: string[], beside: number) => {
+// opens they count as suspects, so the regular train leaves them out until it lands or they leave it. Pull requests
+// Kevin picked and dropped on the system tab ride it alone (#2872).
+const startNextTrain = async (
+  { cwd, github, repo, onFixTrainError = () => undefined }: Context,
+  feeders: Pull[],
+  onTrain: string[],
+  picked: number[],
+  beside: number | undefined,
+) => {
   const riding = new Set(onTrain);
-  const waiting = feeders.filter(f => !(f.merged || f.conflicting || riding.has(f.head)));
+  const chosen = new Set(picked);
+  const waiting = feeders.filter(f => !(f.merged || f.conflicting || riding.has(f.head)) && (chosen.size === 0 || chosen.has(f.number)));
   if (waiting.length === 0) {
     return;
   }
   const taken = lines(await git(cwd, 'for-each-ref', '--format=%(refname:lstrip=3)', 'refs/remotes/origin/train-*'));
-  const origin: Origin = { kind: 'next', trigger: 'next', beside };
+  const origin: Origin = { kind: 'next', trigger: 'next', ...(beside === undefined ? {} : { beside }) };
   const branches = new Map(waiting.map(({ number, branch }) => [number, branch]));
   await startFixTrain(cwd, github, repo, nextTrainBranch(taken), [...branches.keys()], branches, onFixTrainError, origin);
 };

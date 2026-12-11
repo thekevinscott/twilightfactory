@@ -3,13 +3,13 @@ import { throttling } from '@octokit/plugin-throttling';
 import Bottleneck from 'bottleneck';
 import { LRUCache } from 'lru-cache';
 import { Octokit } from '@octokit/rest';
-import { type Calls, counted, takePoolCalls } from './calls.js';
+import { type Calls, counted, routeOf, takePoolCallers, takePoolCalls } from './calls.js';
 import { holder } from './held.js';
 import { inLine, lineOf, stallMs } from './lines.js';
-import { PATH_HEADER, pathOf } from './request-path.js';
+import { callerOf, PATH_HEADER, pathOf } from './request-path.js';
 import { type Fetch, timed } from './timed-fetch.js';
 
-export { type Calls, takePoolCalls } from './calls.js';
+export { type Calls, takePoolCallers, takePoolCalls } from './calls.js';
 
 type Options = ConstructorParameters<typeof Octokit>[0];
 
@@ -214,6 +214,7 @@ export const pooled = (
   });
   octokit.hook.wrap('request', async (request, requestOptions) => {
     requestOptions.headers = { 'x-github-api-version': API_VERSION, [PATH_HEADER]: pathOf(requestOptions), ...requestOptions.headers };
+    const caller = `${callerOf()} ${routeOf(requestOptions.method, requestOptions.url)}`;
     checkPaused(pool);
     const hold = holder(pool, requestOptions, octokit.request.endpoint(requestOptions));
     const kept = hold.held(held);
@@ -231,7 +232,7 @@ export const pooled = (
           if (etag) {
             requestOptions.headers = { ...requestOptions.headers, 'if-none-match': etag };
           }
-          return counted(pool, endpoint.url, request(requestOptions));
+          return counted(pool, endpoint.url, caller, request(requestOptions));
         });
       };
       const response = await queued(pool, { paced, urgent }, octokit.request.endpoint(requestOptions), priority => inLine(spaced, sendNow, priority));
@@ -265,5 +266,7 @@ export const urgentClient = (github: Octokit): Octokit => {
 const tokenPool = (token: string) => `token:${createHash('sha256').update(token).digest('hex').slice(0, 16)}`;
 
 export const takeCalls = (token: string): Calls => takePoolCalls(tokenPool(token));
+
+export const takeCallers = (token: string): [string, number][] => takePoolCallers(tokenPool(token));
 
 export const client = (token: string, options: Options = {}, pacing: Pacing = {}): Octokit => pooled(tokenPool(token), { auth: token, ...options }, pacing);
