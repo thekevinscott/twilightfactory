@@ -1,0 +1,11 @@
+target = "pr"
+commit = "bb73bd36"
+level = 1
+comment = """
+Changed: Nothing. A green train, fix trains included, still lands when main has moved since its run started, as long as GitHub says it doesn't conflict.
+Why: #3431 asks that no train land unless it was tested on main's newest head. That reverses your #2462 rule: a train is built once, tested once, and lands when its tests pass even if main has moved. The issue says the train README promises a rebuild behind main, but the README says the opposite since #2462. Split #3373 did what #2462 says: built on main at 11:53, main gained #3238 at 12:04, and it landed green at 12:20.
+Risk: Two changes that conflict only in meaning, like #3246's spec opening the analytics page #3238 removed, can still land together and break main. Retesting every train each time main moves would undo #2462 and could keep trains from ever landing while others land around them.
+Check: Whether you want #2462 reversed. If so, file that as its own issue. The innocent pull requests blamed after this (#3364, #3241, #3190) were trains failing on an already broken main; that blame is the part worth a separate fix.
+"""
+source = "issue #3431"
+created = 2026-12-11T18:03:04Z
