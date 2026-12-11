@@ -10,24 +10,24 @@
     font: 0.9rem var(--mono);
   }
 
-  /* What `tf throughput` prints, one row per day (#2826), and the tokens agents spent (#3213). */
-  .analytics :is(.throughput, .spent) {
+  /* What `tf throughput` prints, one row per day (#2826), its bugs (#3211) and the tokens agents spent (#3213). */
+  .analytics :is(.throughput, .bugs, .spent) {
     border-collapse: collapse;
     font: 0.75rem var(--mono);
   }
 
-  .analytics :is(.throughput, .spent) th {
+  .analytics :is(.throughput, .bugs, .spent) th {
     color: var(--muted);
     font-weight: 400;
   }
 
-  .analytics :is(.throughput, .spent) :is(th, td) {
+  .analytics :is(.throughput, .bugs, .spent) :is(th, td) {
     padding-block: 0.15rem;
     padding-inline: 0.4rem;
     text-align: end;
   }
 
-  .analytics :is(.throughput, .spent) :is(th, td):first-child {
+  .analytics :is(.throughput, .bugs, .spent) :is(th, td):first-child {
     padding-inline-start: 0;
     text-align: start;
   }
