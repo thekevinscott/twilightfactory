@@ -495,28 +495,11 @@
     min-inline-size: 0;
   }
 
-  .mod-pane .pane-board :is(h3, h4) {
+  .mod-pane .pane-board h3 {
     margin: 0;
     font: inherit;
     color: var(--muted);
-  }
-
-  .mod-pane .pane-board h3 {
     border-block-end: 1px solid var(--rule);
-  }
-
-  .mod-pane .pane-board .board-epic {
-    display: flex;
-    flex-direction: column;
-    gap: 0.3rem;
-    padding-inline-start: calc(1 * var(--cell));
-    border-inline-start: 1px solid var(--rule);
-  }
-
-  .mod-pane .pane-board h4 {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .mod-pane .pane-board .board-card {
