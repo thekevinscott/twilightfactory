@@ -1,0 +1,11 @@
+target = "pr"
+commit = "067e239f"
+level = 2
+comment = """
+Changed: Nothing in tf. The status-menu spec from #2782 keeps its test, and its description now says it does not pin a race; the loaded-runner test below it does.
+Why: #2850 asked for a test that fails without #2782's change. With that change removed, the status menu still opened in about 60 tries: Up and Enter 1 to 50 ms apart, with and without the loaded runner, with a terminal resize landing on the Enter, and with heavier CPU load. The few pairs that opened nothing also opened nothing with the change in, when Claude Code read both keys as one. The loaded-runner test from #2855, which fails without #2855's fix, passed 3 of 3 without #2782's change.
+Risk: #2782's change to Enter on the status row has no test that fails without it, so a later agent could remove it unnoticed. The flake it was written for was #2855's, where the settings gear took the Enter, and that one is pinned.
+Check: Whether #2782's Enter change should stay. Nothing shows it does anything.
+"""
+source = "issue #2850"
+created = 2026-12-11T10:52:01Z

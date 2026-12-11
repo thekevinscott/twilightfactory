@@ -22,7 +22,7 @@ export interface Day {
 
 const git = async (cwd: string, args: string[]) => (await promisify(execFile)('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })).stdout;
 
-const parse = (chunk: string): Omit<Merge, 'waitMinutes'> & { head: string | undefined; train: [string, string] | undefined } => {
+const parse = (chunk: string): Omit<Merge, 'waitMinutes'> & { head: string | undefined; train: [string, string] | undefined; parents: string[] } => {
   const [header = '', ...rest] = chunk.trim().split('\n');
   const [sha = '', at = '', subject = '', parents = ''] = header.split('\t');
   const stat = rest.join(' ');
@@ -35,7 +35,18 @@ const parse = (chunk: string): Omit<Merge, 'waitMinutes'> & { head: string | und
     lines: count('insertion') + count('deletion'),
     head: parents.split(' ')[1],
     train: isTrainBranch(subject.match(/ from \S+\/(?<branch>\S+)$/)?.groups?.branch ?? '') ? (parents.split(' ') as [string, string]) : undefined,
+    parents: parents.split(' '),
   };
+};
+
+// Older fix trains merged a rider as `Fix train: pull request #N`, with no branch, so its issue comes from the branch it merged (#3208).
+const riderIssue = async (cwd: string, [base, tip]: string[]) => {
+  if (!(base && tip)) {
+    return null;
+  }
+  const refs = await git(cwd, ['for-each-ref', `--points-at=${tip}`, '--format=%(refname:lstrip=-1)', 'refs/heads/issue-*', 'refs/remotes/*/issue-*']);
+  const subjects = refs.trim() ? refs : await git(cwd, ['log', '--format=%s', `${base}..${tip}`]);
+  return Number(subjects.match(/(?:^|into )issue-(?<number>\d+)$/m)?.groups?.number) || null;
 };
 
 const median = (values: number[]) => {
@@ -60,10 +71,13 @@ export const throughput = async (cwd: string, since: string) => {
       .map(parse);
   // A train lands its pull requests as merges on its own first-parent line; each counts, at the time the train landed (#1937).
   const landed = await read([`--since=${from}`, ...range]);
-  const found: ReturnType<typeof parse>[] = [];
-  for (const { train, ...merge } of landed) {
-    const riders = train ? await read(['--first-parent', '--merges', `${train[0]}..${train[1]}`]) : [];
-    found.push(...(riders.length > 0 ? riders.map(rider => Object.assign(rider, { at: merge.at })) : [{ ...merge, train }]));
+  const found: Omit<ReturnType<typeof parse>, 'parents'>[] = [];
+  for (const { parents: _, ...merge } of landed) {
+    const riders = merge.train ? await read(['--first-parent', '--merges', `${merge.train[0]}..${merge.train[1]}`]) : [];
+    const landedRiders = await Promise.all(
+      riders.map(async ({ parents, ...rider }) => Object.assign(rider, { at: merge.at, issue: rider.issue ?? (await riderIssue(cwd, parents)) })),
+    );
+    found.push(...(landedRiders.length > 0 ? landedRiders : [merge]));
   }
   // Git has no push times, so a pull request's last push is read as its head commit's time (#3217).
   const heads = [...new Set(found.flatMap(({ head }) => (head ? [head] : [])))];
