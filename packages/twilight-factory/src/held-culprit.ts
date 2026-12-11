@@ -1,5 +1,6 @@
 import * as gh from 'twilight-gh';
 import { culpritBranch, FIX_TRAIN_GLOBS, git, isFixTrainBranch, TRAIN_WORKFLOW } from './fix-train.js';
+import { type Origin, recordTrain } from './train-lineage.js';
 
 // A lone culprit is held on `culprit-<N>` (#2580) at the train head that failed, with no pull request, so nothing tests that head
 // again and the rest ride without it. Its agent's push empties the branch and tf deletes it (#1961). So does main moving
@@ -22,8 +23,22 @@ const onMain = async (cwd: string, ref: string) => {
 
 const holding = async (cwd: string, ref: string, members: Members) => (await onMain(cwd, ref)) && (await members(ref)).length > 0;
 
-export const holdCulprit = async (cwd: string, pull: number, failed: string) => {
-  await git(cwd, 'push', '-q', '--force', 'origin', `${failed}:refs/heads/${culpritBranch(pull)}`);
+export const holdCulprit = async (
+  cwd: string,
+  pull: { number: number; head: string },
+  failed: { number: number; headSha: string },
+  run: number | undefined,
+) => {
+  const branch = culpritBranch(pull.number);
+  await git(cwd, 'push', '-q', '--force', 'origin', `${failed.headSha}:refs/heads/${branch}`);
+  const origin: Origin = {
+    kind: 'culprit',
+    trigger: 'hold',
+    parentSha: failed.headSha,
+    parentPullRequest: failed.number,
+    ...(run === undefined ? {} : { parentRun: run }),
+  };
+  recordTrain(cwd, branch, null, origin, { sha: failed.headSha, base: null, members: [{ pull_request: pull.number, head: pull.head }], leftOut: [] });
 };
 
 // The fix-train branches with no open pull request. Reads origin's refs as last fetched; the caller fetches.

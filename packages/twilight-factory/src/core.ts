@@ -97,7 +97,6 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   const trainRuns = whileWatched<gh.TrainActivity>();
   const blockers = (issue: number) => blockerMap.get()?.of(issue);
   const trainRun = (runId: number) => trainRuns.get()?.of(runId);
-  let issueMachineSet: ReturnType<typeof issueMachines> | undefined;
   const runIssues = async (every: number, refresh: number, poll: number): Promise<void> => {
     const found = await signedIn().catch(() => undefined);
     if (stopped || !agentRequests) {
@@ -127,7 +126,6 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       config,
     });
     const stopPullRequestMap = pullRequestMap.keep(gh.issuePullRequestMap(events, client, repo));
-    issueMachineSet = issues;
     const timer = setInterval(() => void issues.tick(), refresh);
     stopIssues = () => {
       clearInterval(timer);
@@ -283,8 +281,6 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       await stateRead.promise;
       return { github: heldClient(token, mode), repo, main: (await inputsFor(token, repo)).first, blockers, trainRun };
     },
-    // One issue's machine as the loop runs it, for the review site's state diagram (#2535).
-    issueMachine: (number: number) => issueMachineSet?.inspect(number),
     testEvents: async () => tests.events(await signedIn().then(({ token, repo }) => ({ github: clientFor(token), repo })), (await timing(cwd)).poll),
     // A restart reruns every machine once.
     show: () => Promise.all(Object.values(machines).map(rerun => rerun())),
