@@ -98,7 +98,7 @@ interface Listing {
 const listings = new Map<string, { seen: Map<number, Listing>; count: number }>();
 
 // For a fixture whose open list changes, by its folder: each call answers with every pull request listed so far, those
-// no longer open closed, and a newer update so tf's store takes them again.
+// no longer open closed, and updated now so tf's store, which reads only recent updates, takes them again.
 export const listedRecords = (fixture: string, repo: string, open: Listing[]) => {
   const listing = listings.get(fixture) ?? { seen: new Map<number, Listing>(), count: 0 };
   listings.set(fixture, listing);
@@ -107,7 +107,7 @@ export const listedRecords = (fixture: string, repo: string, open: Listing[]) =>
   }
   listing.count += 1;
   const openNumbers = new Set(open.map(({ number }) => number));
-  const updatedAt = new Date(Date.parse('2026-12-01T00:00:00Z') + listing.count * 60_000).toISOString();
+  const updatedAt = new Date(Date.now() + listing.count).toISOString();
   return pullRequestRecords(
     repo,
     [...listing.seen.values()].map(pull => ({
