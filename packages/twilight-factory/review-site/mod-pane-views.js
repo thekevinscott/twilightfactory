@@ -1,5 +1,5 @@
 import { RUN_MENU, runLabel } from '../mod/hooks/pane-look.ts';
-import { escapeHtml } from '/html.js';
+import { escapeHtml, morph } from '/html.js';
 import { countdown, runCountdowns, tickCountdowns } from './countdown.js';
 
 // The mod pane's settings (settings.tsx) and scheduled-agents (scheduled.tsx) views, acting through tf's loop (#2108),
@@ -67,7 +67,7 @@ const parsed = text => {
 export const mountViews = ({ popover, home, toast: say, changed }) => {
   let open;
   const show = html => {
-    popover.innerHTML = html;
+    morph(popover, html);
     tickCountdowns(popover);
   };
   runCountdowns(popover);
