@@ -11,6 +11,8 @@ export interface GHOptions {
   interval?: number;
   // Ms between polls per event type or family. Types that share a read poll at the shortest interval set for any.
   intervals?: { [K in keyof GHEvents]?: number };
+  // Where a caller's copy of a type's changes left off, so the first poll reads only what changed after it.
+  since?: { [K in keyof GHEvents]?: Date };
   // Longest wait after failed polls, which double the wait from the interval. A rate limit waits for its reset.
   maxBackoff?: number;
   // Reads after the first while data is unsettled (`PollContext.settle`), and the ms between them. Webhooks only.
