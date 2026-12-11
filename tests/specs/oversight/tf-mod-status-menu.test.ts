@@ -26,8 +26,8 @@ const ringsStatus = (term: ReturnType<typeof startClaude>) => () => {
   return first !== undefined && [first, ...rest].filter(({ row }) => row === first.row).every(({ row, col }) => term._getCharAt(row, col).reverse);
 };
 
-// Only the status row's button `text` is ringed. Read by cell, since ⚙ is two cells wide.
-const ringsOnly = (term: ReturnType<typeof startClaude>, text: string) => () =>
+// What the ring holds on screen, row by row. Read by cell, since ⚙ is two cells wide.
+const ringRows = (term: ReturnType<typeof startClaude>) =>
   // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the screen's size.
   Array.from({ length: term._rows }, (_, row) =>
     // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
@@ -36,7 +36,10 @@ const ringsOnly = (term: ReturnType<typeof startClaude>, text: string) => () =>
       .map(cell => cell.data)
       .join('')
       .trim(),
-  ).some(ringed => ringed === text);
+  ).filter(Boolean);
+
+// Only the status row's button `text` is ringed.
+const ringsOnly = (term: ReturnType<typeof startClaude>, text: string) => () => ringRows(term).includes(text);
 
 // Only the settings button at the status row's right end is ringed.
 const ringsSettings = (term: ReturnType<typeof startClaude>) => ringsOnly(term, '⚙');
@@ -193,6 +196,13 @@ test('Enter right after the Up that rings the status opens its menu on a loaded 
   await expectTerminal(term.getByText(SETTINGS)).notToBeVisible();
 }, 120_000);
 
+// Waits for `check` after a key, and on a timeout names the key and shows what the ring holds and the screen.
+const reach = (term: ReturnType<typeof startClaude>, after: string, check: () => boolean) =>
+  until(check, 15_000).catch(() => {
+    // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the screen.
+    throw new Error(`not reached after ${after}; ringed: ${ringRows(term).join(' | ') || 'nothing'}\n${term._getScreenText()}`);
+  });
+
 /**
  * Escape and the arrows reach the mod on a heavily loaded runner. Their hooks read the mod's state before they answered,
  * and past Claude Code's 50 ms the key went on: Escape on the menu handed the keys back to the prompt, and Left could
@@ -214,20 +224,20 @@ test('Escape and Left reach the status row menu on a heavily loaded runner', asy
   burnCore(13);
   term.write('\x18');
   term.write('\t');
-  await until(holdsFocus(term, '#91 Open and in review'), 15_000);
+  await reach(term, 'ctrl+x tab', holdsFocus(term, '#91 Open and in review'));
   for (let round = 0; round < 3; round += 1) {
     term.write('\x1b[A');
-    await until(ringsStatus(term), 15_000);
+    await reach(term, `Up in round ${round}`, ringsStatus(term));
     term.write('\r');
     await expectTerminal(term.getByText('trigger plain run')).toBeVisible({ timeout: 15_000 });
     term.write('\x1b');
     await expectTerminal(term.getByText('trigger plain run')).notToBeVisible({ timeout: 15_000 });
-    await until(ringsStatus(term), 15_000);
+    await reach(term, `Escape in round ${round}`, ringsStatus(term));
     term.write('\x1b[C');
-    await until(ringsOnly(term, 'review'), 15_000);
+    await reach(term, `Right in round ${round}`, ringsOnly(term, 'review'));
     term.write('\x1b[D');
-    await until(ringsStatus(term), 15_000);
+    await reach(term, `Left in round ${round}`, ringsStatus(term));
     term.write('\x1b[B');
-    await until(holdsFocus(term, '#91 Open and in review'), 15_000);
+    await reach(term, `Down in round ${round}`, holdsFocus(term, '#91 Open and in review'));
   }
 }, 240_000);
