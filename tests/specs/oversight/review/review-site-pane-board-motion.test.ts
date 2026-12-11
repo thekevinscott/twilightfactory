@@ -1,6 +1,6 @@
 /**
  * The review site's issue board (#2689) slides a card from its old column to its new one when an issue moves on, such
- * as from waiting to an agent working, so the eye can follow it instead of finding it gone (#2878).
+ * as from Queued to an agent working, so the eye can follow it instead of finding it gone (#2878).
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -49,9 +49,9 @@ const snapshot = (nineStatus: string) => ({
 describe('Cards moving on the issue board', () => {
   /**
    * #9 waits, then the next poll has an agent on it. The moment its card shows in the agent column, a slide is under
-   * way that starts at its old place, to the left in the waiting column.
+   * way that starts at its old place, to the left in the Queued column.
    */
-  test('A card that moves from Waiting to Agent working slides from its old column', async () => {
+  test('A card that moves from Queued to Agent working slides from its old column', async () => {
     const cwd = gitRepo();
     writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
     const url = await serve(cwd);
@@ -68,7 +68,7 @@ describe('Cards moving on the issue board', () => {
     const pane = page.locator('section.pane[aria-label="tf"] .mod-pane');
     await pane.locator('.issue-row[data-number="9"]').waitFor({ timeout: WAIT_MS });
     await pane.locator('button[data-layout="board"]').click();
-    await pane.locator('.board-column[data-column="waiting"] .board-card[data-card="9"]').waitFor({ timeout: WAIT_MS });
+    await pane.locator('.board-column[data-column="queued"] .board-card[data-card="9"]').waitFor({ timeout: WAIT_MS });
 
     state = snapshot('WORKING');
     const slide = await page.waitForFunction(

@@ -127,6 +127,10 @@ const charts = (events, zoom, now) => {
 export const analyticsView = ({ throughput, events, agents, tokens }, zoom = 'hour', now = Date.now()) =>
   `<section class="card"><h2>throughput</h2>${charts(events, zoom, now)}${throughputTable(throughput)}</section><section class="card"><h2>agent starts</h2>${agentsTable(agents)}</section>${tokensCard(tokens)}`;
 
+// The cards' shape until the first read answers, which can take many seconds, so the tab never reads as broken (#3326).
+const bone = kind => `<div class="bone ${kind}"></div>`;
+const SKELETON = `<div class="skeleton" aria-busy="true" aria-label="loading"><section class="card"><h2>throughput</h2>${bone('zoom')}${METRICS.map(() => bone('chart')).join('')}${bone('table')}</section><section class="card"><h2>tokens</h2>${bone('table')}</section></div>`;
+
 // The numbers move only when something merges, so a slow poll is enough; a zoom redraws from the last read.
 export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
   let drawn;
@@ -166,6 +170,7 @@ export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
     body = read;
     show(analyticsView(body, zoom));
   };
+  show(SKELETON);
   const poll = () =>
     load()
       .catch(error => show(`<p class="empty">${escapeHtml(error.message)}</p>`))

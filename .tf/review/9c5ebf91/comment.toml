@@ -1,0 +1,11 @@
+target = "pr"
+commit = "368ec94be"
+level = 2
+comment = """
+Changed: The runs copy now lives in `.twilightfactory/runs/`, next to `.twilightfactory/issues/` and `.twilightfactory/pull-requests/`, instead of `.tf/runs/`.
+Why: #2707 asks for one root for all three, so dirsql sees them side by side.
+Risk: I picked `.twilightfactory/` because two of the three already lived there. The old `.tf/runs/` folder is left on disk unread, and its runs are fetched again into the new folder.
+Check: Whether `.twilightfactory/` is the root you want, and delete any old `.tf/runs/` by hand.
+"""
+source = "issue #2707"
+created = 2026-12-11T05:10:39Z
