@@ -29,7 +29,7 @@ import { keepShownReviewServed } from './review';
 import { relayAgain, relayChat } from './session-chat';
 import type { Arrow } from './table';
 import { isSettingInput, settingsMove } from './settings';
-import { STATUS_KEYS, statusRow, toggleMenu } from './status-row';
+import { STATUS_KEYS, askMenu, serveMenu, statusRow } from './status-row';
 import { withPremise, workerGuard } from './worker-guard';
 import type { Fading, Opened, Running, Snapshot } from '../types';
 
@@ -111,6 +111,7 @@ export const register: Register = on => {
     session.cwd = home;
     void serveStarts($, home);
     void serveToggles($);
+    void serveMenu($);
     const cli = cliPath($.plugin.root);
     const journal = (repo: string) => {
       if (journaling) {
@@ -370,7 +371,7 @@ export const register: Register = on => {
     // Taken here, not left to the button: Enter right behind the Up that rang the status reached whatever Claude Code
     // still had focused (#2782). With the menu open, its own items take Enter.
     if (session.ringed === 'status' && shownForKeys().listed && drawn.every(key => !(MENU as readonly string[]).includes(key))) {
-      void toggleMenu($);
+      askMenu();
       return {};
     }
     return enterKey($, session.ringed, shownForKeys().listed) ? {} : next(e);

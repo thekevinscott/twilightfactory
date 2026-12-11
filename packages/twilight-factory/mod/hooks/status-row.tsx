@@ -175,14 +175,40 @@ export function focusRow($: EngineInterface, row: string | undefined) {
 }
 
 // An open menu takes the keys and rings its first item, as a click on an issue row does (#918, #951).
-export async function toggleMenu($: EngineInterface) {
-  const { open } = await update($, menu, last => ({ open: !last.open }));
+export async function toggleMenu($: EngineInterface, to?: boolean) {
+  const { open } = await update($, menu, last => ({ open: to ?? !last.open }));
   await resize($);
   if (!open) {
     return;
   }
   await $.ui.open({ id: PANE, title: TITLE, rows: session.paneRows, focus: true }).catch(() => undefined);
   await $.ui.focus({ requestId: PANE, key: MENU[0] }).catch(() => undefined);
+}
+
+// Enter asks here, and the session's own hooks open the menu. A key's hook that runs past its 50 ms has Claude Code cut
+// off the work it started, so under load the menu never opened (#2092, #3485).
+let menuAsked = false;
+let wakeMenu: (() => void) | undefined;
+
+export function askMenu() {
+  menuAsked = true;
+  wakeMenu?.();
+}
+
+const nextMenuAsk = () =>
+  new Promise<void>(resolve => {
+    wakeMenu = resolve;
+    if (menuAsked) {
+      resolve();
+    }
+  });
+
+// Run from session.start for the session's life.
+export async function serveMenu($: EngineInterface) {
+  await nextMenuAsk();
+  menuAsked = false;
+  await toggleMenu($, true).catch(() => undefined);
+  void serveMenu($);
 }
 
 // The status row's menu, open until a pick or Escape: a popover over the rows below, which stay where they are (#950).
