@@ -3,12 +3,13 @@
  * often, and while it is down the review server answers 503. The open chat must pick the stream up again once the
  * loop is back, with no reload (#2265).
  */
-import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, onTestFinished, test } from 'vitest';
 import { chatSession, sessionEnv } from './chat-session.ts';
+import { freeReviewPort, serveReview } from '../../../review-server.ts';
 
 const WAIT_MS = 15_000;
 
@@ -20,22 +21,7 @@ afterAll(async () => {
   await browser?.close();
 });
 
-const serve = (cwd: string, env: Record<string, string | undefined>) => {
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
-  });
-};
+const serve = (cwd: string, env: Record<string, string | undefined>) => serveReview(cwd, env);
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
@@ -69,7 +55,7 @@ test('The review chat resumes after tf loop restarts, without a reload', async (
   git(cwd, 'add', '.tf');
   git(cwd, 'commit', '-q', '-m', 'flags');
   git(cwd, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  freeReviewPort(cwd);
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review', ...sessionEnv() });
   const session = chatSession(cwd, env, [{ role: 'user', text: 'Why level 0?' }]);

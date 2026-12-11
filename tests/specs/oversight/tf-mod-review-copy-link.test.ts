@@ -3,13 +3,14 @@
  * opens only its first: the plain address, which carries no key, so the page's chat can't send (#2736). The view's
  * copy link button copies the whole link instead.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
 import { startClaude } from '../../claude-code.ts';
+import { freeReviewPort } from '../../review-server.ts';
 
 const COLS = 160;
 const WAIT_MS = 20_000;
@@ -29,7 +30,7 @@ const ringed = (term: ReturnType<typeof startClaude>) => () =>
 const reviewRepo = () => {
   const cwd = gitRepo();
   mkdirSync(path.join(cwd, '.tf'), { recursive: true });
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+  freeReviewPort(cwd);
   return cwd;
 };
 
