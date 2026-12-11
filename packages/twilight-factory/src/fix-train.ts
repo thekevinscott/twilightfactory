@@ -18,6 +18,8 @@ export type FixTrainState = 'WAIT' | 'REBUILD' | 'SPLIT' | 'CULPRIT';
 
 export interface FixTrainInput {
   pulls: number[];
+  // How many pull requests its build merged, though some may have pushed or closed since (#3135).
+  riders?: number;
   // main's head is in the branch's history.
   current: boolean;
   // GitHub says its pull request doesn't merge cleanly into main. Main moving alone rebuilds nothing (#2462).
@@ -33,8 +35,10 @@ export interface FixTrainInput {
 // WAIT covers a green one too, behind main or not: its pull request's auto-merge lands it (#2462). A failed one of one
 // pull request stays the culprit behind main until its agent answered, so main moving right after the failure retries nothing (#2231).
 // REBUILD and SPLIT start train runs, so they wait while the runners are full (#2330). CULPRIT starts none.
-export const fixTrainState = ({ pulls, current, conflicting = false, run, answered, runnersFull = false }: FixTrainInput): FixTrainState => {
-  if (run === 'failed' && pulls.length === 1 && (current || !answered)) {
+export const fixTrainState = (input: FixTrainInput): FixTrainState => {
+  const { pulls, riders = pulls.length, current, conflicting = false, run, answered, runnersFull = false } = input;
+  const lone = pulls.length === 1 && riders <= 1;
+  if (run === 'failed' && lone && (current || !answered)) {
     return 'CULPRIT';
   }
   // A run in progress finishes, even on a conflict: rebuilding would cancel it (#2320).
@@ -43,7 +47,7 @@ export const fixTrainState = ({ pulls, current, conflicting = false, run, answer
   }
   // A cancelled run never passes the required check, so it is rebuilt to run again (#2232). A lone culprit its agent
   // answered is retried on the newer main (#2231).
-  const answeredCulprit = run === 'failed' && pulls.length === 1;
+  const answeredCulprit = run === 'failed' && lone;
   if (conflicting || run === 'cancelled' || answeredCulprit) {
     return runnersFull ? 'WAIT' : 'REBUILD';
   }
@@ -287,7 +291,9 @@ export const splitFailedTrain = async (
   };
   let started = false;
   for (const [index, half] of splitTrain(pulls).entries()) {
-    started = (await startFixTrain(cwd, github, repo, names[index] ?? '', half, branches, onError, origin)) || started;
+    if (half.length > 0) {
+      started = (await startFixTrain(cwd, github, repo, names[index] ?? '', half, branches, onError, origin)) || started;
+    }
   }
   return started;
 };

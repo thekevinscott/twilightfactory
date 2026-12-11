@@ -1,0 +1,11 @@
+target = "pr"
+commit = "cbf55c2b"
+level = 2
+comment = """
+Changed: The review server now fetches the files tab's built VS Code once at start, as it already does for the page, and the loaded status-menu spec types Up and Enter again only when the first pair moved nothing.
+Why: Main's run at afdceb0 failed both (#3280): the first click on the files tab took 1115 ms against its 1000 ms budget, and the spec's retyped Enter could close the menu the first Enter had opened.
+Risk: Both causes are inferred from the code, not measured: the run's full log wasn't available. If the first-click cost is in the browser rather than the server, the files tab budget can miss again.
+Check: The "files tab in ms" line in the next runs' logs, whether the first click now sits near the later ones.
+"""
+source = "issue #3280"
+created = 2026-12-11T13:22:26Z

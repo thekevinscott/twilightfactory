@@ -41,6 +41,26 @@ const agentsTable = agents => {
   return `<table class="agent-starts"><tr>${header}</tr>${agents.slice(0, 20).map(row).join('')}</table>`;
 };
 
+const SPENT = ['input', 'output', 'cacheRead', 'cacheWrite'];
+const SPENT_HEADERS = ['input', 'output', 'cache read', 'cache write'];
+
+// The tokens tf's agents spent this week, per day and per issue or pull request, as `tf throughput` prints them (#3213).
+const spentTable = (rows, key, label) => {
+  const header = [label, ...SPENT_HEADERS].map(th).join('');
+  const row = entry => {
+    const cells = SPENT.map(kind => `<td data-kind="${kind}">${escapeHtml(String(entry[kind]))}</td>`).join('');
+    return `<tr data-${key}="${escapeHtml(entry[key])}"><td>${escapeHtml(entry[key])}</td>${cells}</tr>`;
+  };
+  return `<table class="spent"><tr>${header}</tr>${rows.map(row).join('')}</table>`;
+};
+
+const tokensCard = tokens => {
+  if (!tokens || tokens.days.length === 0) {
+    return `<section class="card tokens"><h2>tokens</h2><p class="empty">No agent spent tokens this week.</p></section>`;
+  }
+  return `<section class="card tokens"><h2>tokens</h2>${spentTable(tokens.days.toReversed(), 'day', 'day')}${spentTable(tokens.agents, 'agent', 'agent')}</section>`;
+};
+
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
@@ -104,8 +124,8 @@ const charts = (events, zoom, now) => {
   return `<div class="zoom">${buttons}</div>${METRICS.map(([name, value]) => chart(name, value, events ?? [], starts)).join('')}`;
 };
 
-export const analyticsView = ({ throughput, events, agents }, zoom = 'hour', now = Date.now()) =>
-  `<section class="card"><h2>throughput</h2>${charts(events, zoom, now)}${throughputTable(throughput)}</section><section class="card"><h2>agent starts</h2>${agentsTable(agents)}</section>`;
+export const analyticsView = ({ throughput, events, agents, tokens }, zoom = 'hour', now = Date.now()) =>
+  `<section class="card"><h2>throughput</h2>${charts(events, zoom, now)}${throughputTable(throughput)}</section><section class="card"><h2>agent starts</h2>${agentsTable(agents)}</section>${tokensCard(tokens)}`;
 
 // The numbers move only when something merges, so a slow poll is enough; a zoom redraws from the last read.
 export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
