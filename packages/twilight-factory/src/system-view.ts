@@ -7,6 +7,7 @@ import { comments } from './pull-request-comments.js';
 import { mainLabel, type Tone } from './main-label.js';
 import { leftOutHeads } from './train.js';
 import { hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train-refs.js';
+import { type Day, throughput } from './throughput.js';
 import { regularTrainPulls } from './train-suspects.js';
 import { trainAsked } from './train-ask.js';
 
@@ -110,8 +111,13 @@ export const systemView = async (
   main?: Input,
   held: GitHub = github,
   trainRun: (runId: number) => gh.TrainRun | undefined = () => undefined,
-): Promise<{ lanes: SystemLane[]; apart: SystemCell[]; nextTrain: SystemNextTrain; main?: SystemMain }> => {
+): Promise<{ lanes: SystemLane[]; apart: SystemCell[]; nextTrain: SystemNextTrain; main?: SystemMain; throughput?: Day[] }> => {
   const health = mainState(github, repo, main);
+  // What `tf throughput` prints for its default week, read the same way (#2826).
+  const perDay = throughput(cwd, new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10)).then(
+    ({ days }) => days,
+    () => undefined,
+  );
   const listed = await gh.openPulls(github, repo);
   // In GitHub's order, as tf's state read asks, so the held client answers it.
   const details = new Map(
@@ -194,6 +200,12 @@ export const systemView = async (
     return 'waiting for the next train';
   };
   const apart = pulls.filter(pull => !(isTrain(pull) || riding.has(pull.number))).map(pull => cell(pull, { reason: reason(pull) }));
-  const shown = await health;
-  return { lanes, apart, nextTrain: { asked: await trainAsked(cwd), runnersFull }, ...(shown ? { main: shown } : {}) };
+  const [shown, week] = await Promise.all([health, perDay]);
+  return {
+    lanes,
+    apart,
+    nextTrain: { asked: await trainAsked(cwd), runnersFull },
+    ...(shown ? { main: shown } : {}),
+    ...(week ? { throughput: week } : {}),
+  };
 };
