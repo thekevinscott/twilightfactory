@@ -5,7 +5,7 @@ import { Agent, get, type IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer, type Plugin, type ProxyOptions, type ServerOptions, type ViteDevServer } from 'vite';
-import { askLoop, loopUrl, reviewKey } from './active-session.js';
+import { askLoop, loopUrl } from './active-session.js';
 import { loadConfig } from './config.js';
 import { githubRepo } from './github-repo.js';
 
@@ -69,37 +69,6 @@ const filesPage: Plugin = {
     });
   },
 };
-
-// The URL tf prints carries the loop's key in its path, so it stays a base other paths join onto. A page load trades
-// it for a cookie the proxy passes on with every write; an /api call under it carries it as that cookie (#2148).
-// The redirect leaves the plain address in the bar, so the cookie outlives the browser's session for the page
-// reopened from it (#2223). 400 days is the longest a browser keeps one.
-const KEY_MAX_AGE = 400 * 24 * 60 * 60;
-const KEYED = /^\/k\/(?<key>[0-9a-f]+)(?<rest>\/.*)$/;
-
-const keyCookie = (port: () => number): Plugin => ({
-  name: 'tf-key-cookie',
-  configureServer(server) {
-    server.middlewares.use((req: IncomingMessage, res: ServerResponse, next: () => void) => {
-      const url = new URL(req.url ?? '/', 'http://tf');
-      const { key, rest } = KEYED.exec(url.pathname)?.groups ?? {};
-      if (key === undefined || rest === undefined) {
-        return next();
-      }
-      const cookie = `tf-review-${port()}=${key}`;
-      if (rest.startsWith('/api/')) {
-        req.url = rest + url.search;
-        req.headers.cookie = req.headers.cookie ? `${req.headers.cookie}; ${cookie}` : cookie;
-        return next();
-      }
-      res.writeHead(302, { 'set-cookie': `${cookie}; Path=/; Max-Age=${KEY_MAX_AGE}; HttpOnly; SameSite=Strict`, location: rest + url.search });
-      res.end();
-    });
-  },
-});
-
-// Undefined with no repo: the site then has no loop to write to.
-const loopKey = async (repo: string | undefined) => (repo === undefined ? undefined : await reviewKey(repo).catch(() => undefined));
 
 const NO_LOOP = JSON.stringify({ error: "tf isn't running" });
 
@@ -229,7 +198,7 @@ export const reviewServer = async (checkout: string) => {
       define: {
         __TF_FADE__: JSON.stringify({ hold: process.env.TF_FADE_HOLD_MS, duration: process.env.TF_FADE_MS }),
       },
-      plugins: repo === undefined ? [filesPage, noRepo] : [keyCookie(() => port), filesPage],
+      plugins: repo === undefined ? [filesPage, noRepo] : [filesPage],
       server: {
         proxy: repo === undefined ? {} : { '/api': toLoop(repo) },
         // "localhost" can bind ::1 alone, while clients that resolve localhost to 127.0.0.1 get refused (#1216).
@@ -251,6 +220,5 @@ export const reviewServer = async (checkout: string) => {
       await load(server, server.resolvedUrls?.local[0] ?? server.resolvedUrls?.network[0] ?? url());
     }
   }
-  const key = await loopKey(repo);
-  process.stdout.write(key === undefined ? `${url()}\n` : `${url()}k/${key}/\n`);
+  process.stdout.write(`${url()}\n`);
 };
