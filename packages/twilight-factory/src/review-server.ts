@@ -75,12 +75,14 @@ const NO_LOOP = JSON.stringify({ error: "tf isn't running" });
 const noLoop = (res: ServerResponse) => res.writeHead(503, { 'content-type': 'application/json' }).end(NO_LOOP);
 
 // A checkout with no GitHub repo has no loop to proxy to.
-const noRepo: Plugin = {
+const noRepo = (repo: string | undefined): Plugin => ({
   name: 'tf-no-repo',
   configureServer(server) {
-    server.middlewares.use('/api', (_req: IncomingMessage, res: ServerResponse) => noLoop(res));
+    if (repo === undefined) {
+      server.middlewares.use('/api', (_req: IncomingMessage, res: ServerResponse) => noLoop(res));
+    }
   },
-};
+});
 
 // tf's loop answers /api on its port, with the handler its socket serves. With no loop there is nothing to read (#1474).
 const toLoop = (repo: string): ProxyOptions => ({
@@ -202,7 +204,9 @@ export const reviewServer = async (checkout: string) => {
       define: {
         __TF_FADE__: JSON.stringify({ hold: process.env.TF_FADE_HOLD_MS, duration: process.env.TF_FADE_MS }),
       },
-      plugins: repo === undefined ? [filesPage, noRepo] : [filesPage],
+      // One plugin list for every checkout: Vite keys its shared cache of prebuilt libraries on the plugins' names, and a
+      // server whose key differs deletes that cache under the pages of servers already running (#3278).
+      plugins: [filesPage, noRepo(repo)],
       server: {
         proxy: repo === undefined ? {} : { '/api': toLoop(repo) },
         // "localhost" can bind ::1 alone, while clients that resolve localhost to 127.0.0.1 get refused (#1216).
