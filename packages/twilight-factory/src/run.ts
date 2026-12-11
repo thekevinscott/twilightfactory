@@ -172,7 +172,7 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       fileIssue: async (hash: string, text: string) => (await reviewFiles()).fileReviewIssue(cwd, hash, text),
       changed: async (seen: number) => (await reviewFiles()).reviewChanges(cwd, seen),
       diff: async (hash: string) => (await reviewFiles()).reviewDiff(cwd, hash),
-      pullRequest: async (hash: string) => (await reviewFiles()).reviewPullRequest(cwd, hash, await core.heldGitHub('first')),
+      pullRequest: async (hash: string) => (await reviewFiles()).reviewPullRequest(cwd, hash),
     },
     files: async (file: string) => {
       const entry = await (await repoFiles()).repoEntry(cwd, file);
@@ -222,7 +222,14 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
     analytics: async () => {
       // Four weeks of merges at their own minute, so the charts zoom out to weeks; the table and agent starts keep their week (#3214, #3219).
       const { throughput, daysAgo } = await import('./throughput.js');
-      const { days, merges, agents, tokens } = await throughput(cwd, daysAgo(27), daysAgo(6));
+      const filed = async () => (await import('./filed.js')).issuesFiled(cwd, `${daysAgo(27)}T00:00:00Z`);
+      const [{ days, merges, agents, tokens }, issues] = await Promise.all([
+        throughput(cwd, daysAgo(27), daysAgo(6)),
+        filed().catch((error: unknown) => {
+          onError(error);
+          return [];
+        }),
+      ]);
       const week = new Date(`${daysAgo(6)}T00:00:00`).toISOString();
       return {
         throughput: days.filter(({ day }) => day >= daysAgo(6)),
@@ -236,6 +243,7 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
           .filter(({ starts }) => starts > 0)
           .sort((a, b) => b.starts - a.starts || a.target.localeCompare(b.target, 'en', { numeric: true })),
         tokens,
+        filed: issues,
       };
     },
     systemChanges: onRan,
