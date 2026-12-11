@@ -143,7 +143,7 @@ describe('The countdown clock on a pull request waiting for the next train', () 
     const url = await serve(cwd, env);
     const page = await browser.newPage({ reducedMotion: 'reduce' });
     onTestFinished(() => page.close());
-    await page.goto(new URL('/system/', url).href);
+    await page.goto(new URL('/trains/', url).href);
 
     const waiting = page.locator('section.apart li.cell[data-pull="13"]');
     await waiting.waitFor({ timeout: WAIT_MS });

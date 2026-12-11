@@ -144,7 +144,7 @@ test('A train whose run is in its spec prose step shows that step, not "setting 
   onTestFinished(() => page.close());
   await page.goto(url);
 
-  await page.locator('nav.pages').getByRole('link', { name: 'system', exact: true }).click();
+  await page.locator('nav.pages').getByRole('link', { name: 'trains', exact: true }).click();
   const header = page.locator('section.lane[data-branch="train"] header');
   await header.locator('.state', { hasText: 'running spec prose' }).waitFor({ timeout: WAIT_MS });
   expect(await header.textContent()).not.toContain('setting up');

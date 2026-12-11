@@ -27,7 +27,7 @@ const throughput = (cwd: string, ...args: string[]) => throughputIn(cwd, process
 
 /**
  * Per day: merges, distinct issues, lines changed and the median gap between merges. A merge from a branch that isn't `issue-<N>`
- * counts with no issue.
+ * counts with no issue. With no trains, the day's train counts are zero and it has no pass rate (#3212).
  */
 test('tf throughput counts merges, issues, lines and the gap between merges on main per day', async () => {
   const cwd = gitRepo();
@@ -38,8 +38,8 @@ test('tf throughput counts merges, issues, lines and the gap between merges on m
   const report = JSON.parse(await throughput(cwd, '--since', '2026-12-07', '--json'));
 
   expect(report.days).toEqual([
-    { day: '2026-12-07', merges: 2, issues: 1, lines: 14, medianGapMinutes: 90, medianLeadMinutes: null },
-    { day: '2026-12-08', merges: 1, issues: 1, lines: 1, medianGapMinutes: 1320, medianLeadMinutes: null },
+    { day: '2026-12-07', merges: 2, issues: 1, lines: 14, medianGapMinutes: 90, medianLeadMinutes: null, trains: 0, failed: 0, splits: 0, passRate: null },
+    { day: '2026-12-08', merges: 1, issues: 1, lines: 1, medianGapMinutes: 1320, medianLeadMinutes: null, trains: 0, failed: 0, splits: 0, passRate: null },
   ]);
   expect(report.merges.map(({ pullRequest, issue }: { pullRequest: number; issue?: number }) => [pullRequest, issue])).toEqual([
     [7, 5],

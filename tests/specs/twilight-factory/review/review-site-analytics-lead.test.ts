@@ -1,5 +1,5 @@
 /**
- * The analytics tab charts how long each issue took from being opened on GitHub to its merge on main, beside the other
+ * The system tab charts how long each issue took from being opened on GitHub to its merge on main, beside the other
  * throughput metrics, so Kevin sees it over time and not only per day (#3210). Each bar holds the median of the merges
  * in its bucket, read from the copy of the issues tf's loop keeps (#2693).
  */
@@ -51,7 +51,7 @@ const merged = (cwd: string, branch: string, pullRequest: number, lines: number,
 };
 
 /** The time from an issue opening to its merge is charted like the other throughput metrics. */
-describe('Issue-to-merge times on the analytics tab', () => {
+describe('Issue-to-merge times on the system tab', () => {
   /**
    * The fixture's issue #2 opened on 2026-01-01. Its branch merged half an hour before the current local hour, so at the
    * hour zoom the lead chart has one bar, at that hour, holding the minutes from its opening to that merge.
@@ -67,16 +67,16 @@ describe('Issue-to-merge times on the analytics tab', () => {
     const url = await serve(cwd, env);
     const page = await browser.newPage();
     onTestFinished(() => page.close());
-    await page.goto(new URL('/analytics/', url).href);
+    await page.goto(new URL('/system/', url).href);
 
     const pad = (value: number) => String(value).padStart(2, '0');
     const local = (start: number) => {
       const date = new Date(start);
       return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
     };
-    const label = () => page.locator('#analytics figure[data-metric="lead"] canvas').getAttribute('aria-label', { timeout: WAIT_MS });
+    const label = () => page.locator('#system figure[data-metric="lead"] canvas').getAttribute('aria-label', { timeout: WAIT_MS });
 
-    await page.locator('#analytics button[data-zoom="hour"]').click({ timeout: WAIT_MS });
+    await page.locator('#system button[data-zoom="hour"]').click({ timeout: WAIT_MS });
     const lead = Math.round((at - Date.parse('2026-01-01T00:00:00Z')) / MINUTE);
     await expect.poll(label, { timeout: WAIT_MS }).toBe(`lead per hour: ${local(hour.getTime() - 60 * MINUTE)} ${lead}`);
   }, 90_000);

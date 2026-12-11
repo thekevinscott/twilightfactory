@@ -1,4 +1,6 @@
 import { escapeHtml } from '/html.js';
+import { machinesView } from './system-machines.js';
+import { followSystem, readSystem } from './system-stream.js';
 
 // As `tf throughput` prints a gap.
 const gap = minutes => {
@@ -32,8 +34,8 @@ const SPENT = ['input', 'output', 'cacheRead', 'cacheWrite'];
 const SPENT_HEADERS = ['input', 'output', 'cache read', 'cache write'];
 
 // The tokens tf's agents spent this week, per day and per issue or pull request, as `tf throughput` prints them (#3213).
-const spentTable = (rows, key, label) => {
-  const header = [label, ...SPENT_HEADERS].map(th).join('');
+const spentTable = (rows, key, heading) => {
+  const header = [heading, ...SPENT_HEADERS].map(th).join('');
   const row = entry => {
     const cells = SPENT.map(kind => `<td data-kind="${kind}">${escapeHtml(String(entry[kind]))}</td>`).join('');
     return `<tr data-${key}="${escapeHtml(entry[key])}"><td>${escapeHtml(entry[key])}</td>${cells}</tr>`;
@@ -193,12 +195,18 @@ export const analyticsView = ({ throughput, events, tokens }, zoom = 'hour', now
 const bone = kind => `<div class="bone ${kind}"></div>`;
 const SKELETON = `<div class="skeleton" aria-busy="true" aria-label="loading"><section class="card"><h2>throughput</h2>${bone('zoom')}${METRICS.map(() => bone('chart')).join('')}${bone('table')}</section><section class="card"><h2>tokens</h2>${bone('table')}</section></div>`;
 
-// The numbers move only when something merges, so a slow poll is enough; a zoom redraws from the last read.
+// The throughput beside the machines' diagrams and counts, which left the trains tab (#3238). The numbers move only
+// when something merges, so a slow poll is enough; a zoom redraws from the last read, and the machines follow the
+// loop's one stream (#2701).
 export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
+  let throughput = SKELETON;
+  let machines = '';
   let drawn;
   let body;
   let zoom = 'hour';
-  const show = (html, now = Date.now()) => {
+  let now = Date.now();
+  const show = () => {
+    const html = throughput + machines;
     if (html !== drawn) {
       view.innerHTML = html;
       drawn = html;
@@ -211,8 +219,9 @@ export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
     if (ZOOMS[name] && name !== zoom) {
       zoom = name;
       if (body) {
-        const now = Date.now();
-        show(analyticsView(body, zoom, now), now);
+        now = Date.now();
+        throughput = analyticsView(body, zoom, now);
+        show();
       }
     }
   };
@@ -234,13 +243,31 @@ export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
       throw new Error(read.error ?? `the analytics view answered ${answer.status}`);
     }
     body = read;
-    const now = Date.now();
-    show(analyticsView(body, zoom, now), now);
+    now = Date.now();
+    throughput = analyticsView(body, zoom, now);
   };
-  show(SKELETON);
+  show();
   const poll = () =>
     load()
-      .catch(error => show(`<p class="empty">${escapeHtml(error.message)}</p>`))
+      .catch(error => {
+        throughput = `<p class="empty">${escapeHtml(error.message)}</p>`;
+      })
+      .then(show)
       .finally(() => setTimeout(poll, pollMs));
+  let streamed = false;
+  let latest;
+  const drawMachines = system => {
+    latest = system;
+    machines = machinesView(system, () => drawMachines(latest));
+    show();
+  };
   poll();
+  // The stream may have drawn something newer while the first read was out.
+  readSystem()
+    .then(system => streamed || drawMachines(system))
+    .catch(() => undefined);
+  followSystem(system => {
+    streamed = true;
+    drawMachines(system);
+  });
 };
