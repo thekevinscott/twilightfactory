@@ -11,8 +11,10 @@ import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 
 const WAIT_MS = 15_000;
-// The page polls every 3 s, so a change shows within that, and its motion ends well inside the rest.
+// The stub stream ends each answer and the page asks again within its retry, so a change shows within a second, and its
+// motion ends well inside the rest (#2536).
 const WATCH_MS = 6000;
+const STREAM_RETRY_MS = 300;
 const REPO = 'https://github.com/thekevinscott/twilightfactory';
 
 let browser: Browser;
@@ -81,6 +83,10 @@ const openSystem = async (first: System) => {
   onTestFinished(() => page.close());
   const served = { answer: first };
   await page.route('**/api/system*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(served.answer) }));
+  // The page follows the loop's stream rather than polling (#2536); each reconnect gets what the loop serves now.
+  await page.route('**/api/system/stream', route =>
+    route.fulfill({ status: 200, contentType: 'text/event-stream', body: `retry: ${STREAM_RETRY_MS}\ndata: ${JSON.stringify(served.answer)}\n\n` }),
+  );
   await page.goto(new URL('/system/', url).href);
   await page.locator('section.lane[data-branch="train"]').waitFor({ timeout: WAIT_MS });
   return { page, served };
