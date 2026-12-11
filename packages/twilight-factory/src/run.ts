@@ -186,6 +186,11 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       await (await import('./claim.js')).claim(cwd, number, async () => core.gitHub());
       return { number };
     },
+    icebox: async (number: number, on: boolean) => {
+      const { github, repo } = await core.gitHub();
+      await (on ? gh.addLabel : gh.removeLabel)(github, repo, number, gh.ICEBOX_LABEL);
+      return { number, iceboxed: on };
+    },
     close: async (number: number, pullRequests: number[]) => {
       await (await import('./close.js')).closeIssue(cwd, number, pullRequests, async () => core.gitHub());
       return { number };

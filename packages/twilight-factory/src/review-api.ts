@@ -87,6 +87,11 @@ const answerWrite = async (reads: LoopReads | undefined, res: ServerResponse, ur
     json(res, 200, await reads.start(issue));
     return true;
   }
+  // POST `/issues/<N>/icebox` and `/issues/<N>/thaw` are the board's drags into and out of Icebox (#2879).
+  if (onIssue && (name === 'icebox' || name === 'thaw') && reads?.icebox) {
+    json(res, 200, await reads.icebox(issue, name === 'icebox'));
+    return true;
+  }
   // POST `/issues/<N>/close?pullRequests=<a>,<b>` is the pane's x (#2104).
   if (onIssue && name === 'close' && reads?.close) {
     const pullRequests = (url.searchParams.get('pullRequests') ?? '').split(',').filter(Boolean).map(Number).filter(Number.isInteger);
