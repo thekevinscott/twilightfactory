@@ -6,11 +6,12 @@ import { offPath, plainReads } from '../../request-paths.ts';
 
 const api = 'https://api.github.com';
 const repo = `${api}/repos/thekevinscott/twilightfactory`;
-const get = (url: string) => ({ method: 'GET', url, authorization: null, body: '' });
+const get = (url: string) => ({ method: 'GET', url, authorization: null, headers: {}, body: '' });
 const query = (name: string) => ({
   method: 'POST',
   url: `${api}/graphql`,
   authorization: null,
+  headers: {},
   body: JSON.stringify({ query: `query ${name} { viewer { login } }` }),
 });
 
@@ -46,7 +47,7 @@ test('A GitHub request with no x-tf-path is refused', () => {
 /** The gh CLI's event stream is gh's own event path, told apart by its user agent. */
 test("The gh CLI's event commands pass as gh's event path", () => {
   const cli = { 'user-agent': 'GitHub CLI 2.83.0' };
-  expect(offPath({ method: 'POST', url: `${api}/event_subscriptions`, authorization: null, body: '{}' }, cli)).toBeUndefined();
+  expect(offPath({ method: 'POST', url: `${api}/event_subscriptions`, authorization: null, headers: {}, body: '{}' }, cli)).toBeUndefined();
   expect(offPath(get(`${api}/event_subscriptions/sub_1/events`), cli)).toBeUndefined();
 });
 
