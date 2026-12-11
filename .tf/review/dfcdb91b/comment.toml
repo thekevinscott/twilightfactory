@@ -1,0 +1,11 @@
+target = "pr"
+commit = "1f3cd06a2"
+level = 2
+comment = """
+Changed: Nothing. No spec under `tests/specs/agent-lifecycle/` or `tests/specs/merging/` picks a random port on `main`, so there was nothing to move to port 0.
+Why: #2911 says those specs pick `45_000 + Math.random()`. On `main` only the review-server specs do, and #2511's fix (d5df3bcdb) is still on its own branch, not on `main`. The loop specs get their port from a hash of the loop's socket path (`tests/loop-swap.ts`, `packages/twilight-factory/src/loop-port.ts`), in 20000 to 29999, below the system's range for outgoing connections. Every `45_000` in those folders is a test timeout.
+Risk: The hash can still give two specs' loops the same port. The harness lets its loops share a port on Linux, so a reader could reach another spec's loop and fail. Port 0 can't fix that alone: tf's commands and the review site work out the loop's port from the socket path, so the loop would also have to tell them its real port.
+Check: Whether #2810's failure came from the review-server specs, which #2511 covers once it lands, or from a hash collision, which needs its own issue.
+"""
+source = "issue #2911"
+created = 2026-12-11T01:48:52Z
