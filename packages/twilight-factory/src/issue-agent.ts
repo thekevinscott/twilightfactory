@@ -3,6 +3,7 @@ import * as gh from 'twilight-gh';
 import { existsSync } from 'node:fs';
 import type { StartAgent } from './agent-host.js';
 import { type AgentPhase, agentOwner, closeSuperseded, pullRequestFollowUp } from './agent-owner.js';
+import { storeTimedOut } from './run-annotations.js';
 import { agentIssues, agentWorktree, ensureWorktree, issueBranch } from './agent-worktree.js';
 import { githubRepo } from './github-repo.js';
 import type { IssueAgent } from './issue-view.js';
@@ -58,13 +59,13 @@ export const issueAgents = (startAgent: StartAgent, onAnyChange: () => void) => 
     }
     onChange();
   });
-  const tendIssue = async (github: GitHub, repo: string, issue: number, dir: string) => {
+  const tendIssue = async (cwd: string, github: GitHub, repo: string, issue: number, dir: string) => {
     await closeSuperseded(github, repo, [issue]);
     if (await owner.atWork(dir)) {
       show(issue, dir, 'fixing');
       return;
     }
-    const followUp = await pullRequestFollowUp(github, repo, [issue], gh.PR_WORKFLOW, noPullRequest(issue));
+    const followUp = await pullRequestFollowUp(github, repo, [issue], gh.PR_WORKFLOW, noPullRequest(issue), storeTimedOut(cwd));
     if (followUp === undefined || (await gh.iceboxed(github, repo, [issue]))) {
       show(issue, dir, 'waiting');
       return;
@@ -124,7 +125,7 @@ export const issueAgents = (startAgent: StartAgent, onAnyChange: () => void) => 
       if (shown.size < before) {
         onChange();
       }
-      await Promise.all(found.map(({ issue, dir }) => owner.once(issueBranch(issue), () => tendIssue(github, repo, issue, dir)).catch(onError)));
+      await Promise.all(found.map(({ issue, dir }) => owner.once(issueBranch(issue), () => tendIssue(cwd, github, repo, issue, dir)).catch(onError)));
     },
   };
 };

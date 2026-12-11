@@ -172,6 +172,8 @@ export {
   TRAIN_WORKFLOW,
   trainRuns,
   runKind,
+  TIMEOUT_ANNOTATION,
+  type TimedOut,
   tested,
   isTrainBranch,
   isLowPriority,

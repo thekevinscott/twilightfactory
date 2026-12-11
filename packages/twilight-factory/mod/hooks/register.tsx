@@ -307,9 +307,14 @@ export const register: Register = on => {
   };
   // Up and Enter that reach Claude Code at once, as on a loaded runner, raise no ui.key: Claude Code moves the ring
   // itself, from the list's first row back onto ⚙, and the Enter opened the settings (#2855). That move rings the
-  // status, as the pane's own Up does.
+  // status, as the pane's own Up does. So does that move behind an Up hook that answered late, which already recorded
+  // the ring on the status, while that Up is still the latest key move (#3428).
+  let upToStatus: number | undefined;
   const upFromList = (e: UiFocusInput) =>
-    e.origin.kind === 'person' && e.element === 'settings' && modal.length === 0 && (table[0] ?? []).includes(session.ringed ?? '');
+    e.origin.kind === 'person' &&
+    e.element === 'settings' &&
+    modal.length === 0 &&
+    ((table[0] ?? []).includes(session.ringed ?? '') || (session.ringed === 'status' && upToStatus === session.keyMoves));
   let focuses = 0;
   on('ui.focus', { component: 'Pane', requestId: PANE }, async ($, e, next) => {
     const was = session.ringed;
@@ -358,9 +363,17 @@ export const register: Register = on => {
     moved(arrow($, modal, drawn, table, 'left', reviewRow));
     return {};
   });
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'up' }, async ($, e, next) =>
-    !(e.ctrl || e.meta || e.shift) && (moved(arrow($, modal, drawn, table, 'up')) || modal.length > 0) ? {} : next(e),
-  );
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'up' }, async ($, e, next) => {
+    if (e.ctrl || e.meta || e.shift) {
+      return next(e);
+    }
+    const fromList = (table[0] ?? []).includes(session.ringed ?? '');
+    if (moved(arrow($, modal, drawn, table, 'up'))) {
+      upToStatus = fromList && session.ringed === 'status' ? session.keyMoves : undefined;
+      return {};
+    }
+    return modal.length > 0 ? {} : next(e);
+  });
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'down' }, async ($, e, next) =>
     !(e.ctrl || e.meta || e.shift) && (moved(arrow($, modal, drawn, table, 'down')) || modal.length > 0) ? {} : next(e),
   );
