@@ -1,10 +1,11 @@
 @layer review {
   body[data-tab="system"] .pane {
     position: sticky;
-    inset-block-start: 0;
+    inset-block-start: var(--status);
     display: flex;
     flex-direction: column;
-    block-size: 100vh;
+    /* Under the status bar, so the page itself never scrolls (#2881). */
+    block-size: calc(100vh - var(--status));
   }
 
   body[data-tab="system"] .tab[data-tab="system"] {
