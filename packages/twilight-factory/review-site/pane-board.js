@@ -121,6 +121,15 @@ const MOVED = { icebox: 'iced', thaw: 'thawed', start: 'claimed' };
 export const mountBoardDrag = (board, tell) => {
   let dragged;
   const columnAt = target => target.closest?.('.board-column')?.dataset.column;
+  // The pane prevents every mousedown to keep its focus, and a prevented one never starts a drag, so a press on a card
+  // stops here and the focus goes back once the card has taken it.
+  board.addEventListener('mousedown', event => {
+    if (event.target.closest?.('[draggable]')) {
+      event.stopPropagation();
+      const focused = document.activeElement;
+      setTimeout(() => focused?.focus({ preventScroll: true }));
+    }
+  });
   board.addEventListener('dragstart', event => {
     const picked = event.target.closest?.('[draggable]');
     dragged = picked ? { number: Number(picked.dataset.card), from: columnAt(picked) } : undefined;
