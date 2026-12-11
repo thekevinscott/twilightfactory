@@ -40,6 +40,7 @@ export class GH {
     secret,
     interval = 60_000,
     intervals = {},
+    since = {},
     maxBackoff = 15 * 60_000,
     remember = 10_000,
     retries = 5,
@@ -62,7 +63,8 @@ export class GH {
       const own = Object.entries(intervals)
         .filter(([type]) => watcher.types.some(fired => covers(type, fired)))
         .map(([, ms]) => ms);
-      return { watcher, interval: own.length > 0 ? Math.min(...own) : (watcher.interval ?? interval), failures: 0, since: null, asked: 0 };
+      const resumed = Object.entries(since).find(([type]) => watcher.types.some(fired => covers(type, fired)))?.[1] ?? null;
+      return { watcher, interval: own.length > 0 ? Math.min(...own) : (watcher.interval ?? interval), failures: 0, since: resumed, asked: 0 };
     });
     for (const watch of this.#watches) {
       this.#hook(watch);

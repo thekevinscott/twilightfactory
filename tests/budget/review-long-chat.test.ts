@@ -29,13 +29,17 @@ const serve = (cwd: string) => {
   });
   return new Promise<string>((resolve, reject) => {
     let out = '';
+    let err = '';
+    child.stderr?.on('data', chunk => {
+      err += String(chunk);
+    });
     child.stdout?.on('data', chunk => {
       out += String(chunk);
       if (out.includes('\n')) {
         resolve(out.split('\n')[0] ?? '');
       }
     });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
+    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL: ${err}`)));
   });
 };
 
@@ -111,7 +115,7 @@ const drawnAt = async (url: string, tab: string, selector: string) => {
  */
 test('The review site draws the pane and the first card within 500 ms however long the chat is', async () => {
   const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const url = await serve(cwd);
   const row = await drawnAt(url, 'mod/', '.mod-pane .issue-row[data-number="5"]');
   const card = await drawnAt(url, '/', '#reviews article.card');
