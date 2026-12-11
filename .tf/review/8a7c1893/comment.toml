@@ -1,0 +1,14 @@
+target = "file"
+commit = "d6fa50e3"
+file = "packages/twilight-factory/src/tokens.ts"
+line = 1
+column = 1
+level = 3
+comment = """
+Changed: tf throughput and the analytics tab read every tf agent transcript touched since the first day shown, each time they run, to add up tokens.
+Why: Tokens come from what Claude Code already writes for each agent, with nothing stored (#3213).
+Risk: The files are read with plain fs, not dirsql, because only the loop may open dirsql (#1474) and the command runs outside it. A week of this repo's transcripts took about 6 seconds and 100 MB, and the analytics tab asks once a minute.
+Check: That the analytics tab stays quick as the transcript folder grows.
+"""
+source = "issue #3213"
+created = 2026-12-11T12:19:01Z
