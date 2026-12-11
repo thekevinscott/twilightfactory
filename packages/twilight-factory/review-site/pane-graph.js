@@ -2,7 +2,7 @@ import { hasPullRequest, pullRequestLabel, row } from '../mod/hooks/pane-look.ts
 import { markAtWork, spins } from '../mod/hooks/live-marks.ts';
 import { issueLead, span } from '/mod-pane.js';
 import { hideWhen } from '/html.js';
-import { boardLoading, issueBoard, trainRiders } from '/pane-board.js';
+import { boardLoading, issueBoard, redrawBoard, trainRiders } from '/pane-board.js';
 import { mountCanvas } from '/system.js';
 
 // The open issues in columns by status, left to right as work moves (#2597), each drawn as its pane row, and an edge
@@ -146,7 +146,7 @@ export const mountLayouts = ({ list, put, changed, open, ring: ringNode }) => {
         put(canvas, '');
         put(list, '');
         const onTrains = riders();
-        put(board, onTrains ? issueBoard(issues, iceboxed, live, onTrains) : boardLoading());
+        redrawBoard(board, onTrains ? issueBoard(issues, iceboxed, live, onTrains) : boardLoading(), put);
         return true;
       }
       put(board, '');
