@@ -1,5 +1,6 @@
 /**
- * The review site's `mod` tab can show its open issues as a kanban board (#2689), beside the table and the graph. Each
+ * The review site's `mod` tab can show its open issues as a kanban board (#2689), beside the table. The board replaced the graph
+ * view, so the toggles offer only the table and the board (#2880). Each
  * open issue is a card in the column for where it is on its way through tf: iceboxed, waiting, an agent working, a
  * pull request open, or riding a train. Iceboxed issues get a column of their own, since the table and the mod leave
  * them out. An epic's sub-issues sit grouped under the epic's name in whichever column each is in, since several iced
@@ -99,8 +100,15 @@ const openBoard = async (posted: string[] = []) => {
   return pane;
 };
 
-/** The board is a third view of the mod tab's issues, beside the table and the graph. */
+/** The board is the second view of the mod tab's issues, beside the table. */
 describe('The issue board in the mod tab', () => {
+  /** The graph view is gone (#2880): the board covers it, so the toggles are the table and the board alone. */
+  test('The layout toggles offer the table and the board, and no graph', async () => {
+    const pane = await openBoard();
+    expect(await pane.locator('.pane-layouts button[data-layout]').allInnerTexts()).toEqual(['table', 'board']);
+    expect(await pane.locator('.pane-graph').count()).toBe(0);
+  }, 60_000);
+
   /**
    * The columns run left to right in the order an issue moves through tf, with icebox first, and each card sits in its
    * column. #6 rides the train, so it leaves the pull request column for the train's.

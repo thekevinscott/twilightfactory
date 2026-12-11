@@ -4,7 +4,7 @@ import { closeIssue, commandBar, discussPrompt, epicOf, issueAt, liveOf, rowOf, 
 import { hasPullRequest, issueList, listRows, statusRow } from '/mod-pane.js';
 import { hideWhen, htmlWriter } from '/html.js';
 import { mountViews } from '/mod-pane-views.js';
-import { mountLayouts } from '/pane-graph.js';
+import { mountLayouts } from '/pane-layouts.js';
 import { issueSlot } from '/pane-issue.js';
 import { mountSearch } from '/pane-search.js';
 import { mountToasts } from '/pane-toasts.js';
@@ -17,7 +17,7 @@ const KEEPS_ESCAPE = 'input, textarea, select, .pane-popover';
 // from the chat's empty prompt takes them, Escape gives them back. A click on a row, or Enter, opens its issue in place of the list (#2647), and back or
 // Escape returns to the list with that row ringed (#2119). The command bar's buttons do the ringed row's keys. The ring and open epics live in this page alone.
 // The robot and gear open their views in the header, over whichever tab shows, and never switch it (#2735). A row that just closed fades, as in the mod
-// (#2123). / searches the list, the status button opens the run menu, and what tf says shows as toasts (#2109). Toggles swap in the issue graph (#2171).
+// (#2123). / searches the list, the status button opens the run menu, and what tf says shows as toasts (#2109). Toggles swap in the issue board (#2689).
 export const mountPane = (section, { statusCell, pollMs = 3000 }) => {
   const open = new Set();
   const withClosed = new Set();
@@ -59,7 +59,7 @@ export const mountPane = (section, { statusCell, pollMs = 3000 }) => {
   };
   const ticking = ticker(tick);
   const drawList = () => {
-    if (layered.paint(shown.opened() !== undefined, visible().issues, live, ring, kept(snapshot.iceboxed ?? []))) {
+    if (layered.paint(shown.opened() !== undefined, visible().issues, live, kept(snapshot.iceboxed ?? []))) {
       return;
     }
     if (shown.opened() === undefined) {
@@ -82,7 +82,7 @@ export const mountPane = (section, { statusCell, pollMs = 3000 }) => {
     ticking(justClosed.length > 0 || section.querySelector('[data-spin]') !== null);
   };
   const shown = issueSlot({ changed: draw });
-  const layered = mountLayouts({ list, put, changed: draw, open: number => show(number), ring: number => ringAt(`#${number}`), tell });
+  const layered = mountLayouts({ list, put, changed: draw, open: number => show(number), tell });
   views = mountViews({ popover, home: section, toast: tell, changed: draw });
   const flip = (set, number) => {
     if (!set.delete(number)) {
@@ -221,7 +221,7 @@ export const mountPane = (section, { statusCell, pollMs = 3000 }) => {
     }
     if (event.key === 'Escape') {
       back();
-    } else if (shown.opened() !== undefined || !(layered.key(event.key, event.target, ring) || listKey(event.key, event.target))) {
+    } else if (shown.opened() !== undefined || !listKey(event.key, event.target)) {
       return;
     }
     event.preventDefault();
