@@ -1,0 +1,11 @@
+target = "pr"
+commit = "2e1ba3b2"
+level = 2
+comment = """
+Changed: This pull request no longer changes any code. Main's version of the status menu's Escape, its loaded-runner spec and its test helper were kept, and this branch's own fix and spec were dropped while merging main in.
+Why: Main fixed the same lost Escape a different way (#3349, #3369): every Escape hook now decides from what the pane last drew, with no reads, which is what #3190 asked for. Its spec also drops the retried Up that hid lost presses.
+Risk: A guess that main's fix covers #3190 fully. This branch's spec starved Claude Code harder (8 busy loops against main's 3), so a lost Escape under heavier load would go unseen.
+Check: That #3190 can close on this merge, or reopen it if Escape still drops on a busy machine.
+"""
+source = "pr #3194"
+created = 2026-12-11T20:46:28Z

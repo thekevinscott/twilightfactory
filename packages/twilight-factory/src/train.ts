@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import * as gh from 'twilight-gh';
 import { type Feeder, type Train, type TrainState, trainState } from 'twilight-train-machine';
+import { storedMergeStates } from './merge-states.js';
 import { type Config, loadConfig } from './config.js';
 import {
   buildFixTrain,
@@ -279,7 +280,13 @@ export const trainTick = async ({
   // A run that waits for a runner means the runners are full, whatever their limit in this repository. A run started
   // this tick has no runner yet either, so a tick starts at most one action's runs (#2330).
   let runnersFull = [...runs.values()].some(run => run !== null && gh.waitingForRunner(run));
-  const { conflicting } = await gh.mergeStates(github, repo);
+  // From tf's copy, which gh's poll keeps (#3400). Until its first poll no feeder is known to merge cleanly, so no
+  // train is built.
+  const states = await storedMergeStates(cwd);
+  if (!states) {
+    return;
+  }
+  const { conflicting } = states;
   // Released before the build, so a culprit freed by main moving on rides the train rebuilt for that main.
   await releaseHeld(cwd, await heldBranches(cwd, new Set(fixTrains.map(({ head }) => head))), ref => membersOf(cwd, ref, listed));
   const forked = await forkFixers(context, open, listed, conflicting, runnersFull);
