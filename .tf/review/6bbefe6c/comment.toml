@@ -1,0 +1,14 @@
+target = "file"
+commit = "e36f1af03"
+file = "tests/specs/oversight/tf-mod-review-copy-link.test.ts"
+line = 32
+column = 1
+level = 2
+comment = """
+Changed: The copy-link spec now lets the review server take any free port, like the other review specs since #2342, instead of a random one between 45000 and 49999.
+Why: That range lies inside the ports Linux hands to outgoing connections. On a loaded runner one could already hold it, so the server exited before printing its link and the pane read "starting the review site…" until the spec timed out, blaming whichever pull request rode that train (#3062, same cause as #2442).
+Risk: A spec changed to fit an issue; no assertion changed. Twelve other review specs and the docs pages spec still pick ports the same way and can fail the same way until #2511 lands.
+Check: That #2511 still covers the remaining random-port specs.
+"""
+source = "issue #3062"
+created = 2026-12-11T06:07:56Z

@@ -1,0 +1,11 @@
+target = "pr"
+commit = "ad49c602"
+level = 2
+comment = """
+Changed: Turning on type checks over tests/ needed type-only edits in about thirty specs. Two review-site specs lose an intervals option that vitest never read, so they poll as they did before.
+Why: The new check found existing type errors in specs (#3103).
+Risk: It edits existing specs. No assertion changed, but the two intervals options look like they meant slower polling, which never took effect.
+Check: Whether those two specs should poll every 1s and 300ms with vitest's real interval option.
+"""
+source = "issue #3103"
+created = 2026-12-11T07:39:00Z

@@ -305,8 +305,9 @@ export const trainTick = async ({
   const state = trainState(input);
   decided('train', 'train', state, input);
   await act(context, state, { feeders, train, open, listed, runnersFull, run: open ? runs.get(open.number)?.id : undefined });
-  // An ask is kept only while the runners hold back the train it would start.
-  if (asked && !(state === 'WAIT' && trainState({ feeders, train, asked }) === 'NEXT')) {
+  // An ask is kept only while the runners hold back the train it would start, so its picks outlive them (#2892).
+  const unfull = asked && state === 'WAIT' ? trainState({ feeders, train, asked }) : 'WAIT';
+  if (asked && unfull !== 'NEXT' && !(unfull === 'BUILD' && train === null)) {
     await dropTrainAsk(cwd);
   }
 };
@@ -323,7 +324,7 @@ interface Read {
 const act = async (context: Context, state: TrainState, { feeders, train, open, listed, runnersFull, run }: Read) => {
   if (state === 'BUILD') {
     const candidates = feeders.filter(f => !(f.merged || f.conflicting)).toSorted((a, b) => a.number - b.number);
-    await build(context, candidates, open);
+    await build(context, train === null ? picksOf(candidates, await askedPulls(context.cwd)) : candidates, open);
   }
   if (state === 'NEXT' && train) {
     await startNextTrain(context, feeders, train.riders, await askedPulls(context.cwd), open?.number);
@@ -334,6 +335,14 @@ const act = async (context: Context, state: TrainState, { feeders, train, open, 
   if (state === 'WAIT' && open && train?.ci === 'failure') {
     await unloadFailedTrain(context, open, train.riders, listed, runnersFull, run);
   }
+};
+
+// With no train in flight, pull requests Kevin dropped on the system tab ride the new one alone; the rest wait for the
+// next (#2892). Picks that no longer wait fall back to every candidate.
+const picksOf = (candidates: Built[], picked: number[]) => {
+  const chosen = new Set(picked);
+  const kept = candidates.filter(({ number }) => chosen.has(number));
+  return kept.length > 0 ? kept : candidates;
 };
 
 // The pull requests waiting behind a train in flight ride their own, on main, as a fix train does (#2217). Once it

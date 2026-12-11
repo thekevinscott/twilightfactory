@@ -10,6 +10,7 @@ interface Review {
   hash: string;
   level: number;
   reviewed: boolean;
+  source?: string;
 }
 interface Deck {
   order?: (reviews: Review[]) => Review[];

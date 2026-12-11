@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { database, SETTINGS_DIR } from './dirsql.js';
 
@@ -49,11 +49,28 @@ export const kindOf = (branch: string): TrainKind => {
 const fileOf = (cwd: string, sha: string, branch: string, trigger: TrainTrigger) =>
   path.join(cwd, TRAINS_DIR, trigger === 'hold' ? `${sha}.${branch}.json` : `${sha}.json`);
 
+// Written once; tf's own record replaces one rebuilt from the runs, which may have raced it (#2739).
+const kept = (file: string, reconstructed: boolean) => {
+  try {
+    const known = JSON.parse(readFileSync(file, 'utf8')) as { reconstructed?: boolean };
+    return reconstructed || known.reconstructed !== true;
+  } catch {
+    return false;
+  }
+};
+
 // Never fails the tick: a lost record costs only the lineage line.
-export const recordTrain = (cwd: string, branch: string, pullRequest: number | null, origin: Origin, build: Build) => {
+export const recordTrain = (
+  cwd: string,
+  branch: string,
+  pullRequest: number | null,
+  origin: Origin,
+  build: Build,
+  { builtAt = new Date().toISOString(), reconstructed = false } = {},
+) => {
   try {
     const file = fileOf(cwd, build.sha, branch, origin.trigger);
-    if (existsSync(file)) {
+    if (kept(file, reconstructed)) {
       return;
     }
     const record = {
@@ -67,10 +84,10 @@ export const recordTrain = (cwd: string, branch: string, pullRequest: number | n
       parent_pull_request: origin.parentPullRequest ?? null,
       beside: origin.beside ?? null,
       base: build.base,
-      built_at: new Date().toISOString(),
+      built_at: builtAt,
       members: build.members,
       left_out: build.leftOut.map(member => ({ ...member, why: 'conflict' })),
-      reconstructed: false,
+      reconstructed,
     };
     mkdirSync(path.dirname(file), { recursive: true });
     const temp = `${file}.${process.pid}`;
@@ -125,4 +142,29 @@ export const trainRows = async (cwd: string): Promise<TrainRow[]> => {
       .filter(left => key(left) === key(row))
       .map(left => ({ number: Number(left.pull_request), head: String(left.head), why: String(left.why) })),
   }));
+};
+
+export interface TrainRunRow {
+  id: number;
+  sha: string;
+  conclusion: string | null;
+  minutes: number | null;
+  url: string;
+}
+
+// Each synced train-tests run (#2688), newest first, with how many minutes it took once it ended (#2739).
+export const trainRunRows = async (cwd: string): Promise<TrainRunRow[]> => {
+  const db = database(cwd);
+  await db.ready;
+  const runs = await db.query("SELECT id, sha, conclusion, started, ended, url FROM runs WHERE workflow = 'train-tests.yml' ORDER BY id DESC");
+  return runs.map(run => {
+    const took = Date.parse(String(run.ended)) - Date.parse(String(run.started));
+    return {
+      id: Number(run.id),
+      sha: String(run.sha),
+      conclusion: textOr(run.conclusion),
+      minutes: Number.isNaN(took) ? null : Math.round(took / 60_000),
+      url: String(run.url),
+    };
+  });
 };
