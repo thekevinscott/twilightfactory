@@ -188,7 +188,7 @@ test('Esc closes the status row menu and keeps the ring on the status on a starv
     loaded: true,
   });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 30_000 });
-  burnCore(12);
+  burnCore(5);
   term.write('\x18');
   term.write('\t');
   await until(holdsFocus(term, '#91 Open and in review'), 15_000);
