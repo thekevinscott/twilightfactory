@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import * as gh from 'twilight-gh';
 import { storedSubIssues } from './issue-files.js';
 
@@ -69,6 +70,12 @@ const withSubIssues = async (cwd: string, issue: ApiIssue, open: Map<number, Api
   };
 };
 
+const STARTUP_S = 60;
+const FILL_WAIT_MS = 5000;
+const FILL_POLL_MS = 200;
+
+const unfilled = ({ progress, subIssues = [] }: IssueStatus) => progress !== undefined && subIssues.length < progress.total;
+
 const openList = (github: Octokit, repo: string) => gh.openIssueList(github, repo);
 const closedList = (github: Octokit, repo: string) => gh.closedIssueList(github, repo, CLOSED_SCANNED);
 
@@ -85,7 +92,14 @@ export const openIssues = async (github: Octokit, repo: string, cwd: string, blo
   const byNumber = new Map(open.map(issue => [issue.number, issue]));
   const iced = new Set(open.filter(iceboxed).map(({ number }) => number));
   const statuses = (picked: ApiIssue[]) => Promise.all(picked.map(issue => withSubIssues(cwd, issue, byNumber, blockers, iced)));
-  const [listed, parked] = await Promise.all([statuses(open.filter(shown)), statuses(open.filter(iceboxed))]);
+  const read = () => Promise.all([statuses(open.filter(shown)), statuses(open.filter(iceboxed))]);
+  // Just after the loop starts, the copy may not hold an epic's sub-issues yet, which would list them at the top level.
+  const until = Date.now() + FILL_WAIT_MS;
+  let [listed, parked] = await read();
+  while (process.uptime() < STARTUP_S && Date.now() < until && [...listed, ...parked].some(unfilled)) {
+    await sleep(FILL_POLL_MS);
+    [listed, parked] = await read();
+  }
   const nested = new Set([...listed, ...parked].flatMap(issue => issue.subIssues ?? []).map(sub => sub.number));
   const top = (issues: IssueStatus[]) => issues.filter(issue => !nested.has(issue.number));
   return { issues: top(listed), iceboxed: top(parked) };
