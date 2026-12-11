@@ -5,6 +5,8 @@ export interface LoopReads {
   state: () => Promise<object>;
   status: () => Promise<string[]>;
   issue?: (number: number) => Promise<object>;
+  // One issue's machine as the loop runs it, for the review site's state diagram (#2535).
+  machine?: (number: number) => Promise<object>;
   // `tf issue list`, through the issue backend the loop's client reads (#2662).
   issues?: (query: IssueQuery) => Promise<object>;
   // The loop's first read. The socket listens before it ends, so state and issue wait for it (#1667).
@@ -44,6 +46,8 @@ export interface LoopReads {
   close?: (number: number, pullRequests: number[]) => Promise<object>;
   // The review site's pane cuts the release its button offers at `sha`, as the mod's does (#2252).
   release?: (sha: string) => Promise<object>;
+  // The system tab's button asks the train machine for the next train now (#2732).
+  startTrain?: () => Promise<object>;
   // The review site's status menu starts a plain run on main, as the mod's does (#2109).
   dispatch?: (kind: 'plain') => Promise<object>;
   // Each line the loop prints as a notice from now on, for the review site's toasts; returns the unsubscribe (#2109).

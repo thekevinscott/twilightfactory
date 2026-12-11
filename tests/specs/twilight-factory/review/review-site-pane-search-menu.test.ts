@@ -133,8 +133,8 @@ describe("The browser pane has the mod pane's search, menu and toasts", () => {
     await page.keyboard.press('ArrowUp');
     expect(await ringed(page)).toEqual(['status']);
     await page.keyboard.press('Enter');
-    const item = page.locator('.mod-pane .run-menu').getByRole('button', { name: 'trigger plain run' });
-    const items = page.locator('.mod-pane .run-menu button');
+    const item = page.locator('.status-bar .run-menu').getByRole('button', { name: 'trigger plain run' });
+    const items = page.locator('.status-bar .run-menu button');
     await item.waitFor({ timeout: WAIT_MS });
     expect(await items.allInnerTexts()).toEqual(['trigger plain run']);
     await page.keyboard.press('Escape');
