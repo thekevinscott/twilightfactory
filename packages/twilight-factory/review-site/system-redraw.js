@@ -57,9 +57,12 @@ const keepAsk = (board, fresh) => {
 };
 
 // A redraw keeps the lanes scrolled where the reader left them, and each opened lineage open.
+const CARDS = '.lane, .family';
+const cardKey = card => `${card.className} ${card.dataset.branch ?? ''} ${card.dataset.pull}`;
+
 export const redraw = (board, html) => {
   const scrolled = board.querySelector('.trains')?.scrollTop ?? 0;
-  const opened = new Set([...board.querySelectorAll('.lane:has(> details.lineage[open])')].map(each => each.dataset.branch));
+  const opened = new Set([...board.querySelectorAll(CARDS)].filter(card => card.querySelector(':scope > details.lineage[open]')).map(cardKey));
   const fresh = document.createElement('template');
   fresh.innerHTML = html;
   if (!keepAsk(board, fresh.content)) {
@@ -69,9 +72,9 @@ export const redraw = (board, html) => {
   if (trains) {
     trains.scrollTop = scrolled;
   }
-  for (const each of board.querySelectorAll('.lane')) {
-    if (opened.has(each.dataset.branch)) {
-      each.querySelector(':scope > details.lineage')?.setAttribute('open', '');
+  for (const card of board.querySelectorAll(CARDS)) {
+    if (opened.has(cardKey(card))) {
+      card.querySelector(':scope > details.lineage')?.setAttribute('open', '');
     }
   }
 };

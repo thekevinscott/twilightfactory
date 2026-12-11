@@ -4,6 +4,7 @@ import { mountPicking } from './system-drag.js';
 import { mainCard } from './system-main.js';
 import { animate, snapshot, still } from './system-motion.js';
 import { redraw } from './system-redraw.js';
+import { trainsOf } from './system-trains.js';
 import { followSystem, readSystem } from './system-stream.js';
 
 const NO_RIDERS = 'No open pull request rides it.';
@@ -57,43 +58,6 @@ const issueCell = ({ number, title, url }) => {
 
 const cells = list => `<ul class="riders">${list.map(cell).join('')}</ul>`;
 
-const builtAt = at => (at ? span('built', new Date(at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })) : '');
-
-// One build of a train's chain: its branch and pull request, when it was built, how it ended and what it became.
-const build = ({ branch, number, builtAt: at, members, result, run, became }) => {
-  const parts = [branch ? span('branch', branch) : '', number ? span('pull', numbered(number)) : '', builtAt(at)];
-  parts.push(run ? link(run.url, escapeHtml(`${result}, run ${run.id}`), 'result') : span('result', result));
-  if (members.length > 0) {
-    parts.push(span('members', members.map(numbered).join(' ')));
-  }
-  if (became.length > 0) {
-    parts.push(span('became', `became ${became.join(', ')}`));
-  }
-  return `<li>${parts.filter(Boolean).join(' ')}</li>`;
-};
-
-// Where a train came from, one line; opening it shows the chain from the first batch and who was left out (#2720).
-const lineageOf = ({ origin, chain, leftOut }) => {
-  const leftLine = ({ number, why }) => {
-    const reason = span('why', `left out: ${why}`);
-    return `<li>${span('pull', numbered(number))} ${reason}</li>`;
-  };
-  const left = leftOut.map(leftLine).join('');
-  const rest = [`<ol class="chain">${chain.map(build).join('')}</ol>`, left ? `<ul class="left-out">${left}</ul>` : ''].join('');
-  return `<details class="lineage"><summary>${span('origin', origin)}</summary>${rest}</details>`;
-};
-
-// What a running train's run is doing, else how it ended (#2574).
-// It links the running job, else the run (#2724).
-const lane = ({ branch, number, url, state, doing, runUrl, riders, lineage }) => {
-  const shown = span('state', doing ?? state);
-  const run = runUrl ? link(runUrl, shown, 'run') : `<span class="run">${shown}</span>`;
-  const header = [link(url, escapeHtml(branch), 'branch'), span('pull', numbered(number)), run].join(' ');
-  const body = riders.length > 0 ? cells(riders) : empty(NO_RIDERS);
-  const from = lineage ? lineageOf(lineage) : '';
-  return `<section class="lane" data-branch="${escapeHtml(branch)}" data-pull="${number}" data-state="${escapeHtml(state)}"><header>${header}</header>${from}${body}</section>`;
-};
-
 const RUNNERS_FULL = 'The runners are full: it starts once they have room.';
 
 // Starts a train at once for the waiting pull requests, or the picked ones, as tf does on its own after 30 minutes
@@ -114,7 +78,7 @@ const startTrain = (apart, { asked = false, runnersFull = false } = {}) => {
 
 // Columns are placed by the stylesheet: working, queued, trains, main left to right (#2210, #2568).
 export const systemView = ({ lanes, apart, working = [], nextTrain, main, breaks }) => {
-  const trains = lanes.length > 0 ? lanes.map(lane).join('') : empty(NO_TRAIN);
+  const trains = lanes.length > 0 ? trainsOf(lanes, riders => (riders.length > 0 ? cells(riders) : empty(NO_RIDERS))) : empty(NO_TRAIN);
   const queue = apart.length > 0 ? `<section class="apart" aria-label="Queued">${startTrain(apart, nextTrain)}${cells(apart)}</section>` : '';
   const shown = [`<div class="trains">${trains}</div>`, `<div class="queue">${queue}</div>`];
   if (working.length > 0) {
