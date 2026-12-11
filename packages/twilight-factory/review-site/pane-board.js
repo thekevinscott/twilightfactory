@@ -4,11 +4,12 @@ import { issueLead, span } from '/mod-pane.js';
 import { escapeHtml } from '/html.js';
 
 // The open and iceboxed issues as a kanban board (#2689): one column per place on an issue's way through tf, left to
-// right, with an epic's open sub-issues grouped under its name in whichever column each is in.
+// right, with an epic's open sub-issues grouped under its name in whichever column each is in. Queued holds both the
+// blocked issues and those waiting for an agent (#2879).
 
 const COLUMNS = [
   ['icebox', 'Icebox'],
-  ['waiting', 'Waiting'],
+  ['queued', 'Queued'],
   ['working', 'Agent working'],
   ['review', 'Pull request open'],
   ['train', 'Riding a train'],
@@ -26,13 +27,17 @@ const columnOf = (issue, live, riders) => {
   if (issue.atWork || spins(live)(issue) || AGENT_STATUSES.has(issue.status)) {
     return 'working';
   }
-  return hasPullRequest(issue) ? 'review' : 'waiting';
+  return hasPullRequest(issue) ? 'review' : 'queued';
 };
 
-const card = (issue, live) => {
+// The columns a card drags between (#2879); a pull request or a train is past what a drag can change.
+const MOVABLE = new Set(['icebox', 'queued', 'working']);
+
+const card = (issue, live, column) => {
   const pr = pullRequestLabel(issue);
+  const drags = MOVABLE.has(column) ? ' draggable="true"' : '';
   return [
-    `<button type="button" class="plain board-card" data-card="${issue.number}" data-node="${issue.number}">`,
+    `<button type="button" class="plain board-card" data-card="${issue.number}" data-node="${issue.number}"${drags}>`,
     issueLead(issue, {}, 0, live),
     span('title', row(issue)),
     pr ? span('pr', pr, hasPullRequest(issue) ? {} : { dimColor: true }) : '',
@@ -52,12 +57,13 @@ export const issueBoard = (issues, iceboxed, live = [], riders = new Set()) => {
     .sort(newestFirst);
   const columns = new Map(COLUMNS.map(([name]) => [name, []]));
   for (const issue of top) {
-    columns.get(columnOf(issue, live, riders)).push(card(issue, live));
+    const at = columnOf(issue, live, riders);
+    columns.get(at).push(card(issue, live, at));
     const groups = new Map();
     const subs = (issue.subIssues ?? []).filter(each => each.state === 'open').sort(newestFirst);
     for (const sub of subs) {
       const name = columnOf(sub, live, riders);
-      groups.set(name, [...(groups.get(name) ?? []), card(sub, live)]);
+      groups.set(name, [...(groups.get(name) ?? []), card(sub, live, name)]);
     }
     for (const [name, cards] of groups) {
       columns.get(name).push(`<div class="board-epic" data-epic="${issue.number}"><h4>${escapeHtml(row(issue))}</h4>${cards.join('')}</div>`);
@@ -93,4 +99,69 @@ export const trainRiders = changed => {
     }
     return riders;
   };
+};
+
+// The loop's writes a drop from one column into another means, in order: into Icebox ices the issue, out of it thaws
+// it, and into Agent working starts an agent as claim does, thawing an iced one first since tf never starts one on an
+// iced issue (#2879).
+const moves = (from, to) => {
+  if (from === to) {
+    return [];
+  }
+  if (to === 'icebox') {
+    return ['icebox'];
+  }
+  const thaw = from === 'icebox' ? ['thaw'] : [];
+  return to === 'working' ? [...thaw, 'start'] : thaw;
+};
+
+const MOVED = { icebox: 'iced', thaw: 'thawed', start: 'claimed' };
+
+// Drags on the board's cards, caught on the board itself so a redraw keeps them. `tell` shows each write as a toast.
+export const mountBoardDrag = (board, tell) => {
+  let dragged;
+  const columnAt = target => target.closest?.('.board-column')?.dataset.column;
+  // The pane prevents every mousedown to keep its focus, and a prevented one never starts a drag, so a press on a card
+  // stops here and the focus goes back once the card has taken it.
+  board.addEventListener('mousedown', event => {
+    if (event.target.closest?.('[draggable]')) {
+      event.stopPropagation();
+      const focused = document.activeElement;
+      setTimeout(() => focused?.focus({ preventScroll: true }));
+    }
+  });
+  board.addEventListener('dragstart', event => {
+    const picked = event.target.closest?.('[draggable]');
+    dragged = picked ? { number: Number(picked.dataset.card), from: columnAt(picked) } : undefined;
+    if (dragged) {
+      event.dataTransfer.setData('text/plain', `#${dragged.number}`);
+      event.dataTransfer.effectAllowed = 'move';
+    }
+  });
+  board.addEventListener('dragover', event => {
+    const to = columnAt(event.target);
+    if (dragged && MOVABLE.has(to)) {
+      event.preventDefault();
+    }
+  });
+  board.addEventListener('dragend', () => {
+    dragged = undefined;
+  });
+  board.addEventListener('drop', async event => {
+    const to = columnAt(event.target);
+    if (!(dragged && MOVABLE.has(to))) {
+      return;
+    }
+    event.preventDefault();
+    const { number, from } = dragged;
+    dragged = undefined;
+    for (const write of moves(from, to)) {
+      const answer = await fetch(`/api/issues/${number}/${write}`, { method: 'POST' }).catch(() => undefined);
+      if (!answer?.ok) {
+        tell(`tf: couldn't move #${number}`);
+        return;
+      }
+      tell(`tf: ${MOVED[write]} #${number}`);
+    }
+  });
 };
