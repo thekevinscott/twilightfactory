@@ -1,0 +1,14 @@
+target = "file"
+commit = "4273a810"
+file = "packages/twilight-factory/review-site/system-machines.js"
+line = 1
+column = 1
+level = 3
+comment = """
+Changed: The system tab draws the system and train machines with mermaid, the same loader the issue view uses, and the hand-written layout is gone.
+Why: The review site should draw every machine one way, with the tool that exists rather than tf's own layout (#2713).
+Risk: The system tab now downloads mermaid each time it opens, and the diagrams appear a moment after the rest of the tab. The system-tab budget measures the loop's answers, not the browser, so it does not catch a slower first paint.
+Check: That the system tab still feels quick to open and the diagrams read well in the dark theme.
+"""
+source = "issue #2713"
+created = 2026-12-11T10:52:32Z
