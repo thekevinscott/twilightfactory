@@ -16,6 +16,8 @@ export interface IssueStatus {
   blocked?: true;
   // The open issues that block it, which the pane nests it under (#2170).
   blockedBy?: number[];
+  // Labeled icebox, so the pane leaves it out and the issue board shows it in its own column (#2689).
+  iceboxed?: true;
 }
 
 const CLOSED_SHOWN = 5;
@@ -47,18 +49,19 @@ const openBlockers = (issue: ApiIssue, blockers: Blockers): Pick<IssueStatus, 'b
   return named === undefined ? {} : { blockedBy: named };
 };
 
-const withSubIssues = async (github: Octokit, repo: string, issue: ApiIssue, blockers: Blockers): Promise<IssueStatus> => {
+const withSubIssues = async (github: Octokit, repo: string, issue: ApiIssue, blockers: Blockers, iced: Set<number>): Promise<IssueStatus> => {
   const summary = issue.sub_issues_summary;
+  const marked = (status: IssueStatus): IssueStatus => (iced.has(status.number) ? { ...status, iceboxed: true } : status);
   const blocked = openBlockers(issue, blockers);
   if (!summary?.total) {
-    return { ...issueStatus(issue), ...blocked };
+    return { ...marked(issueStatus(issue)), ...blocked };
   }
   const data = await gh.subIssueList(github, repo, issue.number);
   return {
-    ...issueStatus(issue),
+    ...marked(issueStatus(issue)),
     ...blocked,
     progress: { done: summary.completed, total: summary.total },
-    subIssues: data.map(issueStatus),
+    subIssues: data.map(sub => marked(issueStatus(sub))),
   };
 };
 
@@ -71,13 +74,20 @@ export const listedIssue = async (github: Octokit, repo: string, number: number)
   return lists.flat().find(issue => issue.number === number);
 };
 
-// The issue list carries each epic's sub-issue counts, so only epics cost a request.
-export const paneIssues = async (github: Octokit, repo: string, blockers: Blockers = () => undefined): Promise<IssueStatus[]> => {
-  const open = await openList(github, repo);
-  const issues = await Promise.all(open.filter(issue => shown(issue) && issue.closed_at === null).map(issue => withSubIssues(github, repo, issue, blockers)));
-  const nested = new Set(issues.flatMap(issue => issue.subIssues ?? []).map(sub => sub.number));
-  return issues.filter(issue => !nested.has(issue.number));
+// The pane's open issues and, apart, the iceboxed ones the issue board shows (#2689). One read of the open list
+// carries each epic's sub-issue counts, so only epics cost a request. A sub-issue shows only under its epic.
+export const openIssues = async (github: Octokit, repo: string, blockers: Blockers = () => undefined) => {
+  const open = (await openList(github, repo)).filter(issue => !issue.pull_request && issue.closed_at === null);
+  const iced = new Set(open.filter(iceboxed).map(({ number }) => number));
+  const statuses = (picked: ApiIssue[]) => Promise.all(picked.map(issue => withSubIssues(github, repo, issue, blockers, iced)));
+  const [listed, parked] = await Promise.all([statuses(open.filter(shown)), statuses(open.filter(iceboxed))]);
+  const nested = new Set([...listed, ...parked].flatMap(issue => issue.subIssues ?? []).map(sub => sub.number));
+  const top = (issues: IssueStatus[]) => issues.filter(issue => !nested.has(issue.number));
+  return { issues: top(listed), iceboxed: top(parked) };
 };
+
+export const paneIssues = async (github: Octokit, repo: string, blockers: Blockers = () => undefined): Promise<IssueStatus[]> =>
+  (await openIssues(github, repo, blockers)).issues;
 
 // Not shown in the pane; kept for an old-issues view (#275), and read by the loop so `tf issue` finds an issue that just closed (#1391).
 export const closedIssues = async (github: Octokit, repo: string): Promise<IssueStatus[]> => {

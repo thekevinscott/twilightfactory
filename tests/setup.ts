@@ -47,6 +47,12 @@ Terminal.prototype.start = function start(this: Terminal) {
   wired._screen.onData(data => wired._child.write(data));
 };
 
+// tf spaces its GitHub writes and queries a second apart. Specs answer from a local proxy, so that wait was most of many
+// specs' time (#2748). Budgets keep tf's own spacing.
+if (process.env.SUITE !== 'budget') {
+  process.env.TF_GITHUB_LINE_MS ??= '1';
+}
+
 const cli = ['node', fileURLToPath(new URL('../packages/twilight-factory/dist/cli.js', import.meta.url))];
 
 // The proxy makes a CA key on start, about 160ms a file, so only files that use it start it (#274).
