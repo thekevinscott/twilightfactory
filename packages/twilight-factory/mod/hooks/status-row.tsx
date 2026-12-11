@@ -65,16 +65,7 @@ function progressTexts({ Text }: Ui, { count, failed, name }: NonNullable<Return
 // release, the scheduled agents' robot (#1239) and settings right.
 export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number, now: number) {
   const { Box, Button, Text } = ui;
-  // An open menu takes the keys and rings its first item, as a click on an issue row does (#918, #951).
-  const toggleMenu = async () => {
-    const { open } = await update($, menu, last => ({ open: !last.open }));
-    await resize($);
-    if (!open) {
-      return;
-    }
-    await $.ui.open({ id: PANE, title: TITLE, rows: session.paneRows, focus: true }).catch(() => undefined);
-    await $.ui.focus({ requestId: PANE, key: MENU[0] }).catch(() => undefined);
-  };
+  const pressStatus = () => void toggleMenu($);
   const { release = { due: false } } = shown;
   const pressReview = () => void openReview($);
   const pressRelease = () => void cut($, release);
@@ -103,7 +94,7 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number, 
       <Box flexDirection="row">
         <Box width={DISCLOSURE_CELLS} flexShrink={0} />
         {lead(ui, icon, dot, {}, dotStyle(shown))}
-        <Button key="status" plain={true} onPress={toggleMenu}>
+        <Button key="status" plain={true} onPress={pressStatus}>
           <Text>{stateText}</Text>
         </Button>
         {progress ? progressTexts(ui, progress) : null}
@@ -181,6 +172,17 @@ export function focusRow($: EngineInterface, row: string | undefined) {
     void $.ui.focus({ requestId: PANE, key: row }).catch(() => undefined);
   }
   return Boolean(row);
+}
+
+// An open menu takes the keys and rings its first item, as a click on an issue row does (#918, #951).
+export async function toggleMenu($: EngineInterface) {
+  const { open } = await update($, menu, last => ({ open: !last.open }));
+  await resize($);
+  if (!open) {
+    return;
+  }
+  await $.ui.open({ id: PANE, title: TITLE, rows: session.paneRows, focus: true }).catch(() => undefined);
+  await $.ui.focus({ requestId: PANE, key: MENU[0] }).catch(() => undefined);
 }
 
 // The status row's menu, open until a pick or Escape: a popover over the rows below, which stay where they are (#950).
