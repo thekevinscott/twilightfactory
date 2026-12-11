@@ -19,7 +19,8 @@ import { fixTrainInput } from './fix-train-input.js';
 import { heldBranches, heldCulprits, holdCulprit, releaseHeld } from './held-culprit.js';
 import { fetchRefs, git, hasRef, isAncestor, isFeeder, isTrain, lines, MAIN, membersOf, TRAIN, TRAIN_BRANCH, TRAIN_CHECK } from './train-refs.js';
 import { regularTrainPulls } from './train-suspects.js';
-import { dropTrainAsk, trainAsked } from './train-ask.js';
+import { decided } from './machine-states.js';
+import { askedPulls, dropTrainAsk, trainAsked } from './train-ask.js';
 import { heldPulls } from './train-holder.js';
 
 // One tick of the train machine under merge = "train" (packages/state-machines/train/README.md).
@@ -242,6 +243,8 @@ export const trainTick = async ({
   const { conflicting } = await gh.mergeStates(github, repo);
   // Released before the build, so a culprit freed by main moving on rides the train rebuilt for that main.
   await releaseHeld(cwd, await heldBranches(cwd, new Set(fixTrains.map(({ head }) => head))), ref => membersOf(cwd, ref, listed));
+  const forked = await forkFixers(context, open, listed, conflicting, runnersFull);
+  runnersFull ||= forked.size > 0;
   // Also before the build: a fix train its culprit's push emptied is deleted here, so that culprit rides this tick's train (#2051).
   for (const pull of fixTrains) {
     const started = await tickFixTrain(context, pull, listed, runs.get(pull.number) ?? null, runnersFull, conflicting);
@@ -261,7 +264,7 @@ export const trainTick = async ({
   );
   const feeders: Pull[] = await Promise.all(
     listed
-      .filter(({ number }) => regular.has(number))
+      .filter(({ number }) => regular.has(number) && !forked.has(number))
       .map(async ({ number, head, headSha }) => ({
         number,
         branch: head,
@@ -274,7 +277,9 @@ export const trainTick = async ({
   const train =
     open && (await hasRef(cwd, TRAIN)) ? await trainOf({ cwd, github, repo }, open, runs.get(open.number) ?? null, conflicting.has(open.number)) : null;
   const asked = await trainAsked(cwd);
-  const state = trainState({ feeders, train, runnersFull, asked });
+  const input = { feeders, train, runnersFull, asked };
+  const state = trainState(input);
+  decided('train', 'train', state, input);
   await act(context, state, { feeders, train, open, listed, runnersFull });
   // An ask is kept only while the runners hold back the train it would start.
   if (asked && !(state === 'WAIT' && trainState({ feeders, train, asked }) === 'NEXT')) {
@@ -296,7 +301,7 @@ const act = async (context: Context, state: TrainState, { feeders, train, open, 
     await build(context, candidates, open);
   }
   if (state === 'NEXT' && train) {
-    await startNextTrain(context, feeders, train.riders);
+    await startNextTrain(context, feeders, train.riders, await askedPulls(context.cwd));
   }
   if (state === 'AUTO_MERGE' && open) {
     await gh.enableAutoMerge(context.github, { nodeId: open.nodeId, draft: open.draft });
@@ -307,10 +312,12 @@ const act = async (context: Context, state: TrainState, { feeders, train, open, 
 };
 
 // The pull requests waiting behind a train in flight ride their own, on main, as a fix train does (#2217). Once it
-// opens they count as suspects, so the regular train leaves them out until it lands or they leave it.
-const startNextTrain = async ({ cwd, github, repo, onFixTrainError = () => undefined }: Context, feeders: Pull[], onTrain: string[]) => {
+// opens they count as suspects, so the regular train leaves them out until it lands or they leave it. Pull requests
+// Kevin picked and dropped on the system tab ride it alone (#2872).
+const startNextTrain = async ({ cwd, github, repo, onFixTrainError = () => undefined }: Context, feeders: Pull[], onTrain: string[], picked: number[]) => {
   const riding = new Set(onTrain);
-  const waiting = feeders.filter(f => !(f.merged || f.conflicting || riding.has(f.head)));
+  const chosen = new Set(picked);
+  const waiting = feeders.filter(f => !(f.merged || f.conflicting || riding.has(f.head)) && (chosen.size === 0 || chosen.has(f.number)));
   if (waiting.length === 0) {
     return;
   }
@@ -359,6 +366,39 @@ export const forkTrain = async (context: Context, forked: number) => {
     .map(({ number, head, headSha }) => ({ number, branch: head, head: headSha }))
     .toSorted((a, b) => a.number - b.number);
   await build(context, others, open);
+};
+
+// The fixer's pull request, from the branch of an open red issue, never rides or waits behind the regular train: it
+// gets a fork of its own, tested alone and landed when its run passes, ahead of any other train run (#2465).
+const forkFixers = async (context: Context, open: gh.OpenPull | undefined, listed: gh.OpenPull[], conflicting: Set<number>, runnersFull: boolean) => {
+  const { cwd, github, repo, onFixTrainError = () => undefined } = context;
+  const forked = new Set<number>();
+  if (runnersFull) {
+    return forked;
+  }
+  const branches = new Set((await gh.openRedIssues(github, repo)).map(issue => `issue-${issue}`));
+  const fixers = listed.filter(({ head, number }) => branches.has(head) && !conflicting.has(number));
+  if (fixers.length === 0) {
+    return forked;
+  }
+  const riding = new Set(open && (await hasRef(cwd, TRAIN)) ? await riders(cwd) : []);
+  const free = new Set(
+    await regularTrainPulls(
+      cwd,
+      fixers.map(({ number, headSha }) => ({ number, head: headSha })),
+    ),
+  );
+  for (const fixer of fixers) {
+    const { number, headSha } = fixer;
+    if (!free.has(number) || riding.has(headSha) || (await isAncestor(cwd, headSha, MAIN))) {
+      continue;
+    }
+    if (await startFixTrain(cwd, github, repo, forkBranch(number), [number], branchesOf([fixer]), onFixTrainError)) {
+      forked.add(number);
+      return forked;
+    }
+  }
+  return forked;
 };
 
 // Several riders split into two fix trains, once the runners can take their runs; a lone one, the culprit, is held at

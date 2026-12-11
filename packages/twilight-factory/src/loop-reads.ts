@@ -5,8 +5,8 @@ export interface LoopReads {
   state: () => Promise<object>;
   status: () => Promise<string[]>;
   issue?: (number: number) => Promise<object>;
-  // One issue's machine as the loop runs it, for the review site's state diagram (#2535).
-  machine?: (number: number) => Promise<object>;
+  // One issue's, pull request's or agent's machine as the loop runs it, for the review site's state diagrams (#2535, #2705).
+  machine?: (query: URLSearchParams) => Promise<object>;
   // `tf issue list`, through the issue backend the loop's client reads (#2662).
   issues?: (query: IssueQuery) => Promise<object>;
   // The loop's first read. The socket listens before it ends, so state and issue wait for it (#1667).
@@ -40,6 +40,8 @@ export interface LoopReads {
   files?: (path: string) => Promise<object | undefined>;
   // The trains and the pull requests riding them, for the review site's system tab (#1926).
   system?: () => Promise<object>;
+  // What `tf throughput` prints for its default week, for the review site's analytics tab (#2826, #2866).
+  analytics?: () => Promise<object>;
   // Calls `listener` after each machine's run, so the system tab's stream reads again; returns the unsubscribe (#2536).
   systemChanges?: (listener: () => void) => () => void;
   // The review site's issue view starts an agent by claiming the issue, so tf's machines start it (#2105).
@@ -49,9 +51,11 @@ export interface LoopReads {
   // The review site's pane cuts the release its button offers at `sha`, as the mod's does (#2252).
   release?: (sha: string) => Promise<object>;
   // The system tab's button asks the train machine for the next train now (#2732).
-  startTrain?: () => Promise<object>;
+  startTrain?: (pulls: number[]) => Promise<object>;
   // The review site's status menu starts a plain run on main, as the mod's does (#2109).
   dispatch?: (kind: 'plain') => Promise<object>;
   // Each line the loop prints as a notice from now on, for the review site's toasts; returns the unsubscribe (#2109).
   notices?: (listener: (line: string) => void) => () => void;
+  // Every machine's state and inputs: the whole set at once, then again after each change; returns the unsubscribe (#2533).
+  machines?: (listener: (machines: object[]) => void) => () => void;
 }

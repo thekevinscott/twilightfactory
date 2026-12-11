@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
-import { claudeVersion, loopJournal, startClaude, systemdCalls } from '../../claude-code.ts';
+import { claudeSession, claudeVersion, loopJournal, startClaude, systemdCalls } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -23,9 +23,16 @@ const start = async (terminal: Parameters<typeof startClaude>[0], cols: number, 
   return { term, log };
 };
 
+// One session for the tests that only read the pane or move its ring and hand the keys back (#2933).
+const shared = claudeSession(async terminal => {
+  const session = await start(terminal, 160);
+  await expectTerminal(session.term.getByText('tests running (plain)')).toBeVisible({ timeout: 15_000 });
+  return session;
+});
+
 /** The pane opens by itself in a wide enough terminal. The mod only reads: it sends nothing but GETs to GitHub. */
-test('It shows the state of main and the issues in a pane nobody asked for', async ({ terminal }) => {
-  const { term, log } = await start(terminal, 160);
+test('It shows the state of main and the issues in a pane nobody asked for', async () => {
+  const { term, log } = shared();
   await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible();
   await expectTerminal(term.getByText(/#90 /)).toBeVisible();
@@ -116,8 +123,8 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
 };
 
 /** ctrl+x tab gives the pane the keys and rings the first row at once; Down moves the ring to the next issue. */
-test('It walks the issues in the pane with the arrow keys', async ({ terminal }) => {
-  const { term } = await start(terminal, 160);
+test('It walks the issues in the pane with the arrow keys', async () => {
+  const { term } = shared();
   await expectTerminal(term.getByText(/#90 /)).toBeVisible({ timeout: 15_000 });
   // ctrl+x tab gives the pane the keys and rings the first row at once.
   term.write('\x18');
@@ -125,6 +132,11 @@ test('It walks the issues in the pane with the arrow keys', async ({ terminal })
   await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
   term.write('\x1b[B');
   await expect.poll(holdsFocus(term, '#90 Open since last week')).toBe(true);
+  // Leave the shared session as found: ring back on the first row, keys back to the prompt.
+  term.write('\x1b[A');
+  await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
+  term.write('\x1b');
+  await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(false);
 });
 
 /**
