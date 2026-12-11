@@ -303,15 +303,20 @@ export const register: Register = on => {
   // status, as the pane's own Up does.
   const upFromList = (e: UiFocusInput) =>
     e.origin.kind === 'person' && e.element === 'settings' && modal.length === 0 && (table[0] ?? []).includes(session.ringed ?? '');
+  let focuses = 0;
   on('ui.focus', { component: 'Pane', requestId: PANE }, async ($, e, next) => {
     const was = session.ringed;
     const landing = upFromList(e) ? { ...e, element: 'status' } : e;
     const ringing = cellOf(landing.element);
+    focuses += 1;
+    const [focus, keyMoves] = [focuses, session.keyMoves];
     session.ringed = ringing;
     ringMoved(ringing);
     const focused = await next(landing);
-    // A move denied or abandoned left the ring where it was, as the engine's own move for a key that went on under load (#2946).
-    if (focused.deny !== undefined && session.ringed === ringing) {
+    // A move denied or abandoned left the ring where it was, as the engine's own move for a key that went on under load
+    // (#2946). Only while no later move or key has since moved it: `was` is stale then, and putting it back left the
+    // ring's record behind the ring on screen (#3038).
+    if (focused.deny !== undefined && session.ringed === ringing && focus === focuses && keyMoves === session.keyMoves) {
       session.ringed = was;
     }
     if (rendering > 0) {
