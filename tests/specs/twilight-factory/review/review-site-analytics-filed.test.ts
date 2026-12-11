@@ -2,12 +2,11 @@
  * The analytics tab charts the issues filed over time, split by who filed them, so a night's backlog shows where it came
  * from (#3246). The source comes from what each issue already carries: `red` for tf's failing-main fixers, a scheduled
  * agent's label for that agent, and otherwise the issue's author, which is the bot for issues the orchestrator files.
+ * The chart reads tf's local copy of the issues, never GitHub: the review site makes no GitHub reads (#3273).
  */
 import { type ChildProcess, spawn } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 
@@ -39,26 +38,23 @@ const serve = (cwd: string, env: Record<string, string | undefined>) => {
   });
 };
 
-// An issue as GitHub's issue list returns it.
-const issue = (number: number, at: number, login: string, labels: string[], pullRequest = false) => ({
-  id: number,
-  number,
-  title: `issue ${number}`,
-  state: 'open',
-  user: { login },
-  labels: labels.map(name => ({ name })),
-  created_at: new Date(at).toISOString(),
-  updated_at: new Date(at).toISOString(),
-  html_url: `https://github.com/thekevinscott/twilightfactory/issues/${number}`,
-  ...(pullRequest ? { pull_request: { url: '' } } : {}),
-});
-
-// The failing-main fixture, with the repository's issues of every state, newest first, as the issue list answers them.
-const fixture = (issues: unknown[]) => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'tf-filed-'));
-  cpSync(fileURLToPath(new URL('../../../fixtures/state/red', import.meta.url)), dir, { recursive: true });
-  writeFileSync(path.join(dir, 'api.github.com/repos/thekevinscott/twilightfactory/issues?state=all.json'), JSON.stringify(issues));
-  return dir;
+// An issue as tf's loop keeps it in its local copy under `.twilightfactory/issues/`, which the chart reads instead of
+// GitHub (#3273).
+const issue = (cwd: string, number: number, at: number, author: string, labels: string[]) => {
+  const dir = path.join(cwd, '.twilightfactory/issues');
+  mkdirSync(dir, { recursive: true });
+  const file = {
+    number,
+    title: `issue ${number}`,
+    body: '',
+    state: 'open',
+    labels,
+    author,
+    url: `https://github.com/thekevinscott/twilightfactory/issues/${number}`,
+    createdAt: new Date(at).toISOString(),
+    comments: [],
+  };
+  writeFileSync(path.join(dir, `${number}.json`), JSON.stringify(file));
 };
 
 /** Issues filed over time, one stacked bar per bucket with a part for each source. */
@@ -66,7 +62,8 @@ describe('Issues filed by source on the analytics tab', () => {
   /**
    * In the last hour tf filed a failing-main fixer and the tests-speed agent filed a speed-up in one minute, and in the
    * next the bot filed an unlabeled issue and someone else filed a bug. Zoomed in to minutes, the filed chart has a part
-   * of one for each source in its minute. A pull request in the same list is not an issue and counts for nothing.
+   * of one for each source in its minute. The issues come from tf's local copy, and GitHub's issue list has none, so a
+   * chart read from GitHub would be empty (#3273).
    */
   test('The filed chart splits each minute by failing main, each scheduled agent and the author of the rest', async () => {
     const cwd = gitRepo();
@@ -77,14 +74,11 @@ describe('Issues filed by source on the analytics tab', () => {
     hour.setMinutes(0, 0, 0);
     const first = hour.getTime() - 30 * MINUTE;
     const second = first + MINUTE;
-    const issues = [
-      issue(16, second + 1000, 'thekevinbot', [], true),
-      issue(15, second + 1000, 'octocat', ['bug']),
-      issue(14, second, 'thekevinbot', []),
-      issue(13, first + 1000, 'thekevinbot', ['speed']),
-      issue(12, first, 'thekevinbot', ['red', 'claim']),
-    ];
-    const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture(issues)), GH_TOKEN: 'gho_review' });
+    issue(cwd, 15, second + 1000, 'octocat', ['bug']);
+    issue(cwd, 14, second, 'thekevinbot', []);
+    issue(cwd, 13, first + 1000, 'thekevinbot', ['speed']);
+    issue(cwd, 12, first, 'thekevinbot', ['red', 'claim']);
+    const env = startLoop(cwd, { ...process.env, ...proxyEnv('state/red'), GH_TOKEN: 'gho_review' });
     const url = await serve(cwd, env);
     const page = await browser.newPage();
     onTestFinished(() => page.close());
