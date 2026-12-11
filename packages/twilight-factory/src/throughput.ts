@@ -8,6 +8,7 @@ export interface Merge {
   pullRequest: number | null;
   issue: number | null;
   lines: number;
+  waitMinutes: number | null;
 }
 
 export interface Day {
@@ -16,11 +17,12 @@ export interface Day {
   issues: number;
   lines: number;
   medianGapMinutes: number | null;
+  medianWaitMinutes: number | null;
 }
 
 const git = async (cwd: string, args: string[]) => (await promisify(execFile)('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })).stdout;
 
-const parse = (chunk: string): Merge & { train: [string, string] | undefined } => {
+const parse = (chunk: string): Omit<Merge, 'waitMinutes'> & { head: string | undefined; train: [string, string] | undefined } => {
   const [header = '', ...rest] = chunk.trim().split('\n');
   const [sha = '', at = '', subject = '', parents = ''] = header.split('\t');
   const stat = rest.join(' ');
@@ -31,6 +33,7 @@ const parse = (chunk: string): Merge & { train: [string, string] | undefined } =
     pullRequest: Number(subject.match(/^(?:Merge|Train:|Fix train:) pull request #(?<number>\d+)/)?.groups?.number) || null,
     issue: Number(subject.match(/ from (?:\S+\/)?issue-(?<number>\d+)$/)?.groups?.number) || null,
     lines: count('insertion') + count('deletion'),
+    head: parents.split(' ')[1],
     train: isTrainBranch(subject.match(/ from \S+\/(?<branch>\S+)$/)?.groups?.branch ?? '') ? (parents.split(' ') as [string, string]) : undefined,
   };
 };
@@ -57,20 +60,37 @@ export const throughput = async (cwd: string, since: string) => {
       .map(parse);
   // A train lands its pull requests as merges on its own first-parent line; each counts, at the time the train landed (#1937).
   const landed = await read([`--since=${from}`, ...range]);
-  const merges: Merge[] = [];
+  const found: ReturnType<typeof parse>[] = [];
   for (const { train, ...merge } of landed) {
     const riders = train ? await read(['--first-parent', '--merges', `${train[0]}..${train[1]}`]) : [];
-    merges.push(...(riders.length > 0 ? riders.map(({ train: _, ...rider }) => Object.assign(rider, { at: merge.at })) : [merge]));
+    found.push(...(riders.length > 0 ? riders.map(rider => Object.assign(rider, { at: merge.at })) : [{ ...merge, train }]));
   }
+  // Git has no push times, so a pull request's last push is read as its head commit's time (#3217).
+  const heads = [...new Set(found.flatMap(({ head }) => (head ? [head] : [])))];
+  const pushed = new Map(
+    heads.length > 0
+      ? (await git(cwd, ['show', '-s', '--format=%H %cI', ...heads]))
+          .trim()
+          .split('\n')
+          .map(line => line.split(' ') as [string, string])
+      : [],
+  );
+  const merges = found.map(({ head, train: _, ...merge }): Merge => {
+    const at = head ? pushed.get(head) : undefined;
+    return Object.assign(merge, { waitMinutes: at ? Math.max(0, Math.round((Date.parse(merge.at) - Date.parse(at)) / 60_000)) : null });
+  });
   const before = (await git(cwd, ['log', '-1', '--format=%cI', `--until=${from}`, ...range])).trim();
   let previous = before ? Date.parse(before) : undefined;
-  const days = new Map<string, Day & { gaps: number[] }>();
+  const days = new Map<string, Day & { gaps: number[]; waits: number[] }>();
   for (const merge of merges) {
     const day = merge.at.slice(0, 10);
-    const entry = days.get(day) ?? { day, merges: 0, issues: 0, lines: 0, medianGapMinutes: null, gaps: [] };
+    const entry = days.get(day) ?? { day, merges: 0, issues: 0, lines: 0, medianGapMinutes: null, medianWaitMinutes: null, gaps: [], waits: [] };
     entry.merges += 1;
     entry.issues += merge.issue ? 1 : 0;
     entry.lines += merge.lines;
+    if (merge.waitMinutes !== null) {
+      entry.waits.push(merge.waitMinutes);
+    }
     const at = Date.parse(merge.at);
     if (previous !== undefined) {
       entry.gaps.push((at - previous) / 60_000);
@@ -79,7 +99,7 @@ export const throughput = async (cwd: string, since: string) => {
     days.set(day, entry);
   }
   return {
-    days: [...days.values()].map(({ gaps, ...day }): Day => Object.assign(day, { medianGapMinutes: median(gaps) })),
+    days: [...days.values()].map(({ gaps, waits, ...day }): Day => Object.assign(day, { medianGapMinutes: median(gaps), medianWaitMinutes: median(waits) })),
     merges,
   };
 };
@@ -94,13 +114,14 @@ const gap = (minutes: number | null) => {
 export const throughputTable = (days: Day[]) => {
   const most = Math.max(1, ...days.map(day => day.merges));
   const rows = [
-    ['day', 'merges', 'issues', 'lines', 'gap', ''],
+    ['day', 'merges', 'issues', 'lines', 'gap', 'wait', ''],
     ...days.map(day => [
       day.day,
       String(day.merges),
       String(day.issues),
       String(day.lines),
       gap(day.medianGapMinutes),
+      gap(day.medianWaitMinutes),
       '#'.repeat(Math.ceil((40 * day.merges) / most)),
     ]),
   ];
