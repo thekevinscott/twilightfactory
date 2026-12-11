@@ -131,20 +131,22 @@ test('Enter right after the Up that rings the status opens its menu', async ({ t
 const SETTINGS = 'auto-pickup';
 
 // Up then Enter 1 ms behind it, until either opened the menu or the settings. Claude Code reads keys that reach it in one
-// read as neither key, so a pair that opened nothing is typed again.
+// read as neither key, so a pair that left the ring on #91 is typed again. A pair that moved it is not: on a loaded
+// runner the menu can take seconds to draw, and a second Enter would close it again (#3280).
 const upThenEnter = async (term: ReturnType<typeof startClaude>) => {
   const opened = () => term.getByText('trigger plain run').cells.length > 0 || term.getByText(SETTINGS).cells.length > 0;
-  for (let tries = 0; tries < 5 && !opened(); tries += 1) {
+  const read = () => opened() || !holdsFocus(term, '#91 Open and in review')();
+  for (let tries = 0; tries < 4 && !read(); tries += 1) {
     term.write('\x1b[A');
     term.write('\r', 1);
     await vi
       .waitFor(
         () => {
-          if (!opened()) {
+          if (!read()) {
             throw new Error('not yet');
           }
         },
-        { timeout: 3000 },
+        { timeout: 10_000 },
       )
       .catch(() => undefined);
   }
@@ -169,9 +171,9 @@ test('Enter right after the Up that rings the status opens its menu on a loaded 
   term.write('\t');
   await until(holdsFocus(term, '#91 Open and in review'));
   await upThenEnter(term);
+  await expectTerminal(term.getByText('trigger plain run')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(SETTINGS)).notToBeVisible();
-  await expectTerminal(term.getByText('trigger plain run')).toBeVisible();
-}, 90_000);
+}, 120_000);
 
 /**
  * Esc on the open menu closes it and leaves the ring on the status on a starved runner. Claude Code passes a key on
