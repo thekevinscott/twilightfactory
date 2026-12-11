@@ -1,0 +1,14 @@
+target = "file"
+commit = "d6fa50e3"
+file = "packages/twilight-factory/src/tokens.ts"
+line = 1
+column = 1
+level = 2
+comment = """
+Changed: Tokens show as four counts, input, output, cache read and cache write, per day and per agent, and scheduled agents count beside issues and pull requests.
+Why: The issue asks for tokens spent, and cache reads dwarf the rest, so one summed number would mostly measure cache reads (#3213).
+Risk: The split, and finding transcripts by Claude Code's folder name for the main checkout, were picked without Kevin. Claude Code shortens very long folder names, which this does not follow, so such a checkout would show no tokens.
+Check: That these four counts are the ones you want on the charts (#3207).
+"""
+source = "issue #3213"
+created = 2026-12-11T12:19:01Z
