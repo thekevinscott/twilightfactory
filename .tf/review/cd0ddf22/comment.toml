@@ -1,0 +1,14 @@
+target = "file"
+commit = "59a5269d"
+file = "packages/twilight-factory/src/extension.ts"
+line = 33
+column = 3
+level = 2
+comment = """
+Changed: In the Pi screen, a warning tf has already shown in the chat is not shown again that session, however often it recurs.
+Why: A read failing on every tick repeated its warning until the chat outgrew the screen, and the oldest notices slid under the pane at the top, which failed main (#3201).
+Risk: A warning that clears and later comes back stays silent until tf restarts. The pane still covers the chat's oldest lines whenever the chat outgrows the screen; only the flooding is fixed.
+Check: Whether the pane covering the chat's oldest lines needs its own issue.
+"""
+source = "issue #3201"
+created = 2026-12-11T12:07:22Z
