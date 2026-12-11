@@ -207,3 +207,24 @@ export const cancelRun = async (github: Octokit, repo: string, runId: number): P
 export const dispatchWorkflow = async (github: Octokit, repo: string, workflow: string, inputs: Record<string, string>): Promise<void> => {
   await github.rest.actions.createWorkflowDispatch({ ...split(repo), workflow_id: workflow, ref: 'main', inputs });
 };
+
+// The tests runs on main that passed or failed, oldest first by when they finished: each one created since `day`, a UTC
+// instant such as `2026-12-07T05:00:00Z`, and the newest one before it, so main's state at the start is known (#3218).
+export const mainVerdicts = async (github: Octokit, repo: string, day: string): Promise<Run[]> => {
+  const list = async (created: string, page: number) =>
+    (
+      await github.rest.actions.listWorkflowRuns({ ...split(repo), workflow_id: WORKFLOW, branch: 'main', status: 'completed', created, per_page: 100, page })
+    ).data.workflow_runs.map(toRun);
+  const verdict = (run: Run) => isGreen(run) || isRed(run);
+  const since: Run[] = [];
+  for (let page = 1; ; page += 1) {
+    const listed = await list(`>=${day}`, page);
+    since.push(...listed.filter(run => run.createdAt >= day));
+    if (listed.length < 100) {
+      break;
+    }
+  }
+  const before = (await list(`<${day}`, 1)).find(run => run.createdAt < day && verdict(run));
+  const finished = (run: Run) => Date.parse(run.updatedAt ?? run.createdAt);
+  return [...(before ? [before] : []), ...since.filter(verdict)].sort((a, b) => finished(a) - finished(b));
+};
