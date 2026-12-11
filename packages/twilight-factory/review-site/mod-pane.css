@@ -379,6 +379,11 @@
     text-align: start;
   }
 
+  .status-bar .scheduled-agent .countdown {
+    flex: none;
+    align-self: center;
+  }
+
   .status-bar .scheduled-agent .next {
     color: var(--muted);
   }

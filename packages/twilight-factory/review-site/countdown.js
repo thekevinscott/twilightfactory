@@ -1,3 +1,4 @@
+import { shareLeft, timeLeft } from '../mod/hooks/countdown.ts';
 import { escapeHtml } from '/html.js';
 
 // tf's one countdown clock (#2944): a small ring that empties as the time until `ends` runs out of `totalMs`. The
@@ -7,14 +8,11 @@ export const countdown = ({ ends, totalMs, label }) =>
   '<svg viewBox="0 0 20 20" aria-hidden="true"><circle class="face" cx="10" cy="10" r="8" />' +
   '<circle class="left" cx="10" cy="10" r="8" pathLength="100" /></svg></span>';
 
-const minutes = ms => `${Math.ceil(ms / 60_000)}m`;
-
 export const tickCountdowns = (root, now = Date.now()) => {
   for (const clock of root.querySelectorAll('.countdown')) {
-    const ms = Math.max(0, Date.parse(clock.dataset.ends) - now);
-    const total = Number(clock.dataset.total);
-    clock.style.setProperty('--left', total > 0 ? Math.min(1, ms / total).toFixed(3) : '0');
-    const said = `${clock.dataset.label} ${minutes(ms)}`;
+    const { ends } = clock.dataset;
+    clock.style.setProperty('--left', shareLeft({ ends, totalMs: Number(clock.dataset.total) }, now).toFixed(3));
+    const said = `${clock.dataset.label} ${timeLeft(Date.parse(ends) - now)}`;
     clock.setAttribute('aria-label', said);
     clock.setAttribute('title', said);
   }
