@@ -1,4 +1,5 @@
 import { escapeHtml } from '/html.js';
+import { colour, filedLabel, filedSeries, localTime } from './analytics-filed.js';
 import { machinesView } from './system-machines.js';
 import { followSystem, readSystem } from './system-stream.js';
 
@@ -108,12 +109,6 @@ const chartJs = () => {
   return loaded;
 };
 
-const pad = value => String(value).padStart(2, '0');
-const localDay = at => `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
-const localTime = start => {
-  const at = new Date(start);
-  return `${localDay(at)} ${pad(at.getHours())}:${pad(at.getMinutes())}`;
-};
 const TICKS = {
   minute: at => localTime(at).slice(11),
   hour: at => localTime(at).slice(5),
@@ -145,23 +140,43 @@ const series = (events, zoom, now) => {
   return { starts, metrics: METRICS.map(([name, value, combine]) => ({ name, totals: sums(value, combine, events ?? [], starts) })) };
 };
 
-const charts = (events, zoom, now) => {
+const charts = (events, filed, zoom, now) => {
   const { starts, metrics } = series(events, zoom, now);
   const buttons = ORDER.map(name => `<button type="button" data-zoom="${name}"${name === zoom ? ' aria-pressed="true"' : ''}>${name}</button>`).join('');
   const figure = ({ name, totals }) =>
     `<figure data-metric="${name}"><figcaption>${name}</figcaption><div class="plot"><canvas role="img" aria-label="${escapeHtml(canvasLabel(name, zoom, totals, starts))}"></canvas></div></figure>`;
-  return `<div class="zoom">${buttons}</div>${metrics.map(figure).join('')}`;
+  const filedFigure = `<figure data-chart="filed"><figcaption>filed</figcaption><div class="plot"><canvas role="img" aria-label="${escapeHtml(filedLabel(zoom, filedSeries(filed ?? [], starts), starts))}"></canvas></div></figure>`;
+  return `<div class="zoom">${buttons}</div>${metrics.map(figure).join('')}${filedFigure}`;
 };
 
 const onScreen = [];
 
-// Draws each metric's bars in `view`, replacing the ones drawn before.
-const drawCharts = async (view, events, zoom, now) => {
+const bar = (Chart, canvas, labels, datasets, stacked, starts, axis) =>
+  new Chart(canvas, {
+    type: 'bar',
+    data: { labels, datasets },
+    options: {
+      animation: false,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: stacked, position: 'bottom', labels: { color: axis.ticks.color, boxWidth: 8 } },
+        tooltip: { callbacks: { title: ([item]) => localTime(starts[item.dataIndex]) } },
+      },
+      scales: {
+        x: { ...axis, stacked, ticks: { ...axis.ticks, autoSkip: true, maxRotation: 0 } },
+        y: { ...axis, stacked, beginAtZero: true },
+      },
+    },
+  });
+
+// Draws each metric's bars, and the filed chart stacked by source, in `view`, replacing the ones drawn before.
+const drawCharts = async (view, events, filed, zoom, now) => {
   const Chart = await chartJs();
   for (const chart of onScreen.splice(0)) {
     chart.destroy();
   }
   const { starts, metrics } = series(events, zoom, now);
+  const labels = starts.map(TICKS[zoom]);
   const style = getComputedStyle(view);
   const muted = style.getPropertyValue('--muted') || 'gray';
   const rule = style.getPropertyValue('--rule') || 'gray';
@@ -169,27 +184,19 @@ const drawCharts = async (view, events, zoom, now) => {
   for (const { name, totals } of metrics) {
     const canvas = view.querySelector(`figure[data-metric="${name}"] canvas`);
     if (canvas) {
-      onScreen.push(
-        new Chart(canvas, {
-          type: 'bar',
-          data: {
-            labels: starts.map(TICKS[zoom]),
-            datasets: [{ label: name, data: totals, backgroundColor: muted }],
-          },
-          options: {
-            animation: false,
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false }, tooltip: { callbacks: { title: ([item]) => localTime(starts[item.dataIndex]) } } },
-            scales: { x: { ...axis, ticks: { ...axis.ticks, autoSkip: true, maxRotation: 0 } }, y: { ...axis, beginAtZero: true } },
-          },
-        }),
-      );
+      onScreen.push(bar(Chart, canvas, labels, [{ label: name, data: totals, backgroundColor: muted }], false, starts, axis));
     }
+  }
+  const canvas = view.querySelector('figure[data-chart="filed"] canvas');
+  if (canvas) {
+    const bySource = filedSeries(filed ?? [], starts);
+    const datasets = bySource.map(({ source, totals }, index) => ({ label: source, data: totals, backgroundColor: colour(index, bySource.length) }));
+    onScreen.push(bar(Chart, canvas, labels, datasets, true, starts, axis));
   }
 };
 
-export const analyticsView = ({ throughput, events, tokens }, zoom = 'hour', now = Date.now()) =>
-  `<section class="card"><h2>throughput</h2>${charts(events, zoom, now)}${throughputTable(throughput)}</section>${tokensCard(tokens)}`;
+export const analyticsView = ({ throughput, events, filed, tokens }, zoom = 'hour', now = Date.now()) =>
+  `<section class="card"><h2>throughput</h2>${charts(events, filed, zoom, now)}${throughputTable(throughput)}</section>${tokensCard(tokens)}`;
 
 // The cards' shape until the first read answers, which can take many seconds, so the tab never reads as broken (#3326).
 const bone = kind => `<div class="bone ${kind}"></div>`;
@@ -211,7 +218,7 @@ export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
       view.innerHTML = html;
       drawn = html;
       if (body) {
-        drawCharts(view, body.events, zoom, now).catch(() => undefined);
+        drawCharts(view, body.events, body.filed, zoom, now).catch(() => undefined);
       }
     }
   };
@@ -229,7 +236,7 @@ export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
   view.addEventListener(
     'wheel',
     event => {
-      if (event.target.closest?.('figure[data-metric]')) {
+      if (event.target.closest?.('figure:is([data-metric], [data-chart])')) {
         event.preventDefault();
         zoomTo(ORDER[ORDER.indexOf(zoom) + (event.deltaY > 0 ? 1 : -1)]);
       }

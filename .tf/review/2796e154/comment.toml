@@ -1,0 +1,14 @@
+target = "file"
+commit = "73b0afaf"
+file = "packages/twilight-factory/src/review-files.ts"
+line = 184
+column = 1
+level = 2
+comment = """
+Changed: A pr card on the review site now shows its pull request from tf's local copy, rendered from markdown, and no longer asks GitHub when it opens.
+Why: The review site should make no GitHub reads (#3276, #3273).
+Risk: GitHub's own HTML signed the links of private image attachments; the stored markdown has plain links, so such an image in a private repository may not load in the browser. A pull request the copy doesn't hold yet shows no pull request section.
+Check: That images in pr card bodies still load in your repositories.
+"""
+source = "issue #3276"
+created = 2026-12-11T13:04:25Z
