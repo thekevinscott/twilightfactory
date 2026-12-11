@@ -1,0 +1,11 @@
+target = "pr"
+commit = "dae4965d"
+level = 3
+comment = """
+Changed: Nothing in the pull request. Its train failed on two specs, and I left both as they are.
+Why: The status menu spec that failed passed twice on Actions at this head (runs 48854628529 and 48855165157). The analytics filed-chart spec fails every time, but it only drives the review site, which this pull request does not touch.
+Risk: If the analytics spec also fails on main, this pull request's next train fails on it again until main's fixer lands. The status menu spec lost an Enter once under load, which this change does not explain.
+Check: That the analytics filed-chart spec fails on main by itself, and that the Enter-after-Up status menu spec stops flaking.
+"""
+source = "pr #3429"
+created = 2026-12-11T19:12:44Z

@@ -124,10 +124,9 @@ interface StartOptions {
 const LOAD_CORE = '0';
 const BURNERS = 3;
 
-// Busy loops on the core a loaded Claude Code is pinned to, stopped when the test ends. A spec adds more once Claude
-// Code is up, to starve it further than a start-up within its timeout allows (#3190).
-export const burnCore = (burners = BURNERS) => {
-  for (let burner = 0; burner < burners; burner += 1) {
+// Busy loops on the core Claude Code is pinned to, stopped when the test ends.
+const burnCore = () => {
+  for (let burner = 0; burner < BURNERS; burner += 1) {
     const child = spawn('taskset', ['-c', LOAD_CORE, process.execPath, '-e', 'for(;;){}'], { stdio: 'ignore' });
     onTestFinished(() => {
       child.kill('SIGKILL');
