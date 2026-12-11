@@ -1,0 +1,14 @@
+target = "file"
+commit = "d47fb211"
+file = "packages/twilight-factory/src/flakes.ts"
+line = 1
+column = 1
+level = 2
+comment = """
+Changed: tf throughput counts a failed train as a flake when every pull request on it later landed on main with the same head it failed at, and lists each failing test of those trains, most failures first.
+Why: The issue asks for train failures that passed again with no change to the blamed pull request (#3216).
+Risk: The rule was picked without you. A failure that a fix on main cured, not a rerun, also counts as a flake, and a failed train whose pull requests haven't landed yet counts only once they do. Grouping is per test, not per spec file.
+Check: That the counts match what you saw on last night's trains (#3182, #3184, #3190, #3191).
+"""
+source = "issue #3216"
+created = 2026-12-11T12:18:51Z
