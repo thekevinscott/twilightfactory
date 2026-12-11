@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { stubBin } from '../../../claude-code.ts';
 
 const started: ChildProcess[] = [];
@@ -17,13 +17,15 @@ afterEach(() => {
   }
 });
 
-const answered = async (ready: () => boolean, tries = 150): Promise<void> => {
-  if (tries === 0 || ready()) {
-    return;
-  }
-  await sleep(100);
-  return answered(ready, tries - 1);
-};
+const answered = (ready: () => boolean) =>
+  vi.waitFor(
+    () => {
+      if (!ready()) {
+        throw new Error("tf's loop does not answer yet");
+      }
+    },
+    { timeout: 15_000, interval: 100 },
+  );
 
 // Waits until `count` has not grown for `quiet` ms, then returns it.
 const steady = async (count: () => number, quiet = 2000): Promise<number> => {
@@ -80,11 +82,12 @@ test('tf state sends nothing to GitHub from the loop when a screen asks', async 
 
 /** The loop reads what a screen shows when a GitHub event fires, not on its refresh timer (#1391). The repository's newest comments are read only for the state, so they count its reads, from after the first polls' events settle (#1667). */
 test('the loop does not reread the state on its refresh timer', async () => {
-  const { loopLog, listed } = await loopWithScreen({ ...slow, TF_REFRESH_MS: '500' });
+  const { loopLog, listed } = await loopWithScreen({ ...slow, TF_REFRESH_MS: '100' });
   await expect.poll(listed, { timeout: 15_000 }).toEqual([91, 90]);
   const notes = () => requestLog(loopLog).filter(({ url }) => url.includes('/issues/comments?')).length;
   const before = await steady(notes);
-  await sleep(4000);
+  // The loop prints nothing per tick, so this is a span of eight refreshes.
+  await sleep(800);
   expect(notes()).toBe(before);
 }, 60_000);
 

@@ -2,7 +2,7 @@ import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import * as gh from 'twilight-gh';
-import { type Feeder, type Train, trainState } from 'twilight-train-machine';
+import { type Feeder, type Train, type TrainState, trainState } from 'twilight-train-machine';
 import { type Config, loadConfig } from './config.js';
 import {
   buildFixTrain,
@@ -20,6 +20,7 @@ import { heldBranches, heldCulprits, holdCulprit, releaseHeld } from './held-cul
 import { fetchRefs, git, hasRef, isAncestor, isFeeder, isTrain, lines, MAIN, membersOf, TRAIN, TRAIN_BRANCH, TRAIN_CHECK } from './train-refs.js';
 import { kindOf, type Origin, recordTrain } from './train-lineage.js';
 import { regularTrainPulls } from './train-suspects.js';
+import { dropTrainAsk, trainAsked } from './train-ask.js';
 
 // One tick of the train machine under merge = "train" (packages/state-machines/train/README.md).
 type GitHub = ReturnType<typeof gh.client>;
@@ -287,19 +288,37 @@ export const trainTick = async ({
   );
   const train =
     open && (await hasRef(cwd, TRAIN)) ? await trainOf({ cwd, github, repo }, open, runs.get(open.number) ?? null, conflicting.has(open.number)) : null;
-  const state = trainState({ feeders, train, runnersFull });
+  const asked = await trainAsked(cwd);
+  const state = trainState({ feeders, train, runnersFull, asked });
+  await act(context, state, { feeders, train, open, listed, runnersFull, run: open ? runs.get(open.number)?.id : undefined });
+  // An ask is kept only while the runners hold back the train it would start.
+  if (asked && !(state === 'WAIT' && trainState({ feeders, train, asked }) === 'NEXT')) {
+    await dropTrainAsk(cwd);
+  }
+};
+
+interface Read {
+  feeders: Pull[];
+  train: Train | null;
+  open: gh.OpenPull | undefined;
+  listed: gh.OpenPull[];
+  runnersFull: boolean;
+  run: number | undefined;
+}
+
+const act = async (context: Context, state: TrainState, { feeders, train, open, listed, runnersFull, run }: Read) => {
   if (state === 'BUILD') {
     const candidates = feeders.filter(f => !(f.merged || f.conflicting)).toSorted((a, b) => a.number - b.number);
-    await build({ cwd, github, repo }, candidates, open);
+    await build(context, candidates, open);
   }
   if (state === 'NEXT' && train && open) {
     await startNextTrain(context, feeders, train.riders, open.number);
   }
   if (state === 'AUTO_MERGE' && open) {
-    await gh.enableAutoMerge(github, { nodeId: open.nodeId, draft: open.draft });
+    await gh.enableAutoMerge(context.github, { nodeId: open.nodeId, draft: open.draft });
   }
   if (state === 'WAIT' && open && train?.ci === 'failure') {
-    await unloadFailedTrain(context, open, train.riders, listed, runnersFull, runs.get(open.number)?.id);
+    await unloadFailedTrain(context, open, train.riders, listed, runnersFull, run);
   }
 };
 

@@ -2,7 +2,6 @@
  * A train head gets one test run, the "Train tests" run on its pull request, and tf reads that run (#1978). Driven
  * through `tf run` against a local origin and fixture GitHub (#2370).
  */
-import { setTimeout as sleep } from 'node:timers/promises';
 import { expect, test } from 'vitest';
 import { buildBranch, feeder, fixTrains, github, pathOf, repos, runLoop, trainRun } from './train-loop.ts';
 
@@ -10,9 +9,11 @@ import { buildBranch, feeder, fixTrains, github, pathOf, repos, runLoop, trainRu
 test('Building a train dispatches no tests.yml run: its pull request runs "Train tests"', async () => {
   const { checkout, heads } = repos([12, 15]);
   const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? '')]);
-  const loop = await runLoop(checkout, fixture.dir);
+  const loop = await runLoop(checkout, fixture.dir, { refresh: 500 });
   await expect.poll(() => loop.sent().some(request => request.method === 'POST' && pathOf(request) === '/pulls'), { timeout: 30_000 }).toBe(true);
-  await sleep(3000);
+  // Two more train ticks after the one that opened the pull request, so a dispatch on its run's read would have gone out.
+  const seen = loop.ticks();
+  await expect.poll(loop.ticks, { timeout: 30_000 }).toBeGreaterThanOrEqual(seen + 2);
   expect(
     loop
       .sent()
