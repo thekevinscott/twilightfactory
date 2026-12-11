@@ -5,8 +5,7 @@
  * It reads the train runs and their failing tests from tf's local copy of every run, never from GitHub (#3335).
  */
 import { execFile, execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
@@ -127,9 +126,9 @@ const flakyRepo = () => {
   ]) {
     writeFileSync(path.join(runs, `${run.id}.json`), JSON.stringify(run));
   }
-  // GitHub answers nothing, so every count comes from tf's copy of the runs (#3335).
-  const dir = mkdtempSync(path.join(tmpdir(), 'tf-flakes-fixture-'));
-  return { cwd, env: { ...process.env, ...proxyEnv(dir), GH_TOKEN: 'gho_flakes' } };
+  // GitHub lists none of these runs, so every count comes from tf's copy of them. The loop holds the checkout's one
+  // dirsql instance, so `tf throughput` asks it (#1474, #3335).
+  return { cwd, env: startLoop(cwd, { ...process.env, ...proxyEnv('run/go-plain'), GH_TOKEN: 'gho_flakes' }) };
 };
 
 const throughput = async (cwd: string, env: NodeJS.ProcessEnv, ...args: string[]) =>
