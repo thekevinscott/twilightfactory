@@ -1,0 +1,14 @@
+target = "file"
+commit = "e125950c"
+file = "tests/specs/claude-code/tf-mod-status-menu.test.ts"
+line = 96
+column = 1
+level = 3
+comment = """
+Changed: The new spec types Up and Enter again, up to five times, when Claude Code read the pair as neither key, and fails as soon as the settings open.
+Why: Under load the two keys often reach Claude Code in one read, and Claude Code then drops both; no mod change can fix that (#2855).
+Risk: The issue blamed the mod's 50 ms key budget; the traces showed the keys skip the mod's hooks entirely. The spec still fails on main 4 runs in 4 here, but on a runner where the pair is always dropped it would pass without testing anything.
+Check: Nothing, for the record.
+"""
+source = "issue #2855"
+created = 2026-12-11T01:21:03Z

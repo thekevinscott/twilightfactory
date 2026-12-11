@@ -1,0 +1,14 @@
+target = "file"
+commit = "86976747"
+file = "packages/twilight-factory/src/review-api.ts"
+line = 128
+column = 1
+level = 2
+comment = """
+Changed: The system tab now follows the one live stream of machine states, and each of its updates carries the tab's whole view beside the machines. The tab's own second stream is gone.
+Why: #2701 asked for one stream, with what the tab needs either added to it or worked out on the page.
+Risk: I added the view to the stream rather than working lanes and run progress out from machine inputs on the page, which would have meant rebuilding the view in the browser. The stream still reads the view after every machine run while a page listens, as the old one did. The state diagrams in the issue view still read once when opened and do not follow the stream yet.
+Check: Whether you want the page to work the view out from machine states instead, and whether the state diagrams should follow the stream live.
+"""
+source = "issue #2701"
+created = 2026-12-11T06:33:21Z
