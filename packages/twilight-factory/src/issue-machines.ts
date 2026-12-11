@@ -42,7 +42,6 @@ export interface IssueMachinesOptions {
 // One machine input, fed by pushes.
 const channel = <T>() => {
   const queued: T[] = [];
-  let last: { value: T } | undefined;
   let waiting: ((result: IteratorResult<T, undefined>) => void) | undefined;
   let ended = false;
   const done = { value: undefined, done: true } as const;
@@ -70,7 +69,6 @@ const channel = <T>() => {
     },
   };
   const push = (value: T) => {
-    last = { value };
     if (!waiting) {
       queued.push(value);
       return;
@@ -79,7 +77,7 @@ const channel = <T>() => {
     waiting = undefined;
     resolve({ value, done: false });
   };
-  return { values, push, end, latest: () => last };
+  return { values, push, end };
 };
 
 type Channels = { [K in keyof IssueInput]: ReturnType<typeof channel<IssueInput[K]>> };
@@ -316,20 +314,6 @@ export const issueMachines = ({
   ];
 
   return {
-    // The issue's state with the inputs last pushed, for the review site's state diagram (#2535); undefined when untracked.
-    inspect: (number: number) => {
-      const entry = tracked.get(number);
-      if (!entry) {
-        return;
-      }
-      const inputs = Object.fromEntries(
-        Object.entries(entry.inputs).flatMap(([name, input]) => {
-          const pushed = input.latest();
-          return pushed ? [[name, pushed.value]] : [];
-        }),
-      ) as Partial<IssueInput>;
-      return { state: entry.state, inputs };
-    },
     // Its parent epic is open and labeled claim. #1130 feeds it to the issue machine.
     epicClaimed: (number: number) => {
       const parent = epicOf.get(number);
