@@ -146,7 +146,7 @@ describe('The live system tab', () => {
     const page = await browser.newPage();
     onTestFinished(() => page.close());
     const asked = reads(page);
-    await page.goto(new URL('/system/', url).href);
+    await page.goto(new URL('/trains/', url).href);
     await page.locator('section.apart li.cell[data-pull="13"]').waitFor({ timeout: WAIT_MS });
 
     proxyEnv(fixture([13, 14]), log);
@@ -168,7 +168,7 @@ describe('The live system tab', () => {
     const url = await serve(cwd, env);
     const page = await browser.newPage();
     onTestFinished(() => page.close());
-    await page.goto(new URL('/system/', url).href);
+    await page.goto(new URL('/trains/', url).href);
     await page.locator('section.apart li.cell[data-pull="13"]').waitFor({ timeout: WAIT_MS });
 
     stopLoops(realpathSync(cwd));
