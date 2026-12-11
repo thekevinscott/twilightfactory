@@ -1,3 +1,4 @@
+import type { FinishedTrainRun } from './finished-train-runs-watcher.js';
 import type { Issue, IssueComment, LabeledIssue } from './issue-watchers.js';
 import type { MainValues } from './main-watcher.js';
 import type { PullRequestRecord } from './pull-request-records.js';
@@ -60,4 +61,6 @@ export interface GHEvents {
   'train_run.activity': TrainRun;
   pull_request_record: PullRequestRecord;
   'pull_request_record.changed': PullRequestRecord;
+  train_runs: FinishedTrainRun[];
+  'train_runs.finished': FinishedTrainRun[];
 }

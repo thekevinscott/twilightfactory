@@ -1,4 +1,5 @@
 import type { Watcher } from './events.js';
+import { finishedTrainRunsWatcher } from './finished-train-runs-watcher.js';
 import { issueWatcher } from './issue-watchers.js';
 import { mainWatcher } from './main-watcher.js';
 import { runsWatcher } from './runs-watcher.js';
@@ -22,4 +23,5 @@ export const definitions: (() => Watcher)[] = [
   testRunWatcher as () => Watcher,
   trainRunWatcher as () => Watcher,
   pullRequestRecordWatcher as () => Watcher,
+  finishedTrainRunsWatcher as () => Watcher,
 ];
