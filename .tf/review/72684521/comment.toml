@@ -1,0 +1,14 @@
+target = "file"
+commit = "0ef4c8c4"
+file = "packages/twilight-factory/src/machine-views.ts"
+line = 31
+column = 1
+level = 3
+comment = """
+Changed: The review site's state diagrams now read the same record of each machine's last decision as the live system view.
+Why: Two in-memory records held the same thing (#3072).
+Risk: That record drops a pull request once it closes, and an issue's agent once the issue closes, where the old one kept them until restart. A diagram for a closed pull request now shows "no machine" instead of its last state.
+Check: That nobody needs diagrams of closed pull requests.
+"""
+source = "issue #3072"
+created = 2026-12-11T06:33:37Z
