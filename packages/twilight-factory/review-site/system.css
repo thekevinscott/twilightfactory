@@ -58,7 +58,7 @@
     overflow: hidden;
   }
 
-  /* Queued circles float in one column with no card around them (#2573), under the button that starts a train (#2732, #2872). */
+  /* Queued circles float two to a row with no card around them (#2573, #2882), under the button that starts a train (#2732, #2872). */
   .queue {
     display: flex;
     grid-area: queued;
@@ -299,9 +299,11 @@
     list-style: none;
   }
 
+  /* Two to a row, inside the queue's width (#2882). */
   .apart .riders {
-    flex-direction: column;
-    flex-wrap: nowrap;
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    gap: 0.75rem;
     padding: 0;
   }
 
