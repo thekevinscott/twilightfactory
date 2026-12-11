@@ -172,7 +172,7 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       fileIssue: async (hash: string, text: string) => (await reviewFiles()).fileReviewIssue(cwd, hash, text),
       changed: async (seen: number) => (await reviewFiles()).reviewChanges(cwd, seen),
       diff: async (hash: string) => (await reviewFiles()).reviewDiff(cwd, hash),
-      pullRequest: async (hash: string) => (await reviewFiles()).reviewPullRequest(cwd, hash, await core.heldGitHub('first')),
+      pullRequest: async (hash: string) => (await reviewFiles()).reviewPullRequest(cwd, hash),
     },
     files: async (file: string) => {
       const entry = await (await repoFiles()).repoEntry(cwd, file);
