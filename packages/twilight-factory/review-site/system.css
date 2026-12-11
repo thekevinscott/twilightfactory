@@ -361,6 +361,11 @@
     inset-inline-start: -0.2rem;
   }
 
+  .lane header .countdown {
+    flex: none;
+    align-self: center;
+  }
+
   .cell .number {
     color: rgb(255 181 71);
   }
