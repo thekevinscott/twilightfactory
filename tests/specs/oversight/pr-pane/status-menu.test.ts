@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { test, type TerminalFactory } from 'curtaincall/vitest';
 
 type Term = Awaited<ReturnType<typeof startTf>>['term'];
 
@@ -22,7 +22,7 @@ const reversed = (term: Term, text: string | RegExp) => {
 };
 
 // The fixture's last run is in progress, so tf itself dispatches nothing.
-const pane = async terminal => {
+const pane = async (terminal: TerminalFactory) => {
   const requests = await proxyRequests();
   const { term } = await startTf(terminal, {
     fixture: 'pr-pane/status-menu',

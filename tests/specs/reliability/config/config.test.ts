@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { test } from 'curtaincall/vitest';
+import { test, type TerminalFactory } from 'curtaincall/vitest';
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
@@ -23,7 +23,7 @@ const repoWith = (config?: string) => {
   return path.join(repo, 'src');
 };
 
-const shows = async (terminal, cwd: string, status: RegExp) =>
+const shows = async (terminal: TerminalFactory, cwd: string, status: RegExp) =>
   waitForStatus((await startTf(terminal, { fixture: 'state/tests-due', cwd, cols: 160, env: { GH_TOKEN: 'gho_footer' } })).term, status);
 
 /** The config file is optional. With none, tf behaves as it did before config existed. */
