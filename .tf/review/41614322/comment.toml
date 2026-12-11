@@ -5,7 +5,7 @@ line = 143
 column = 1
 level = 3
 comment = """
-Changed: An arrow key in tf's pane now moves the ring a moment after the key, from a timer, and the pane forgets a ring move that didn't land.
+Changed: When Claude Code drops the ring move an arrow key asked for, tf's pane makes it again a moment later, and it forgets a ring move that didn't land.
 Why: On a loaded machine Claude Code gave up on the key before tf answered it, dropped the ring move tf asked for, and tf went on as if the ring had moved, so the next arrows went nowhere (#2946).
 Risk: It works around how Claude Code times out a key's hook, found by reading its behaviour rather than its docs. If a later Claude Code drops timer moves too, arrows can stick again under load.
 Check: That arrows on the status row and in the list still move the ring one step per press.
