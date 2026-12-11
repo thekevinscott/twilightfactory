@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { isTrainBranch } from 'twilight-gh';
+import { inBatches } from './in-batches.js';
 import { localDay } from './local-day.js';
 import { type Spent, tokens } from './tokens.js';
 
@@ -40,13 +41,25 @@ const parse = (chunk: string): Merge & { train: [string, string] | undefined; pa
   };
 };
 
+// Issue branches by the commit at their tip, read once: a spawn per rider made a read of 200 trains take seconds (#3327).
+const issueBranches = async (cwd: string) => {
+  // biome-ignore lint/security/noSecrets: a for-each-ref format, not a secret.
+  const format = '--format=%(objectname) %(refname:lstrip=-1)';
+  const lines = (await git(cwd, ['for-each-ref', format, 'refs/heads/issue-*', 'refs/remotes/*/issue-*'])).split('\n').filter(Boolean);
+  const tips = new Map<string, string[]>();
+  for (const line of lines) {
+    const [sha = '', name = ''] = line.split(' ');
+    tips.set(sha, [...(tips.get(sha) ?? []), name]);
+  }
+  return tips;
+};
+
 // Older fix trains merged a rider as `Fix train: pull request #N`, with no branch, so its issue comes from the branch it merged (#3208).
-const riderIssue = async (cwd: string, [base, tip]: string[]) => {
+const riderIssue = async (cwd: string, tips: Map<string, string[]>, [base, tip]: string[]) => {
   if (!(base && tip)) {
     return null;
   }
-  const refs = await git(cwd, ['for-each-ref', `--points-at=${tip}`, '--format=%(refname:lstrip=-1)', 'refs/heads/issue-*', 'refs/remotes/*/issue-*']);
-  const subjects = refs.trim() ? refs : await git(cwd, ['log', '--format=%s', `${base}..${tip}`]);
+  const subjects = tips.get(tip)?.join('\n') ?? (await git(cwd, ['log', '--format=%s', `${base}..${tip}`]));
   return Number(subjects.match(/(?:^|into )issue-(?<number>\d+)$/m)?.groups?.number) || null;
 };
 
@@ -62,6 +75,9 @@ const median = (values: number[]) => {
 // Read from the merges on origin/main alone, so it needs neither GitHub nor stored state (#1646).
 export const throughput = async (cwd: string, since: string, tokensSince = since) => {
   const from = new Date(`${since}T00:00:00`).toISOString();
+  const spending = tokens(cwd, tokensSince);
+  // Read beside git; awaited below, so a failing git read must not leave this rejection unhandled.
+  spending.catch(() => undefined);
   const range = ['--first-parent', '--merges', 'origin/main'];
   // biome-ignore lint/security/noSecrets: a git log format, not a secret.
   const format = '--format=%x1e%H%x09%cI%x09%s%x09%P';
@@ -71,17 +87,17 @@ export const throughput = async (cwd: string, since: string, tokensSince = since
       .filter(chunk => chunk.trim())
       .map(parse);
   // A train lands its pull requests as merges on its own first-parent line; each counts, at the time the train landed (#1937).
-  const landed = await read([`--since=${from}`, ...range]);
-  const merges: Merge[] = [];
-  for (const { train, parents: _, ...merge } of landed) {
+  const [landed, tips] = await Promise.all([read([`--since=${from}`, ...range]), issueBranches(cwd)]);
+  const perTrain = await inBatches(landed, async ({ train, parents: _, ...merge }) => {
     const riders = train ? await read(['--first-parent', '--merges', `${train[0]}..${train[1]}`]) : [];
     const landedRiders = await Promise.all(
       riders.map(async ({ train: _train, parents, ...rider }) =>
-        Object.assign(rider, { at: merge.at, issue: rider.issue ?? (await riderIssue(cwd, parents)) }),
+        Object.assign(rider, { at: merge.at, issue: rider.issue ?? (await riderIssue(cwd, tips, parents)) }),
       ),
     );
-    merges.push(...(landedRiders.length > 0 ? landedRiders : [merge]));
-  }
+    return landedRiders.length > 0 ? landedRiders : [merge];
+  });
+  const merges: Merge[] = perTrain.flat();
   const before = (await git(cwd, ['log', '-1', '--format=%cI', `--until=${from}`, ...range])).trim();
   let previous = before ? Date.parse(before) : undefined;
   const days = new Map<string, Day & { gaps: number[] }>();
@@ -101,7 +117,7 @@ export const throughput = async (cwd: string, since: string, tokensSince = since
   return {
     days: [...days.values()].map(({ gaps, ...day }): Day => Object.assign(day, { medianGapMinutes: median(gaps) })),
     merges,
-    tokens: await tokens(cwd, tokensSince),
+    tokens: await spending,
   };
 };
 
