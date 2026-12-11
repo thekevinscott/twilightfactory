@@ -79,16 +79,7 @@ export const issueSlot = ({ changed }) => {
   };
   const pullRequestKey = () => (detail?.pullRequest ? `pull-request ${detail.pullRequest.number}` : undefined);
   const decide = machines => {
-    const before = decisions.get(`issue ${opened}`);
     decisions = new Map(machines.map(entry => [`${entry.machine} ${entry.id}`, entry]));
-    const after = decisions.get(`issue ${opened}`);
-    // The issue's read also carries the agent it entered, which the stream doesn't, so a new decision reads it again.
-    if (before && after && JSON.stringify(before) !== JSON.stringify(after)) {
-      void readMachine(opened);
-      if ('agent' in entered) {
-        void readEntered('agent');
-      }
-    }
     changed();
   };
   const follow = () => {
@@ -196,8 +187,11 @@ export const issueSlot = ({ changed }) => {
       const spawnRefused = rowsOf(issues).find(({ number }) => number === opened)?.refusal;
       const shownRefusal = refused ?? (spawnRefused ? startFailed(opened, spawnRefused.kind) : undefined);
       const pullRequest = pullRequestKey();
-      const opens =
-        pullRequest && entered['pull-request'] ? { ...entered, 'pull-request': decidedOver(entered['pull-request'], decisions.get(pullRequest)) } : entered;
+      const opens = {
+        ...entered,
+        ...(entered.agent ? { agent: decidedOver(entered.agent, decisions.get(`agent issue #${opened}`)) } : {}),
+        ...(pullRequest && entered['pull-request'] ? { 'pull-request': decidedOver(entered['pull-request'], decisions.get(pullRequest)) } : {}),
+      };
       const shownMachine = decidedOver(machine, decisions.get(`issue ${opened}`));
       put(
         `<hr class="rule" /><div class="issue-view">${viewHtml(detail, issues, live, failure, shownRefusal, shownMachine, { opened: opens, ready: changed })}</div>`,
