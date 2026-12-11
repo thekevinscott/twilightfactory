@@ -11,6 +11,7 @@ import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
 import { claudeSession, startClaude } from '../../claude-code.ts';
 import { pressUntil } from '../../press-until.ts';
+import { answerDialog } from '../../dialog-grace.ts';
 
 const COLS = 160;
 
@@ -170,24 +171,8 @@ test("Down rings a scheduled agent, and Enter on it asks to run it now; Run mark
   await pressUntil(term, '\x1b[B', ringHolds(term, /^qa\b/), { timeout: 15_000 });
   term.write('\r');
   await expectTerminal(term.getByText('Run qa now?')).toBeVisible({ timeout: 15_000 });
-  // The dialog takes no keys for a moment after it shows: Down until the ring leaves Run, then back up to it.
-  await expect
-    .poll(
-      () => {
-        // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the whole screen.
-        const moved = term._getScreenText().includes('❯ 2. Cancel');
-        if (!moved) {
-          term.write('\x1b[B');
-        }
-        return moved;
-      },
-      { interval: 200 },
-    )
-    .toBe(true);
-  await settle();
-  term.write('\x1b[A');
   await expectTerminal(term.getByText('❯ 1. Run')).toBeVisible();
-  term.write('\r');
+  await answerDialog(term);
   // A state file with no `due` counts as due, so the scheduled machine starts the run on tf's next tick.
   await expect.poll(() => JSON.parse(readFileSync(qaState, 'utf8')), { timeout: 15_000 }).toEqual({ state: 'complete', tries: 0 });
   await settle();

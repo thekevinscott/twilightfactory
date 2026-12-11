@@ -11,6 +11,7 @@ import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
 import { loopJournal, startClaude } from '../../claude-code.ts';
 import { pressUntil } from '../../press-until.ts';
+import { answerDialog } from '../../dialog-grace.ts';
 
 const COLS = 160;
 
@@ -41,11 +42,6 @@ const until = (check: () => boolean) =>
     },
     { timeout: 15_000 },
   );
-
-const settle = () =>
-  new Promise(resolve => {
-    setTimeout(resolve, 300);
-  });
 
 // origin/main holds qa, daily at 03:00 UTC, and the session's settings allow no tools, so its subagent does nothing.
 const withAgent = () => {
@@ -108,24 +104,8 @@ test('Run now on a scheduled agent whose subagent is live says it is already run
   await pressUntil(term, '\x1b[B', ringHolds(term, /^qa\b/), { timeout: 15_000 });
   term.write('\r');
   await expectTerminal(term.getByText('Run qa now?')).toBeVisible({ timeout: 15_000 });
-  // The dialog takes no keys for a moment after it shows: Down until the ring leaves Run, then back up to it.
-  await expect
-    .poll(
-      () => {
-        // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the whole screen.
-        const moved = term._getScreenText().includes('❯ 2. Cancel');
-        if (!moved) {
-          term.write('\x1b[B');
-        }
-        return moved;
-      },
-      { interval: 200 },
-    )
-    .toBe(true);
-  await settle();
-  term.write('\x1b[A');
   await expectTerminal(term.getByText('❯ 1. Run')).toBeVisible();
-  term.write('\r');
+  await answerDialog(term);
   await expectTerminal(term.getByText('tf: qa is already running')).toBeVisible({ timeout: 15_000 });
   expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toEqual(complete);
 }, 90_000);
