@@ -176,8 +176,8 @@ for (const file of process.argv.slice(1)) {
   }
 }"'''
 
-# A copy of every pull request in the repository, .twilightfactory/pull-requests/<number>.json (#2694). No machine
-# reads it; the review site's pr card does, for its title, body and url (#3276), and its system tab, for the open ones (#3390).
+# A copy of every pull request in the repository, .twilightfactory/pull-requests/<number>.json (#2694). The review
+# site's pr card reads it for its title, body and url (#3276), its system tab for the open ones (#3390), and the pull request tick for which ones closed (#3388).
 # `head` and `head_sha` join with runs by branch and commit; `state` is open, closed or merged. `draft` is 1 for a draft;
 # `mergeable` is mergeable, conflicting or unknown, as GitHub last computed it when the copy was read.
 [[table]]
