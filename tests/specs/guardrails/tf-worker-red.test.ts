@@ -89,3 +89,27 @@ test.each([
   expect(run(dir, command).status).toBe(2);
   expect(run(dir, command.replace(/"$/, '" -m "Red: bar.test.ts: expected 1 to be 2"')).status).toBe(0);
 });
+
+/**
+ * A commit that concludes a merge of `main` stages the specs `main` brought in, which the agent never wrote, so the guard lets it
+ * through without `Red:` (#2929).
+ */
+test('The guard lets a merge commit that brings in specs from main through', () => {
+  const dir = repo('README.md');
+  const g = (...args: string[]) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir });
+  g('commit', '-qm', 'base');
+  g('branch', '-qM', 'main');
+  g('branch', '-q', 'work');
+  mkdirSync(join(dir, spec, '..'), { recursive: true });
+  writeFileSync(join(dir, spec), 'x\n');
+  writeFileSync(join(dir, 'README.md'), 'main\n');
+  g('add', '-A');
+  g('commit', '-qm', 'main');
+  g('checkout', '-q', 'work');
+  writeFileSync(join(dir, 'README.md'), 'work\n');
+  g('commit', '-qam', 'work');
+  g('merge', '-q', 'main');
+  writeFileSync(join(dir, 'README.md'), 'both\n');
+  g('add', 'README.md');
+  expect(run(dir, 'git commit -m "Merge main into work"').status).toBe(0);
+});
