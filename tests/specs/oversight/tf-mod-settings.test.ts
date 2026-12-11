@@ -60,6 +60,7 @@ const withSettings = (settings?: Record<string, unknown>) => {
 // Up from the first issue to the status, then right past review and release to the settings button.
 const openSettings = async (term: Term) => {
   await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
   await until(ringHolds(term, /#91 /));

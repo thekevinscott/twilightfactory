@@ -48,7 +48,9 @@ test('The review site cuts a release from the mod pane status row once confirmed
     posts.push({ method: route.request().method(), url: route.request().url() });
     held.push(route);
   });
-  onTestFinished(() => Promise.all(held.map(route => route.abort().catch(() => undefined))));
+  onTestFinished(async () => {
+    await Promise.all(held.map(route => route.abort().catch(() => undefined)));
+  });
   const asked: string[] = [];
   page.on('dialog', dialog => {
     asked.push(dialog.message());

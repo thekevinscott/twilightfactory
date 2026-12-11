@@ -1,0 +1,14 @@
+target = "file"
+commit = "c68316f85"
+file = "packages/twilight-factory/src/review-server.ts"
+line = 197
+column = 1
+level = 3
+comment = """
+Changed: Nothing in tf. The start-train spec now opens the review site only once tf's loop answers, so its clicks are not turned away.
+Why: On a busy CI box the review server started before the loop and printed its address without the loop's key; the page's "Start a train now" then got 403 and no train started (#3140).
+Risk: The same gap exists for you. Open the review site from an address printed while the loop was still starting and every write from it is refused until you open a fresh address.
+Check: Whether `tf review-server` should wait for a starting loop's key instead of printing a keyless address.
+"""
+source = "issue #3140"
+created = 2026-12-11T09:59:04Z

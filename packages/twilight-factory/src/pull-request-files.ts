@@ -5,7 +5,7 @@ import { SETTINGS_DIR } from './dirsql.js';
 
 // A copy of GitHub's pull requests for dirsql to index (#2694). No machine reads it, so a lost or stale file changes
 // nothing.
-const PULL_REQUESTS_DIR = path.join(SETTINGS_DIR, 'pull-requests');
+export const PULL_REQUESTS_DIR = path.join(SETTINGS_DIR, 'pull-requests');
 
 const FILE = /^\d+\.json$/;
 
