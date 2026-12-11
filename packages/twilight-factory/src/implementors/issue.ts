@@ -171,9 +171,17 @@ export const issueAgent = (context: IssueAgentContext): AgentTarget => {
     launch: context.launch,
     held: context.held,
     deliver: deliver(context, branch),
+    // Asked on every tick of an issue waiting on its pull request, so the open list answers first. A rejected pull
+    // request is closed, so only a branch with none open reads its own list (#2956).
     delivered: async dir => {
+      if (!(await pushed(dir, branch))) {
+        return false;
+      }
+      if ((await gh.openBranchPullRequests(context.github, context.repo, branch)).length > 0) {
+        return true;
+      }
       const pulls = await branchPullRequests(context, branch);
-      return !(await rejected(dir, pulls)) && (await pushed(dir, branch)) && pulls.some(isOpen);
+      return !(await rejected(dir, pulls)) && pulls.some(isOpen);
     },
     keepStateFile: true,
     restarts: true,

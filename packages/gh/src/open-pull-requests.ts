@@ -25,6 +25,16 @@ export const branchPullRequests = async (github: Octokit, repo: string, branch: 
     .toSorted((a, b) => b.number - a.number);
 };
 
+// The open pull requests on the branch, from the open list: its URL is the hub's, so they share one ETag and a check
+// per issue costs nothing while the list stands still (#2956).
+export const openBranchPullRequests = async (github: Octokit, repo: string, branch: string): Promise<number[]> => {
+  const { owner } = split(repo);
+  const { data } = await github.rest.pulls.list({ ...split(repo), state: 'open', per_page: 100 });
+  // A fork's branch of the same name is not this one; its label names the fork's owner.
+  const label = (pr: (typeof data)[number]) => (pr.head as { label?: string }).label ?? `${owner}:${pr.head.ref}`;
+  return data.filter(pr => pr.head.ref === branch && label(pr) === `${owner}:${branch}`).map(pr => pr.number);
+};
+
 export interface OpenPullRequest {
   number: number;
   draft: boolean;

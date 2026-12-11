@@ -2,20 +2,25 @@ import { escapeHtml, morph } from '/html.js';
 import { runCountdowns, tickCountdowns } from './countdown.js';
 import { mountPicking } from './system-drag.js';
 import { empty } from './system-html.js';
-import { cells, issueCell, lane, WAITING } from './system-lanes.js';
+import { cells, issueCell, ridersOf, WAITING } from './system-lanes.js';
 import { machinesView } from './system-machines.js';
 import { mainCard } from './system-main.js';
 import { animate, snapshot, still } from './system-motion.js';
 import { followSystem, readSystem } from './system-stream.js';
+import { trainsOf } from './system-trains.js';
 
 const NO_TRAIN = 'No train is open.';
 
-// The HTML never carries a reader's opened lineage, so morph alone would close it.
+// The HTML never carries a reader's opened lineage, so morph alone would close it. A split's family card has one too.
+const CARDS = '.lane, .family';
+const cardKey = card => `${card.className} ${card.dataset.branch ?? ''} ${card.dataset.pull}`;
 const morphKeepingLineages = (board, html) => {
-  const opened = [...board.querySelectorAll('.lane:has(> details.lineage[open])')].map(each => each.dataset.branch);
+  const opened = new Set([...board.querySelectorAll(CARDS)].filter(card => card.querySelector(':scope > details.lineage[open]')).map(cardKey));
   morph(board, html);
-  for (const branch of opened) {
-    board.querySelector(`.lane[data-branch="${CSS.escape(branch)}"] > details.lineage`)?.setAttribute('open', '');
+  for (const card of board.querySelectorAll(CARDS)) {
+    if (opened.has(cardKey(card))) {
+      card.querySelector(':scope > details.lineage')?.setAttribute('open', '');
+    }
   }
 };
 
@@ -40,7 +45,7 @@ const startTrain = (apart, { asked = false, runnersFull = false } = {}) => {
 // Columns are placed by the stylesheet: working, queued, trains, main left to right (#2210, #2568).
 // The machines' diagrams sit below the lanes and scroll with them (#2534).
 export const systemView = ({ lanes, apart, working = [], nextTrain, main, breaks, machines, counts }, ready = () => undefined) => {
-  const trains = (lanes.length > 0 ? lanes.map(lane).join('') : empty(NO_TRAIN)) + machinesView({ machines, counts }, ready);
+  const trains = (lanes.length > 0 ? trainsOf(lanes, ridersOf) : empty(NO_TRAIN)) + machinesView({ machines, counts }, ready);
   const queue = apart.length > 0 ? `<section class="apart" aria-label="Queued">${startTrain(apart, nextTrain)}${cells(apart)}</section>` : '';
   const shown = [`<div class="trains">${trains}</div>`, `<div class="queue">${queue}</div>`];
   if (working.length > 0) {
