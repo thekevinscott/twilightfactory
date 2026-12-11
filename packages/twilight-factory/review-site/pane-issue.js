@@ -8,20 +8,26 @@ const READ_FAILED = 'tf crashed';
 // The mod's toast for a refused agent, with its fixed label for the kind; crashed when the loop names none (#835).
 const startFailed = (number, kind) => `tf: no agent on #${number}: ${Object.hasOwn(FAILED, kind) ? FAILED[kind] : FAILED.crashed}`;
 
+// A browser shuts an EventSource for good on the 503 the review server answers while tf's loop restarts (#2265).
+const RETRY_MS = 3000;
+
+// A machine's last decision on the loop's stream wins over the read that drew its diagram (#3074).
+const decidedOver = (view, entry) => (view && entry ? { ...view, state: entry.state, inputs: entry.input } : view);
+
 const rowsOf = issues => issues.flatMap(issue => [issue, ...rowsOf(issue.subIssues ?? [])]);
 
 const empty = text => `<p class="empty">${escapeHtml(text)}</p>`;
 
 const refusal = text => `<p class="start-failure">${escapeHtml(text)}</p>`;
 
-const viewHtml = (detail, issues, live, failure, refused, machine) => {
+const viewHtml = (detail, issues, live, failure, refused, machine, machines) => {
   if (failure) {
     return empty(failure);
   }
   if (!detail) {
     return empty(LOADING);
   }
-  const view = issueView(detail, issues, live, machine);
+  const view = issueView(detail, issues, live, machine, machines);
   return refused ? view.replace('</nav>', `</nav>${refusal(refused)}`) : view;
 };
 
@@ -39,29 +45,96 @@ export const issueSlot = ({ changed }) => {
   let opened;
   let detail;
   let machine;
+  // The machines the issue entered that a click opened, by kind (#2705).
+  let entered = {};
   let failure;
   let refused;
   let asked;
+  // Each machine's last decision from `/api/machines`, by kind and id; the diagrams follow it with no poll (#3074).
+  let decisions = new Map();
+  let stream;
   const read = async number => {
-    // A loop that runs no machine for the issue answers none, and the view goes without its diagram.
-    const [answer, held] = await Promise.all([
-      fetch(`/api/issue?number=${number}`)
-        .then(answered)
-        .then(
-          body => ({ body }),
-          () => ({ failed: READ_FAILED }),
-        ),
-      fetch(`/api/machine?number=${number}`)
-        .then(answered)
-        .catch(() => undefined),
-    ]);
+    const answer = await fetch(`/api/issue?number=${number}`)
+      .then(answered)
+      .then(
+        body => ({ body }),
+        () => ({ failed: READ_FAILED }),
+      );
     if (opened !== number) {
       return;
     }
     detail = answer.body ?? detail;
-    machine = held ?? machine;
     failure = answer.body ? undefined : answer.failed;
     changed();
+  };
+  // A loop that runs no machine for the issue answers none, and the view goes without its diagram.
+  const readMachine = async number => {
+    const held = await fetch(`/api/machine?number=${number}`)
+      .then(answered)
+      .catch(() => undefined);
+    if (opened === number && held) {
+      machine = held;
+      changed();
+    }
+  };
+  const pullRequestKey = () => (detail?.pullRequest ? `pull-request ${detail.pullRequest.number}` : undefined);
+  const decide = machines => {
+    decisions = new Map(machines.map(entry => [`${entry.machine} ${entry.id}`, entry]));
+    changed();
+  };
+  const follow = () => {
+    if (stream || opened === undefined) {
+      return;
+    }
+    const source = new EventSource('/api/machines');
+    stream = source;
+    source.addEventListener('message', event => {
+      if (stream === source) {
+        decide(JSON.parse(event.data).machines ?? []);
+      }
+    });
+    source.addEventListener('error', () => {
+      if (source.readyState === EventSource.CLOSED && stream === source) {
+        stream = undefined;
+        setTimeout(follow, RETRY_MS);
+      }
+    });
+  };
+  const unfollow = () => {
+    stream?.close();
+    stream = undefined;
+    decisions = new Map();
+  };
+  // The loop's read of a machine the issue entered: its pull request's, or its agent's.
+  const enteredQuery = kind => {
+    if (kind === 'agent') {
+      return { kind, of: 'issue', number: String(opened) };
+    }
+    return detail?.pullRequest ? { kind, number: String(detail.pullRequest.number) } : undefined;
+  };
+  const readEntered = async kind => {
+    const query = enteredQuery(kind);
+    if (!query) {
+      return;
+    }
+    const number = opened;
+    const held = await fetch(`/api/machine?${new URLSearchParams(query)}`)
+      .then(answered)
+      .catch(() => undefined);
+    if (opened === number && kind in entered && held) {
+      entered = { ...entered, [kind]: held };
+      changed();
+    }
+  };
+  const toggleEntered = kind => {
+    if (kind in entered) {
+      const { [kind]: _, ...rest } = entered;
+      entered = rest;
+      changed();
+      return;
+    }
+    entered = { ...entered, [kind]: undefined };
+    void readEntered(kind);
   };
   const start = async number => {
     asked = 'starting agent…';
@@ -88,22 +161,41 @@ export const issueSlot = ({ changed }) => {
       opened = number;
       detail = undefined;
       machine = undefined;
+      entered = {};
       failure = undefined;
       refused = undefined;
       asked = undefined;
+      unfollow();
       changed();
       void read(number);
+      void readMachine(number);
+      follow();
     },
     shut: () => {
       opened = undefined;
+      unfollow();
       changed();
     },
-    refresh: () => (opened === undefined ? undefined : read(opened)),
+    refresh: () => {
+      if (opened === undefined) {
+        return;
+      }
+      return read(opened);
+    },
     paint: (put, list, issues, live) => {
       // The mod's spawn runs after the loop accepts a start, so its refusal arrives later, on the issue's row (#2395).
       const spawnRefused = rowsOf(issues).find(({ number }) => number === opened)?.refusal;
       const shownRefusal = refused ?? (spawnRefused ? startFailed(opened, spawnRefused.kind) : undefined);
-      put(`<hr class="rule" /><div class="issue-view">${viewHtml(detail, issues, live, failure, shownRefusal, machine)}</div>`);
+      const pullRequest = pullRequestKey();
+      const opens = {
+        ...entered,
+        ...(entered.agent ? { agent: decidedOver(entered.agent, decisions.get(`agent issue #${opened}`)) } : {}),
+        ...(pullRequest && entered['pull-request'] ? { 'pull-request': decidedOver(entered['pull-request'], decisions.get(pullRequest)) } : {}),
+      };
+      const shownMachine = decidedOver(machine, decisions.get(`issue ${opened}`));
+      put(
+        `<hr class="rule" /><div class="issue-view">${viewHtml(detail, issues, live, failure, shownRefusal, shownMachine, { opened: opens, ready: changed })}</div>`,
+      );
       const button = list.querySelector('[data-start]');
       if (button && asked && button.textContent !== asked) {
         button.disabled = true;
@@ -117,6 +209,11 @@ export const issueSlot = ({ changed }) => {
       }
       if (target.closest('[data-back]')) {
         shut();
+        return true;
+      }
+      const machineButton = target.closest('[data-open-machine]');
+      if (machineButton) {
+        toggleEntered(machineButton.dataset.openMachine);
         return true;
       }
       if (target.closest('[data-start]')) {

@@ -1,0 +1,14 @@
+target = "file"
+commit = "1241677c"
+file = "tests/specs/test-runs/test-command.test.ts"
+line = 41
+column = 1
+level = 2
+comment = """
+Changed: The two `tf test` specs now list their finished run in the repository's runs list instead of pr-tests.yml's.
+Why: That is the list tf reads for `tf test` now (#2932). Their assertions are unchanged.
+Risk: It changes existing specs to fit an issue.
+Check: nothing, for the record.
+"""
+source = "issue #2932"
+created = 2026-12-11T03:01:05Z

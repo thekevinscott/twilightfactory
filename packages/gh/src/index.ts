@@ -174,6 +174,8 @@ export {
   runKind,
   tested,
   isTrainBranch,
+  isLowPriority,
+  LOW_PRIORITY,
   waitingForRunner,
   WORKFLOW,
 } from './runs.js';
@@ -189,6 +191,7 @@ export * from './releases.js';
 export * from './jobs.js';
 export * from './test-run-watcher.js';
 export * from './train-run-watcher.js';
+export * from './finished-train-runs-watcher.js';
 export * from './fix-pull-requests.js';
 export * from './open-pull-requests.js';
 export * from './statuses.js';
@@ -197,6 +200,7 @@ export * from './agent.js';
 export * from './epics.js';
 export * from './issues.js';
 export * from './issue-lists.js';
+export * from './issue-history.js';
 export * from './issue-blockers.js';
 export * from './fix.js';
 export * from './flake.js';
@@ -212,4 +216,6 @@ export type { Issue, IssueComment, LabeledIssue } from './issue-watchers.js';
 export type { PullRequestHead } from './pull-request-head-watchers.js';
 export type { SubIssueChange } from './sub-issues.js';
 export * from './train-rules.js';
-export { type ActionsRun, CI_WORKFLOWS, type CiActivity, type RunsValues } from './runs-watcher.js';
+export * from './run-history.js';
+export type { PullRequestRecord, PullRequestRecordComment } from './pull-request-records.js';
+export { type ActionsRun, CI_WORKFLOWS, type CiActivity, type LowPriorityRun, type RunsValues } from './runs-watcher.js';

@@ -1,0 +1,11 @@
+target = "pr"
+commit = "53ddfc55b"
+level = 3
+comment = """
+Changed: The four review-site budget tests now let the system pick the review server's port, and show the server's error output when it fails to start.
+Why: main failed at 53ddfc5 (#2797) when the first-paint test's server exited before printing a URL. The test picked a random port from 45000 to 49999, which sits in Linux's range for outgoing connections, so a busy runner can already hold it (the same cause as #2442).
+Risk: The cause is inferred: the run kept no server output, and the test passes locally. About fifteen specs under tests/specs still pick a port the same way and can flake the same way; they were left alone to keep this to the failing run.
+Check: That no budget test fails again with "review-server exited"; if one does, its message now carries the reason.
+"""
+source = "issue #2797"
+created = 2026-12-10T23:01:23Z

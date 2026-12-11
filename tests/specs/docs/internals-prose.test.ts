@@ -4,15 +4,12 @@
  * Builds the docs site against a fixture tree of specs and package tests, then reads the built pages, so the prose
  * a reader sees is the prose written beside the test.
  */
-import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
+import { buildDocs } from '../../docs-build.ts';
 
-const root = fileURLToPath(new URL('../../../', import.meta.url));
-const docs = path.join(root, 'packages/docs');
 const github = 'https://github.com/thekevinscott/twilightfactory';
 
 const write = (base: string, files: Record<string, string>): void => {
@@ -50,11 +47,7 @@ test('spins once', () => {});
 `,
   });
   const out = mkdtempSync(path.join(tmpdir(), 'tf-docs-prose-'));
-  execFileSync(path.join(docs, 'node_modules/.bin/vitepress'), ['build', '--outDir', out], {
-    cwd: docs,
-    stdio: 'pipe',
-    env: { ...process.env, TF_DOCS_TESTS: tests, TF_DOCS_PACKAGES: packages },
-  });
+  buildDocs(out, { TF_DOCS_TESTS: tests, TF_DOCS_PACKAGES: packages });
 
   const spec = readFileSync(path.join(out, 'internals', 'gate', 'main.html'), 'utf8');
   const order = [

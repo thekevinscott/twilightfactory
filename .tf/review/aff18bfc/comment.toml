@@ -1,0 +1,11 @@
+target = "pr"
+commit = "2e6c723b2"
+level = 4
+comment = """
+Changed: This pull request now changes no code. Its port fix for the copy-link spec is the same one main got from #2511's shared helper, so the merge took main's version.
+Why: Main landed d5df3bcdb, which starts every review spec, the copy-link spec included, on a free port.
+Risk: None beyond the two flags already on this branch; it now carries only those notes.
+Check: Nothing, for the record.
+"""
+source = "pr #3065"
+created = 2026-12-11T09:02:46Z

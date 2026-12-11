@@ -79,6 +79,9 @@ const mayWrite = async (repo: string, req: IncomingMessage) => {
   return key !== undefined && cookies(req.headers.cookie).some(value => sameKey(value, key));
 };
 
+// The review view's link wraps in its column, so a click on it opens the plain address with no key (#2736).
+const NO_KEY = "press copy link in tf's review view in Claude Code, then open the link it copies";
+
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 // The snapshot with the warnings only its answer knows ahead of the ones it was built with.
@@ -201,10 +204,22 @@ const addDispatch = (postsAt: Map<string, (url: URL) => Promise<object>>, dispat
   }
 };
 
+// The review site's system tab (#1926) and analytics tab (#2866).
+const addTabs = (readsAt: Map<string, (url: URL) => Promise<object>>, reads?: LoopReads) => {
+  for (const [at, read] of [
+    ['/system', reads?.system],
+    ['/analytics', reads?.analytics],
+  ] as const) {
+    if (read) {
+      readsAt.set(at, read);
+    }
+  }
+};
+
 // The review site's state diagram reads one issue's machine (#2535).
 const addMachine = (readsAt: Map<string, (url: URL) => Promise<object>>, machine: LoopReads['machine']) => {
   if (machine) {
-    readsAt.set('/machine', url => machine(Number(url.searchParams.get('number'))));
+    readsAt.set('/machine', url => machine(url.searchParams));
   }
 };
 
@@ -283,10 +298,7 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
     readsAt.set('/reviews', reviews.list);
     readsAt.set('/reviews/changed', async url => ({ count: await reviews.changed(Number(url.searchParams.get('seen') ?? -1)) }));
   }
-  const system = reads?.system;
-  if (system) {
-    readsAt.set('/system', system);
-  }
+  addTabs(readsAt, reads);
   const answerState = readsAt.get('/state');
   if (answerState) {
     readsAt.set('/pane', paneRead(answerState, settings?.list, agents, reads?.live));
@@ -339,7 +351,7 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
         );
       }
       if (!fromSocket && req.method !== 'GET' && !(await mayWrite(repo, req))) {
-        return reply(403, { error: 'open the review site from the URL tf prints to act on it' });
+        return reply(403, { error: NO_KEY });
       }
       return handler(req, res);
     };

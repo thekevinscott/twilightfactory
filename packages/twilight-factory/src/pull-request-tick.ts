@@ -4,6 +4,7 @@ import * as gh from 'twilight-gh';
 import { type PullRequestInput, type PullRequestState, pullRequestState } from 'twilight-pull-request-machine';
 import { type AgentRequests, requestAgent } from './agent-requests.js';
 import { agentWorktree } from './agent-worktree.js';
+import { decided, forgetAll } from './machine-states.js';
 import { watchEnd } from './agent-end-watches.js';
 import { stopClosedAgents } from './closed-pull-requests.js';
 import { type Action, type GitHub, nothing } from './implementors/action.js';
@@ -179,6 +180,7 @@ export const tickPullRequest = async (given: PullRequestTick, pr: OpenPullReques
   const { github, repo } = tick;
   const input = await pullRequestInput(tick, pr, isConflicted, isStuck);
   const state = pullRequestState(input);
+  decided('pull-request', pr.number, state, input);
   await pullRequestImplementor({ github, repo, pr, agent: agentOf(tick, pr, input) })[state]();
   await watchEnd(tick.cwd, tick.onAgentEnd, pr);
   return state;
@@ -225,6 +227,9 @@ export const tickPullRequests = async (given: PullRequestTick, onError: (number:
   const stuckOne = (number: number) => async () =>
     (await states()).blocked.has(number) && (await details()).some(detail => detail.number === number && gh.isStuck(detail));
   const ticked: [number, PullRequestState][] = [];
+  const openIds = new Set(open.map(({ number }) => String(number)));
+  forgetAll('pull-request', id => openIds.has(id));
+  forgetAll('agent', id => !id.startsWith('pr #') || openIds.has(id.slice('pr #'.length)));
   await stopClosedAgents(
     tick,
     open.map(({ head }) => head),

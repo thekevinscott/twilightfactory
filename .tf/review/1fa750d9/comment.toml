@@ -1,0 +1,11 @@
+target = "pr"
+commit = "437b09bd"
+level = 2
+comment = """
+Changed: Nothing beyond `tf test`; this records what the token was spent on the night it ran out.
+Why: #2932 asked to count calls per caller. tf's own call log for 01:02-02:01Z showed the loop spending about 3,600 to 8,800 core calls an hour, most of them pull request reads (about 30 to 50 a minute), then issue reads. Run reads, which include every `tf test` wait, were about 8 to 14 a minute.
+Risk: This PR cuts the `tf test` share, which the issue named, but the loop's pull request reads are the bigger spender and are not touched here. Each loop restart on a merge also starts with no cached answers, so it pays full price for its first reads.
+Check: Whether to file an issue to find which pull request reads cost the most; the call log counts by kind, not by caller, so it can't say yet.
+"""
+source = "issue #2932"
+created = 2026-12-11T03:01:05Z

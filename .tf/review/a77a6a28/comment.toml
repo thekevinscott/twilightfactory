@@ -1,0 +1,14 @@
+target = "file"
+commit = "d9b781be8"
+file = "packages/twilight-factory/src/train.ts"
+line = 422
+column = 1
+level = 2
+comment = """
+Changed: A red issue fixer's own train is recorded in the lineage files as a fork, the same as a train you fork by hand.
+Why: Main gained fixer trains (#2465) while this pull request added lineage (#2720), and the merge needed one kind for them.
+Risk: A guess made without you. The system tab will say "fork" for a fixer's train, with nothing to tell it apart from your manual forks.
+Check: Whether fixer trains should get a kind of their own in the lineage.
+"""
+source = "pr #2738"
+created = 2026-12-11T05:37:35Z

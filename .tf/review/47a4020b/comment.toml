@@ -1,0 +1,14 @@
+target = "file"
+commit = "a5a1b188"
+file = "packages/twilight-factory/review-site/pane-board.js"
+line = 66
+column = 1
+level = 2
+comment = """
+Changed: The mod tab's board now shows its cards at once. A pull request riding a train sits under "Pull request open" for a moment, until the loop says which ones ride a train, then moves to "Riding a train".
+Why: The board sat on "loading…" until that slow read ended, while the table shows at once (#2874).
+Risk: #2689 chose to wait so no card ever showed in the wrong column. This drops that choice without asking you.
+Check: That the brief jump of a card into the train column doesn't bother you.
+"""
+source = "issue #2874"
+created = 2026-12-11T01:27:36Z
