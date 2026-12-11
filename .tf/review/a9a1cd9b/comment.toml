@@ -1,0 +1,14 @@
+target = "file"
+commit = "5ab1b5ce"
+file = "packages/twilight-factory/src/review-server.ts"
+line = 237
+column = 7
+level = 2
+comment = """
+Changed: This pull request no longer gives each checkout its own folder of prebuilt libraries. It keeps main's one folder per NODE_ENV and only adds building the page's libraries before the URL prints.
+Why: Main fixed the same swap with a folder per NODE_ENV (#3454) while this pull request was open, and the merge kept both settings, which failed the train's typecheck (#3558).
+Risk: It assumes main's folder per NODE_ENV covers cold servers of one setting starting together, the case #3558 saw. If it doesn't, pane-blocked-nesting can still time out on a loaded runner.
+Check: That pane-blocked-nesting stops timing out on trains.
+"""
+source = "pr #3559"
+created = 2026-12-11T23:10:00Z
