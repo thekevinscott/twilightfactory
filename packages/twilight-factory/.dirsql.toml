@@ -115,6 +115,7 @@ for (const file of process.argv.slice(1)) {
 
 # Each train build tf pushed, .twilightfactory/trains/<sha>.json, written once (#2720). No machine reads it: only the
 # system tab, for each train's lineage. A culprit hold reuses its failed head, so rows key on sha and branch.
+# `reconstructed` is 1 for a build tf didn't record, rebuilt later from its synced runs and git (#2739).
 [[table]]
 name = "trains"
 ddl = "CREATE TABLE trains (sha TEXT, branch TEXT, pull_request INTEGER, kind TEXT, trigger TEXT, parent_sha TEXT, parent_run INTEGER, parent_pull_request INTEGER, beside INTEGER, base TEXT, built_at TEXT, reconstructed INTEGER, PRIMARY KEY (sha, branch))"
