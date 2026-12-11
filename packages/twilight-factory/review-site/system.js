@@ -80,7 +80,7 @@ const startTrain = (apart, { asked = false, runnersFull = false } = {}) => {
 };
 
 // Columns are placed by the stylesheet: working, queued, trains, main left to right (#2210, #2568).
-export const systemView = ({ lanes, apart, working = [], nextTrain, main, throughput, breaks }) => {
+export const systemView = ({ lanes, apart, working = [], nextTrain, main, breaks }) => {
   const trains = lanes.length > 0 ? lanes.map(lane).join('') : empty(NO_TRAIN);
   const queue = [startTrain(apart, nextTrain)];
   if (apart.length > 0) {
@@ -90,7 +90,7 @@ export const systemView = ({ lanes, apart, working = [], nextTrain, main, throug
   if (working.length > 0) {
     shown.push(`<section class="working"><ul class="riders">${working.map(issueCell).join('')}</ul></section>`);
   }
-  shown.push(mainCard(main, throughput, breaks));
+  shown.push(mainCard(main, breaks));
   return shown.join('');
 };
 
