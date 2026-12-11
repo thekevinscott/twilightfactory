@@ -7,7 +7,7 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import path from 'node:path';
-import { type Browser, chromium } from 'playwright-core';
+import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 import { bodyOf, buildBranch, contains, feeder, github, listed, pathOf, repos, runLoop, type Sent, trainRun } from '../../merging/train/train-loop.ts';
 
@@ -41,6 +41,40 @@ const serve = (cwd: string, env: Record<string, string | undefined>) => {
 // The head and title of each pull request tf opened.
 const opened = (sent: Sent[]) =>
   sent.flatMap(request => (request.method === 'POST' && pathOf(request) === '/pulls' ? [[bodyOf(request).head, bodyOf(request).title]] : []));
+
+// The pointer events the page saw, from the press on.
+const WATCH_POINTER = `(() => {
+  globalThis.pointerSeen = [];
+  for (const type of ['pointerdown', 'pointerup', 'click']) {
+    document.addEventListener(type, event => globalThis.pointerSeen.push(type + ' ' + event.target.tagName.toLowerCase() + '.' + event.target.className), true);
+  }
+})()`;
+
+// Where a click that started no train was lost: on the page, on the way to the loop, or in the loop (#3104). The spec
+// failed only in full-suite runs, whose log held nothing past its assertion.
+const noTrain = async (page: Page, loop: Awaited<ReturnType<typeof runLoop>>, asks: string[], boxes: string[]) => {
+  const pointer = await page.evaluate('globalThis.pointerSeen').catch(() => []);
+  const ask = page.locator('.ask-train');
+  const button = await Promise.all([ask.textContent({ timeout: 1000 }), ask.getByRole('button').isDisabled({ timeout: 1000 })]).then(
+    ([text, disabled]) => `${text}${disabled ? ' (disabled)' : ''}`,
+    () => '(none)',
+  );
+  const read = (request: Sent) =>
+    request.method === 'GET' ||
+    (pathOf(request) === '/graphql' &&
+      !String(bodyOf(request).query ?? '')
+        .trimStart()
+        .startsWith('mutation'));
+  const writes = loop.sent().flatMap(request => (read(request) ? [] : [`${request.method} ${pathOf(request)}`]));
+  return [
+    `button box at press, at release: ${boxes.join(' | ')}`,
+    `pointer events: ${(pointer as string[]).join(', ') || 'none'}`,
+    `start-train answers: ${asks.join(', ') || 'none'}`,
+    `button now: ${button}`,
+    `GitHub writes: ${writes.join(', ') || 'none'}`,
+    `loop output, last lines:\n${loop.output().slice(-4000)}`,
+  ].join('\n');
+};
 
 /** Kevin, #2732: "We need a manual way to launch a new train." */
 describe('The system tab under merge = train', () => {
@@ -77,7 +111,8 @@ describe('The system tab under merge = train', () => {
   /**
    * A click is a press and a release. The tab redraws whenever what it shows changes, here because #15 opened, and a
    * redraw that replaced the button between the two lost the click: no train started, and the spec above failed on
-   * trains whose pull requests never touched the tab (#3017).
+   * trains whose pull requests never touched the tab (#3017). It kept failing full-suite runs after that, so a failure
+   * says where the click was lost: the pointer, the ask or the loop (#3104).
    */
   test('A redraw between pressing and releasing Start a train now still starts the train', async () => {
     const { checkout, author, heads } = repos([12, 13, 14, 15]);
@@ -98,12 +133,31 @@ describe('The system tab under merge = train', () => {
     const button = page.getByRole('button', { name: 'Start a train now' });
     await expect.poll(() => button.isEnabled(), { timeout: WAIT_MS }).toBe(true);
 
+    const asks: string[] = [];
+    page.on('response', response => {
+      if (new URL(response.url()).pathname === '/api/train/start') {
+        asks.push(String(response.status()));
+      }
+    });
+    await page.evaluate(WATCH_POINTER);
+    const boxes: string[] = [];
+    const box = async () => {
+      boxes.push(JSON.stringify(await button.boundingBox()));
+    };
+
     await button.hover();
+    await box();
     await page.mouse.down();
     fixture.listPulls([...open, { ...feeder(15, heads[15] ?? ''), conflicting: true }]);
     await page.locator('section.apart li.cell[data-pull="15"]').waitFor({ timeout: WAIT_MS });
+    await box();
     await page.mouse.up();
 
-    await expect.poll(() => opened(loop.sent()), { timeout: WAIT_MS }).toEqual([['train-2', 'Train 2']]);
+    await expect
+      .poll(() => opened(loop.sent()), { timeout: WAIT_MS })
+      .toEqual([['train-2', 'Train 2']])
+      .catch(async (error: unknown) => {
+        throw new Error(`${error instanceof Error ? error.message : String(error)}\n${await noTrain(page, loop, asks, boxes)}`);
+      });
   }, 120_000);
 });
