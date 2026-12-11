@@ -4,6 +4,11 @@ import { link, numbered, span } from './system-html.js';
 
 // The system tab's train cards: each lane, its lineage, and the splits drawn inside the train they came from (#2941).
 
+// Each spec a running train has failed so far, with its first message line (#2725).
+const failure = ({ name, message }) => `<li>${span('name', name)}${message ? span('message', message) : ''}</li>`;
+
+const failureList = failures => (failures?.length > 0 ? `<ul class="failures">${failures.map(failure).join('')}</ul>` : '');
+
 const builtAt = at => (at ? span('built', new Date(at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })) : '');
 
 // One build of a train's chain: its branch and pull request, when it was built, how its run ended and how long it took,
@@ -76,12 +81,12 @@ const lineageOf = ({ origin, chain, leftOut, tree }, byBranch) => {
 // It links the running job, else the run (#2724). The trains split from it draw inside it (#2941). One waiting for a
 // runner shows its place in line (#3256).
 const lane = (byBranch, nested, ridersOf) => {
-  const draw = ({ branch, number, url, state, doing, runUrl, riders, lineage, place }) => {
+  const draw = ({ branch, number, url, state, doing, runUrl, failures, riders, lineage, place }) => {
     const shown = span('state', doing ?? state);
     const run = runUrl ? link(runUrl, shown, 'run') : `<span class="run">${shown}</span>`;
     const waits = place ? placeInLine({ ...place, label: 'trains waiting for a runner' }) : '';
     const header = [link(url, escapeHtml(branch), 'branch'), span('pull', numbered(number)), run, waits].filter(Boolean).join(' ');
-    const body = ridersOf(riders);
+    const body = failureList(failures) + ridersOf(riders);
     const from = lineage ? lineageOf(lineage, byBranch) : '';
     const inside = nested.get(number) ?? [];
     const splits = inside.length > 0 ? `<div class="splits">${inside.map(draw).join('')}</div>` : '';
