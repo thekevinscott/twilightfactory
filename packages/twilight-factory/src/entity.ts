@@ -20,6 +20,13 @@ export const onRan = (listener: () => void) => {
   };
 };
 
+// A read the system stream shows changed outside any machine's run, such as the finished train runs (#2817).
+export const ranOutside = () => {
+  for (const listener of ranListeners) {
+    listener();
+  }
+};
+
 // One machine's rerun. An event only says "rerun": the machine still reads every input fresh, so a missed or doubled
 // event changes nothing. Reruns never overlap; events during a run fold into one more run after it.
 export const entity = (run: () => Promise<void>) => {
