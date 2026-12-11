@@ -77,10 +77,6 @@ export const pullRequestsUpdatedSince = async (github: Octokit, repo: string, si
   }
 };
 
-// One pull request's `mergeable_state`. Its answer embeds the repository, so its ETag rarely holds (#1139).
-export const mergeableState = async (github: Octokit, repo: string, number: number): Promise<string> =>
-  (await github.rest.pulls.get({ ...split(repo), pull_number: number })).data.mergeable_state;
-
 export const pullRequestMerged = async (github: Octokit, repo: string, number: number): Promise<boolean> =>
   Boolean((await github.rest.pulls.get({ ...split(repo), pull_number: number })).data.merged_at);
 

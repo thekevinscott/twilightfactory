@@ -224,10 +224,10 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       return (await import('./system-view.js')).systemView(cwd, github, repo, main, signedIn.github, trainRun, issues);
     },
     analytics: async () => {
-      // Four weeks of merges at their own minute, so the charts zoom out to weeks; the tables keep their week (#3214).
+      // Four weeks of merges at their own minute, so the charts zoom out to weeks; the tables and agent starts keep their week (#3214, #3219).
       const [{ throughput, daysAgo }, { bugIssues, issueOpenings }] = await Promise.all([import('./throughput.js'), import('./issue-files.js')]);
       const filed = async () => (await import('./filed.js')).issuesFiled(cwd, `${daysAgo(27)}T00:00:00Z`);
-      const [{ days, merges, bugs, tokens }, queue, issues] = await Promise.all([
+      const [{ days, merges, agents, bugs, tokens }, queue, issues] = await Promise.all([
         Promise.all([issueOpenings(cwd).catch(() => ({})), bugIssues(cwd)]).then(([openings, found]) =>
           throughput(cwd, daysAgo(27), openings, found, daysAgo(6)),
         ),
@@ -237,10 +237,19 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
           return [];
         }),
       ]);
+      const week = new Date(`${daysAgo(6)}T00:00:00`).toISOString();
       return {
         throughput: days.filter(({ day }) => day >= daysAgo(6)),
         events: merges.map(({ at, lines, issue, leadMinutes }) => ({ at, lines, issue, leadMinutes })),
         queue,
+        agents: agents
+          .map(({ target, starts, restarts, at }) => {
+            const inWeek = at.filter(time => time >= week);
+            const firstInWeek = starts > restarts && at[0] !== undefined && at[0] >= week;
+            return { target, starts: inWeek.length, restarts: inWeek.length - (firstInWeek ? 1 : 0), at: inWeek };
+          })
+          .filter(({ starts }) => starts > 0)
+          .sort((a, b) => b.starts - a.starts || a.target.localeCompare(b.target, 'en', { numeric: true })),
         bugs: bugs.filter(({ day }) => day >= daysAgo(6)),
         tokens,
         filed: issues,
