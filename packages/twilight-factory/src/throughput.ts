@@ -18,6 +18,21 @@ export interface Day {
   medianGapMinutes: number | null;
 }
 
+// An issue labeled `bug`, or tf's own `red` one for a failing main, from tf's local copy of the issues (#3211).
+export interface BugIssue {
+  number: number;
+  kind: 'bug' | 'red';
+  createdAt: string | null;
+}
+
+export interface BugDay {
+  day: string;
+  bugsFiled: number;
+  bugsFixed: number;
+  redFiled: number;
+  redFixed: number;
+}
+
 const git = async (cwd: string, args: string[]) => (await promisify(execFile)('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })).stdout;
 
 const parse = (chunk: string): Merge & { train: [string, string] | undefined; parents: string[] } => {
@@ -56,7 +71,7 @@ const median = (values: number[]) => {
 };
 
 // Read from the merges on origin/main alone, so it needs neither GitHub nor stored state (#1646).
-export const throughput = async (cwd: string, since: string) => {
+export const throughput = async (cwd: string, since: string, bugIssues: BugIssue[] = []) => {
   const from = `${since}T00:00:00Z`;
   const range = ['--first-parent', '--merges', 'origin/main'];
   // biome-ignore lint/security/noSecrets: a git log format, not a secret.
@@ -97,7 +112,30 @@ export const throughput = async (cwd: string, since: string) => {
   return {
     days: [...days.values()].map(({ gaps, ...day }): Day => Object.assign(day, { medianGapMinutes: median(gaps) })),
     merges,
+    bugs: bugDays(bugIssues, from, merges),
   };
+};
+
+// Bugs and red issues count apart: filed on the day each was opened, fixed on the day a merge from its issue branch landed.
+const bugDays = (issues: BugIssue[], from: string, merges: Merge[]) => {
+  const kinds = new Map(issues.map(({ number, kind }) => [number, kind]));
+  const filed = issues.flatMap(({ kind, createdAt }) => {
+    const day = createdAt ? new Date(createdAt).toISOString() : '';
+    return day >= from ? [[day.slice(0, 10), kind === 'red' ? 'redFiled' : 'bugsFiled'] as const] : [];
+  });
+  const fixed = new Map(
+    merges.flatMap(({ issue, at }) => {
+      const kind = kinds.get(issue ?? 0);
+      return kind ? [[`${at.slice(0, 10)} ${issue}`, [at.slice(0, 10), kind === 'red' ? 'redFixed' : 'bugsFixed'] as const] as const] : [];
+    }),
+  );
+  const days = new Map<string, BugDay>();
+  for (const [day, field] of [...filed, ...fixed.values()]) {
+    const entry = days.get(day) ?? { day, bugsFiled: 0, bugsFixed: 0, redFiled: 0, redFixed: 0 };
+    entry[field] += 1;
+    days.set(day, entry);
+  }
+  return [...days.values()].toSorted((a, b) => a.day.localeCompare(b.day));
 };
 
 const gap = (minutes: number | null) => {
@@ -106,6 +144,24 @@ const gap = (minutes: number | null) => {
   }
   return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, '0')}m`;
 };
+
+const aligned = (rows: string[][]) => {
+  const widths = rows[0]?.map((_, column) => Math.max(...rows.map(row => (row[column] ?? '').length))) ?? [];
+  return rows
+    .map(row =>
+      row
+        .map((cell, column) => cell.padEnd(widths[column] ?? 0))
+        .join('  ')
+        .trimEnd(),
+    )
+    .join('\n');
+};
+
+export const bugsTable = (days: BugDay[]) =>
+  aligned([
+    ['day', 'bugs filed', 'bugs fixed', 'red filed', 'red fixed'],
+    ...days.map(day => [day.day, String(day.bugsFiled), String(day.bugsFixed), String(day.redFiled), String(day.redFixed)]),
+  ]);
 
 export const throughputTable = (days: Day[]) => {
   const most = Math.max(1, ...days.map(day => day.merges));
@@ -120,13 +176,5 @@ export const throughputTable = (days: Day[]) => {
       '#'.repeat(Math.ceil((40 * day.merges) / most)),
     ]),
   ];
-  const widths = rows[0]?.map((_, column) => Math.max(...rows.map(row => (row[column] ?? '').length))) ?? [];
-  return rows
-    .map(row =>
-      row
-        .map((cell, column) => cell.padEnd(widths[column] ?? 0))
-        .join('  ')
-        .trimEnd(),
-    )
-    .join('\n');
+  return aligned(rows);
 };
