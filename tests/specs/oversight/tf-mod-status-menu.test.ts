@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
-import { claudeSession, startClaude } from '../../claude-code.ts';
+import { burnCore, claudeSession, startClaude } from '../../claude-code.ts';
 import { pressUntil } from '../../press-until.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -174,3 +174,31 @@ test('Enter right after the Up that rings the status opens its menu on a loaded 
   await expectTerminal(term.getByText('trigger plain run')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(SETTINGS)).notToBeVisible();
 }, 120_000);
+
+/**
+ * Esc on the open menu closes it and leaves the ring on the status on a starved runner. Claude Code passes a key on
+ * unanswered after 50 ms, and the menu's Esc read several of the mod's atoms before it answered, so under load the key
+ * went on to the prompt, which took the keys off the pane and left no ring (#3190).
+ */
+test('Esc closes the status row menu and keeps the ring on the status on a starved runner', async ({ terminal }) => {
+  const { log } = await proxyRequests();
+  const term = startClaude(terminal, {
+    mod,
+    env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' },
+    cols: 160,
+    cwd: gitRepo(),
+    loaded: true,
+  });
+  await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 30_000 });
+  burnCore(5);
+  term.write('\x18');
+  term.write('\t');
+  await until(holdsFocus(term, '#91 Open and in review'), 15_000);
+  await pressUntil(term, '\x1b[A', ringsStatus(term), { timeout: 15_000 });
+  term.write('\r');
+  await until(holdsFocus(term, 'trigger plain run'), 15_000);
+  term.write('\x1b');
+  await expectTerminal(term.getByText('trigger plain run')).notToBeVisible({ timeout: 15_000 });
+  await settle();
+  expect(ringsStatus(term)()).toBe(true);
+}, 90_000);
