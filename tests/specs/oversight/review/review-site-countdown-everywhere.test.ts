@@ -1,6 +1,6 @@
 /**
  * tf's countdown clock beyond the pull requests waiting for the next train (#2952, #2944): a testing train's run counts
- * down against how long the last passed train took, and each scheduled agent counts down to its next run.
+ * down against how long recent green train runs took, and each scheduled agent counts down to its next run.
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -89,7 +89,7 @@ const apiRun = (id: number, branch: string, sha: string, status: string, conclus
   run_started_at: started,
 });
 
-// #11 rides a train whose run started 10 minutes ago. The last train that passed took 40 minutes, so about 30 are left.
+// #11 rides a train whose run started 10 minutes ago. Recent green train runs took 40 minutes, so about 30 are left.
 const withTrain = () => {
   const cwd = gitRepo();
   const rider = head(cwd, 11);
@@ -114,21 +114,18 @@ const withTrain = () => {
     total_count: 1,
     workflow_runs: [apiRun(201, 'train', train, 'in_progress', null, ago(10 * MINUTE_MS), ago(MINUTE_MS))],
   });
-  const finished = [
-    apiRun(102, 'train', 'a'.repeat(40), 'completed', 'failure', ago(5 * 60 * MINUTE_MS), ago(5 * 60 * MINUTE_MS - 5 * MINUTE_MS)),
-    apiRun(101, 'train', 'b'.repeat(40), 'completed', 'success', ago(6 * 60 * MINUTE_MS), ago(6 * 60 * MINUTE_MS - 40 * MINUTE_MS)),
-  ];
-  write(dir, `${repo}/actions/workflows/train-tests.yml/runs?status=completed.json`, { total_count: finished.length, workflow_runs: finished });
+  const green = [apiRun(101, 'train', 'b'.repeat(40), 'completed', 'success', ago(6 * 60 * MINUTE_MS), ago(6 * 60 * MINUTE_MS - 40 * MINUTE_MS))];
+  write(dir, `${repo}/actions/workflows/train-tests.yml/runs?status=success.json`, { total_count: green.length, workflow_runs: green });
   return { cwd, dir };
 };
 
 /** A train's run shows how long it has left before it should be done, as the waiting pull requests show their train's departure. */
 describe("The countdown clock on a testing train's run", () => {
   /**
-   * The budget is the last passed train's run: 40 minutes. A failed train stops early, so its time is no guide. Ten
-   * minutes in, about 30 are left and a quarter of the ring is gone.
+   * The budget is how long recent green train runs took, the same estimate the run's text gave as "about 30m left"
+   * before the clock replaced it: 40 minutes. Ten minutes in, about 30 are left and a quarter of the ring is gone.
    */
-  test("A testing train's lane shows a clock with the time left against the last passed train's run", async () => {
+  test("A testing train's lane shows a clock with the time left against recent green train runs", async () => {
     const { cwd, dir } = withTrain();
     const { log } = await proxyRequests();
     const env = startLoop(cwd, { ...process.env, ...proxyEnv(dir, log), GH_TOKEN: 'gho_review' });
