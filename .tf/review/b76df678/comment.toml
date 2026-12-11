@@ -1,0 +1,14 @@
+target = "file"
+commit = "e125950c"
+file = "packages/twilight-factory/mod/hooks/register.tsx"
+line = 309
+column = 1
+level = 2
+comment = """
+Changed: When Claude Code itself moves the pane's ring from the top issue row onto the settings gear, tf puts it on the status instead.
+Why: On a loaded runner, Up and Enter typed close together reach Claude Code at once and skip the pane's key handling, so the Up landed on the gear and the Enter opened the settings (#2855).
+Risk: Shift+Tab from the top issue row, or a click on the gear while that row is ringed, now rings the status. The click still opens the settings.
+Check: That Shift+Tab and clicks in the status row still feel right.
+"""
+source = "issue #2855"
+created = 2026-12-11T01:21:03Z
