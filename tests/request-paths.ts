@@ -21,7 +21,6 @@ export const plainReads: Record<string, number[]> = {
   'GET /repos/{owner}/{repo}/rulesets': [1390],
   'GET /repos/{owner}/{repo}/rulesets/{ruleset_id}': [1390],
   'query ClosingIssues': [1391],
-  'query Conflicts': [1387],
   'query FixPullRequests': [1389],
   'query IssuePullRequestMap': [1389],
   'query IssuePullRequests': [1391, 1392],
