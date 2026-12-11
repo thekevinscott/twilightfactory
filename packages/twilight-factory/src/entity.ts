@@ -20,7 +20,7 @@ export const onRan = (listener: () => void) => {
   };
 };
 
-// Tells the listeners something they show changed outside any machine's run, such as the trains' finished runs.
+// A read the system tab shows changed with no machine run, such as the trains' finished runs (#2817).
 export const ran = () => {
   for (const listener of ranListeners) {
     listener();
