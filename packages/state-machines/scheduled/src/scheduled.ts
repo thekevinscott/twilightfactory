@@ -1,7 +1,7 @@
 import { CronExpressionParser } from 'cron-parser';
 import { machine } from 'twilight-state-machine';
 
-export type ScheduledState = 'NEW_RUN' | 'AGENT' | 'DISPATCH' | 'CANCEL' | 'WAIT';
+export type ScheduledState = 'NEW_RUN' | 'AGENT' | 'DISPATCH' | 'WAIT';
 
 // The agent machine's state file, plus `due`: the cron fire this run answers.
 export interface ScheduledStateFile {
@@ -12,22 +12,16 @@ export interface ScheduledStateFile {
   due?: string;
   // An agent that dispatches its workflow: the workflow's newest run when tf dispatched it, or the run the agent read (#2643).
   run?: number;
-  // The workflow run tf cancelled so it gave way to CI, which it dispatches again once CI is quiet (#2644).
-  yielded?: number;
 }
 
 // For an agent whose agent.json sets `dispatch` (#2643), read from GitHub.
 export interface DispatchInput {
   // The workflow's newest run on main; undefined when it has none.
-  latest: { id: number; completed: boolean; cancelled: boolean; createdAt: number } | undefined;
+  latest: { id: number; completed: boolean; createdAt: number } | undefined;
   // The state file's `run`; undefined before tf first dispatched.
   read: number | undefined;
-  // The state file's `yielded`: the run tf cancelled for CI (#2644).
-  yielded: number | undefined;
   // Epoch milliseconds of the newest start or end of any CI run; `now` while one is going.
   lastCi: number | undefined;
-  // A tests.yml, train-tests.yml or pr-tests.yml run is going, which the workflow's run gives way to (#2644).
-  ciGoing: boolean;
 }
 
 export interface ScheduledInput {
@@ -77,28 +71,15 @@ const quietDay = (due: string | undefined, now: number, newest: number | undefin
   return now - last >= DISPATCH_EVERY_MS && quiet(now, lastCi);
 };
 
-// The workflow's newest run once it ended: the one tf cancelled goes again once CI is quiet, without waiting a day, and a
-// newer one than the agent last read starts it (#2644). Undefined when neither holds.
-const endedRun = ({ now, failing, runWhileFailing }: ScheduledInput, { latest, read, yielded, lastCi }: DispatchInput): ScheduledState | undefined => {
-  if (latest?.cancelled && latest.id === yielded) {
-    return quiet(now, lastCi) && !(failing && !runWhileFailing) ? 'DISPATCH' : 'WAIT';
+// A run is due a day after the last, once CI is quiet (#2643). Giving way to normal runs happens outside the machine (#2816).
+const dispatchState = (input: ScheduledInput, dispatch: DispatchInput): ScheduledState => {
+  const { due, now, failing, runWhileFailing, active, requested } = input;
+  const { latest, read, lastCi } = dispatch;
+  if (latest !== undefined && !latest.completed) {
+    return 'WAIT';
   }
   if (latest !== undefined && read !== undefined && latest.id !== read) {
     return 'NEW_RUN';
-  }
-  return undefined;
-};
-
-// A run is due a day after the last, once CI is quiet (#2643). It isn't urgent: a going run gives way to CI (#2644).
-const dispatchState = (input: ScheduledInput, dispatch: DispatchInput): ScheduledState => {
-  const { due, now, failing, runWhileFailing, active, requested } = input;
-  const { latest, lastCi, ciGoing } = dispatch;
-  if (latest !== undefined && !latest.completed) {
-    return ciGoing ? 'CANCEL' : 'WAIT';
-  }
-  const ended = endedRun(input, dispatch);
-  if (ended !== undefined) {
-    return ended;
   }
   if (!(active || requested)) {
     return 'WAIT';

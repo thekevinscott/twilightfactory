@@ -1,7 +1,7 @@
 import type { Found, PollContext } from './events.js';
 import { defineWatcher } from './events.js';
 import { type RunJob, runJobDetails } from './jobs.js';
-import { type ApiRun, PR_WORKFLOW, type Run, toRun, TRAIN_WORKFLOW, WORKFLOW } from './runs.js';
+import { type ApiRun, isLowPriority, PR_WORKFLOW, type Run, toRun, TRAIN_WORKFLOW, WORKFLOW, waitingForRunner } from './runs.js';
 
 // When a CI run last started or ended, as epoch milliseconds, and whether one is going now (#2643).
 export interface CiActivity {
@@ -15,6 +15,15 @@ export interface RunsValues {
   'runs.newest': Record<string, Run>;
   // Runs of tests.yml, train-tests.yml and pr-tests.yml.
   'runs.ci': CiActivity;
+  // Low-priority runs not yet done with a normal run waiting for a runner behind them, which tf cancels and dispatches
+  // again (#2816).
+  'runs.yield': LowPriorityRun[];
+}
+
+// Only what tf needs to cancel and dispatch it again, so the value changes only when the set of runs does.
+export interface LowPriorityRun {
+  id: number;
+  workflow: string;
 }
 
 // One run of any workflow, as tf keeps it in the checkout for dirsql (#2688). `jobs` comes once the run has ended.
@@ -93,6 +102,16 @@ const ci = (runs: ListedRun[]): CiActivity => {
   return { going: own.some(run => run.status !== 'completed'), last: times.length === 0 ? null : Math.max(...times) };
 };
 
+const low = (run: ListedRun) => isLowPriority({ displayTitle: run.display_title });
+
+const yieldable = (runs: ListedRun[]) => {
+  const waiting = runs.filter(run => waitingForRunner({ status: run.status ?? '' }) && !low(run)).map(run => Date.parse(run.created_at));
+  const newestWaiting = waiting.length === 0 ? Number.NEGATIVE_INFINITY : Math.max(...waiting);
+  return runs
+    .filter(run => low(run) && run.status !== 'completed' && Date.parse(run.created_at) < newestWaiting)
+    .map(run => ({ id: run.id, workflow: fileOf(run) }));
+};
+
 // One read of the repository's runs list per poll, and again on any workflow_run webhook. Fires each value when it
 // differs from the one before, and on the first read after its type gains a listener. `runs.run` fires per run instead:
 // each run whose listing changed, with its jobs read once when it is seen to end.
@@ -125,7 +144,7 @@ export const runsWatcher = () => {
       }
     }
     const { workflow_runs: runs } = await context.get<{ workflow_runs: ListedRun[] }>('GET /repos/{owner}/{repo}/actions/runs', { per_page: 100 });
-    const values: RunsValues = { 'runs.newest': newest(runs), 'runs.ci': ci(runs) };
+    const values: RunsValues = { 'runs.newest': newest(runs), 'runs.ci': ci(runs), 'runs.yield': yieldable(runs) };
     const current = Object.entries(values).flatMap(([type, data]) => {
       const now = JSON.stringify(data);
       if (!context.listens(type) || last.get(type) === now) {
@@ -138,7 +157,7 @@ export const runsWatcher = () => {
     return [...current, ...(await runChanges(context, runs))];
   };
   return defineWatcher({
-    types: ['runs.newest', 'runs.ci', 'runs.run'],
+    types: ['runs.newest', 'runs.ci', 'runs.yield', 'runs.run'],
     webhook: { event: 'workflow_run', changes: (_event, context) => changed(context) },
     poll: changed,
   });
