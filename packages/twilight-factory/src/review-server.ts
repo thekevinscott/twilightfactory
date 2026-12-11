@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
 import { Agent, get, type IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -241,12 +240,10 @@ export const reviewServer = async (checkout: string) => {
       define: {
         __TF_FADE__: JSON.stringify({ hold: process.env.TF_FADE_HOLD_MS, duration: process.env.TF_FADE_MS }),
       },
-      // One plugin list for every checkout: Vite keys its cache of prebuilt libraries on the plugins' names (#3278).
+      // One plugin list for every checkout: Vite keys its shared cache of prebuilt libraries on the plugins' names, and a
+      // server whose key differs deletes that cache under the pages of servers already running (#3278).
       plugins: [filesPage, noRepo(repo)],
-      // That cache is one folder per install by default, and servers starting cold together rebuild it under each other's
-      // pages, which then never read the pane (#3558). One per checkout keeps specs' servers apart.
-      cacheDir: path.join(tmpdir(), 'tf-review-site', createHash('sha256').update(`${SITE}\0${checkout}`).digest('hex').slice(0, 16)),
-      // A fresh cache found by discovery held the page's first load about 600ms after the URL printed; the page's
+      // A cold cache found by discovery held the page's first load about 600ms after the URL printed; the page's
       // libraries named up front are built before it prints. A new library the page imports goes in this list.
       optimizeDeps: { noDiscovery: true, include: ['idiomorph', 'marked'] },
       server: {

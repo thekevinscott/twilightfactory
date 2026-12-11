@@ -1,14 +1,14 @@
 target = "file"
-commit = "89e94f6c"
+commit = "5ab1b5ce"
 file = "packages/twilight-factory/src/review-server.ts"
-line = 221
+line = 237
 column = 7
-level = 3
+level = 2
 comment = """
-Changed: Each checkout's review server now keeps its own copy of the page's prebuilt libraries in the temp folder, instead of one copy shared by every server of a tf install.
-Why: Servers that started cold together rebuilt the shared copy under each other's pages, so a page never asked for the pane and pane-blocked-nesting timed out on main (#3558, after #3278).
-Risk: Each new checkout pays about a second to build its copy, and each keeps about 12 MB in the temp folder until it is cleared. Two servers of one checkout starting at the same moment can still swap their copy, as before.
-Check: That review-site specs stop timing out on the pane, and that the temp folder's tf-review-site does not grow out of hand on your box.
+Changed: This pull request no longer gives each checkout its own folder of prebuilt libraries. It keeps main's one folder per NODE_ENV and only adds building the page's libraries before the URL prints.
+Why: Main fixed the same swap with a folder per NODE_ENV (#3454) while this pull request was open, and the merge kept both settings, which failed the train's typecheck (#3558).
+Risk: It assumes main's folder per NODE_ENV covers cold servers of one setting starting together, the case #3558 saw. If it doesn't, pane-blocked-nesting can still time out on a loaded runner.
+Check: That pane-blocked-nesting stops timing out on trains.
 """
-source = "issue #3558"
-created = 2026-12-11T21:53:17Z
+source = "pr #3559"
+created = 2026-12-11T23:10:00Z
