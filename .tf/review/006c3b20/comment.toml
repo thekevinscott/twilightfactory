@@ -1,0 +1,11 @@
+target = "pr"
+commit = "aab494988"
+level = 2
+comment = """
+Changed: tf lists an epic's sub-issues from its local copy of the issues, where each sub-issue now records its epic and why it closed, so it no longer asks GitHub for them.
+Why: Every GitHub read should come from the local store (#3399, #3391, #3273).
+Risk: Sub-issues now show in number order, not the order set on GitHub. Right after tf starts, an epic's sub-issues show at the top level until the copy fills. A sub-issue unlinked while tf was down keeps its old epic, and one closed as not planned during a run shows as merged until tf restarts.
+Check: That epics in the pane show their sub-issues in an order you are happy with.
+"""
+source = "issue #3399"
+created = 2026-12-11T17:41:40Z
