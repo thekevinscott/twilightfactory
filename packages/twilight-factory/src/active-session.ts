@@ -269,6 +269,10 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   if (agents) {
     readsAt.set('/agents', async () => ({ agents: await agents() }));
   }
+  const flakes = reads?.flakes;
+  if (flakes) {
+    readsAt.set('/flakes', url => flakes(param(url, 'since')));
+  }
   const runAgent = reads?.runAgent;
   if (runAgent) {
     postsAt.set('/agents/run', url => runAgent(param(url, 'name')));
@@ -353,7 +357,7 @@ export const fromLoop = async (
   pathname:
     | `/${'state' | 'status' | 'settings' | 'pane' | 'openings' | 'bug-issues'}`
     | `/agents${string}`
-    | `/${'state' | 'pane' | 'issue' | 'issues' | 'prompt' | 'settings'}?${string}`,
+    | `/${'state' | 'pane' | 'issue' | 'issues' | 'prompt' | 'settings' | 'flakes'}?${string}`,
   method: 'GET' | 'POST' = 'GET',
 ) => {
   const answer = await askLoop(await githubRepo(cwd), method, pathname).catch(() => undefined);

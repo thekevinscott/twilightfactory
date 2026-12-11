@@ -32,6 +32,8 @@ export const loopAgents = async (cwd: string) => (await fromLoop(cwd, '/agents')
 // Run now goes through the loop's route, as the review site's pane does (#2108), so the mod keeps no copy of it (#2118).
 export const loopRunAgent = (cwd: string, name: string) => fromLoop(cwd, `/agents/run?${new URLSearchParams({ name })}`, 'POST');
 
+// Flaky train failures come from the synced runs in the loop's dirsql (#3335).
+export const loopFlakes = (cwd: string, since: string) => fromLoop(cwd, `/flakes?${new URLSearchParams({ since })}`);
 // When each issue opened, from the loop's issue copy, for `tf throughput` (#3210).
 export const loopOpenings = async (cwd: string) => (await fromLoop(cwd, '/openings')).openings as Record<string, string>;
 
