@@ -1,0 +1,11 @@
+target = "pr"
+commit = "31fc707c"
+level = 3
+comment = """
+Changed: Nothing in tf. This pull request's bugs spec now opens the System tab, where the analytics cards moved in #3238.
+Why: The train for this pull request failed partly on that spec, which still looked for the old analytics tab.
+Risk: The same train also failed the filed-issues chart spec, which has the same stale tab path on main itself, and a pane spec that passed on rerun. Both were left alone, since fixing main belongs to its own fixer, so the next train may fail on the filed spec again.
+Check: That main's filed-issues chart spec gets pointed at the System tab.
+"""
+source = "pr #3229"
+created = 2026-12-11T18:12:17Z
