@@ -182,8 +182,8 @@ const updatedSince = async (github: Octokit, repo: string, since: Date | null, c
   return [...newer, ...(await updatedSince(github, repo, since, pageInfo.endCursor))];
 };
 
-// Poll only: nothing reads the records to decide, so a few minutes late is fine, and a GraphQL page costs rate limit
-// on every poll. The first poll reads every pull request unless `GHOptions.since` says where a caller left off.
+// Poll only: a GraphQL page costs rate limit on every poll. A few minutes late only delays stopping a closed pull
+// request's agent (#3388). The first poll reads every pull request unless `GHOptions.since` says where a caller left off.
 export const pullRequestRecordWatcher = () =>
   defineWatcher({
     types: ['pull_request_record.changed'],
