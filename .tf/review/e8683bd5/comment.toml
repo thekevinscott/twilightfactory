@@ -1,0 +1,6 @@
+target = "pr"
+commit = "75a2b2ed"
+level = 1
+comment = "A train run is now one runner job: it runs the suite, then the budget specs, and reports \"Train tests\" itself (#2359). The train workflow no longer reuses tests.yml, since a reused workflow always starts a job of its own plus one for the check; it copies tests.yml's suite command, and a spec keeps the two equal. tests.yml, run only without trains, also folds its budget job into its one job. Flagged because the train's run is the one gate on main: if the job name or its skip on feeders is wrong, no train lands, or a feeder passes the required check. The budget also runs when the suite fails, so a culprit sees both, and the job's time limit is now 75 minutes, the old two jobs' limits added. Check that the next train shows one job named \"Train tests\" and lands when green."
+source = "issue #2359"
+created = 2026-12-10T03:56:09Z

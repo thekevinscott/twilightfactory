@@ -1,0 +1,9 @@
+target = "file"
+commit = "43b46b62"
+file = "packages/twilight-factory/src/session-chat.ts"
+line = 1
+column = 1
+level = 3
+comment = "The loop follows the session's transcript with a plain file watch and reads only the lines added, rather than with dirsql (#2172). Flagged because the never-hand-roll rule points at dirsql, but the loop may hold only one dirsql instance (#1474), and each dirsql watch holds a thread that starved the loop's file reads before (#1214). Also, each page that opens the chat reads the whole transcript once, synchronously, which can stall the loop briefly on a long session. Check that the loop stays responsive with the review page open on a long session; if not, the first read should go async."
+source = "issue #2172"
+created = 2026-12-09T12:00:00Z

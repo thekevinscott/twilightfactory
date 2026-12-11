@@ -1,0 +1,6 @@
+target = "commit"
+commit = "db9b7854"
+level = 3
+comment = "Merging main stages every file main changed, so the pre-commit hook (#1831) formats them all: this PR carries format-only diffs of 43 main files beside its 3 real ones. They will conflict again whenever main edits them first. Left as the hook's design; no way around it without skipping the hook."
+source = "pr #1837"
+created = 2026-12-08T22:35:03Z

@@ -1,0 +1,9 @@
+target = "file"
+commit = "e79efec6"
+file = "packages/twilight-factory/mod/hooks/keys.ts"
+line = 238
+column = 1
+level = 3
+comment = "j, k, g and G now move the ring at once, from what the pane last drew, instead of first asking Claude Code whether an issue, the review or a popover is open (#1977). Claude Code drops a key whose hook takes over 50 ms, and four reads in a row passed that on a loaded CI runner, so the ring stayed put and tf-mod-pane-scroll failed. Flagged because the cause is read from Claude Code's docs and the 'a' key's earlier fix, not reproduced locally. If it is wrong, the spec stays flaky. Check that tf-mod-pane-scroll stops failing on trains."
+source = "issue #1977"
+created = 2026-12-09T02:10:55Z

@@ -1,0 +1,9 @@
+target = "file"
+commit = "5650cfac"
+file = "packages/gh/src/fix.ts"
+line = 19
+column = 1
+level = 3
+comment = """The system machine still reads `fixPassed`, which looks for a merged `run-ci` pull request. No new one will exist after #1808, so it only ever matches old ones. Left in place to keep this PR off the system machine; removing it is a follow-up."""
+source = "issue #1808"
+created = 2026-12-09T00:19:55Z

@@ -1,0 +1,14 @@
+target = "file"
+commit = "cae8b9df"
+file = "tests/budget/files-tab.test.ts"
+line = 110
+column = 1
+level = 3
+comment = """
+Changed: Nothing. The files tab budget missed by 17 ms on main's run 48790785686: the first click took 1017 ms against 1000.
+Why: No code in this commit's batch touched the review site's files tab, so it reads as runner noise on the first, cold click (#3305).
+Risk: The budget was left as it is. If cold first clicks sit near a second on CI, it will keep failing now and then.
+Check: The `files tab in ms` line in later CI logs, to see how close the first click runs to the budget.
+"""
+source = "issue #3305"
+created = 2026-12-11T13:54:16Z

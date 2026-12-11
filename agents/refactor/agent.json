@@ -1,0 +1,6 @@
+{
+  "name": "refactor",
+  "cron": "0 5 * * *",
+  "label": "refactor",
+  "active": false
+}

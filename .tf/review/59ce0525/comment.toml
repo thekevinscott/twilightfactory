@@ -1,0 +1,9 @@
+target = "file"
+commit = "52a46cb9"
+file = "packages/twilight-factory/mod/hooks/agent-requests.ts"
+line = 126
+column = 1
+level = 4
+comment = "An in-memory map holds a subagent's end until markWorking writes its id. Lost on a mod reload in that window, as watched already is."
+source = "pr #1713"
+created = 2026-12-08T16:56:03Z

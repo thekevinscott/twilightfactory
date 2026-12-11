@@ -1,0 +1,12 @@
+target = "pr"
+commit = "7232b401"
+level = 2
+comment = """
+A culprit's agent now gets the failed train run in its task even when main moved on between tf naming it and the agent starting. Before, the task read the culprit again from scratch, found the fix train out of date and left the failures out, so #2189's agent only merged main (#2211).
+
+The issue's second question, whether a push that only merges main should put the culprit back on a train, I left as it is: any push frees it. That matches #1992, where a culprit whose agent found only flaky specs rides again on the newer main. Flagged because it is a guess made without you. If it is wrong, an agent that shrugs off a real failure sends its pull request straight back onto a train, which fails and splits again.
+
+Check that the next culprit's agent task lists its failing tests, and whether you want a merge-only push to keep the pull request held instead.
+"""
+source = "issue #2211"
+created = 2026-12-09T16:57:44Z

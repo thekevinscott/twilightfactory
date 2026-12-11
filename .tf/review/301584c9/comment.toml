@@ -1,0 +1,9 @@
+target = "file"
+commit = "e485e239"
+file = "packages/twilight-factory/src/implementors/pull-request.ts"
+line = 63
+column = 1
+level = 2
+comment = "Only the PR target checks for a merge. An issue's DELIVER after a merged PR already opens a new PR from the branch, so its commits get read. The merge is read with one pulls.get per delivery, not from gh's events: the PR tick drops a PR's events once it merges."
+source = "issue #1806"
+created = 2026-12-08T21:40:03Z

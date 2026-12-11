@@ -1,0 +1,14 @@
+target = "file"
+commit = "c3f090f8"
+file = "packages/twilight-factory/src/issue-backend.ts"
+line = 39
+column = 1
+level = 3
+comment = """
+Changed: `tf issue list --search <text>` keeps the issues whose title or body holds the text, from the newest 100 in the list.
+Why: The issue asks for search behind a backend that doesn't assume GitHub (#2662). GitHub's search API would be a new kind of read outside the loop's held list.
+Risk: Older issues never match. A search over a big repository's history will miss them.
+Check: Whether search should reach past the newest 100, and whether GitHub's own search is worth the extra read.
+"""
+source = "issue #2662"
+created = 2026-12-10T19:55:39Z

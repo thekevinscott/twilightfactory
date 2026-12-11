@@ -1,0 +1,8 @@
+{
+  "name": "tests-flaky",
+  "label": "flaky",
+  "runs": 1,
+  "workflow": "flaky.yml",
+  "dispatch": { "n": 10 },
+  "active": false
+}

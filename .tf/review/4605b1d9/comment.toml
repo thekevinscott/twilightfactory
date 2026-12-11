@@ -1,0 +1,9 @@
+target = "file"
+commit = "55a7d193"
+file = "packages/twilight-factory/review-site/deck.js"
+line = 3
+column = 1
+level = 2
+comment = "The review deck now keeps flags from one change together, ordered by the most severe flag in each, newest first within a level (#2590). Flagged because \"one pull request\" is taken to be the flag's writer, its `source` line such as `issue #2447` or `pr #2371`. A flag has no field naming its pull request for file flags, and the source is shared by every flag one agent wrote. If an issue's agent and its pull request's agent both flag the same change, they form two groups, one after the other only when their levels line up. Check that the deck reads one change at a time."
+source = "issue #2590"
+created = 2026-12-10T15:10:55Z

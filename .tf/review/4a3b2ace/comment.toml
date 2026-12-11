@@ -1,0 +1,6 @@
+target = "pr"
+commit = "8d106d26"
+level = 0
+comment = "tf now names each train by what it is: `train-2` for another train started while one tests, `split-<PR>-a` and `-b` for a failed train's halves (`-aa`, `-ab` when a half splits again), `fork-<N>` for `tf fork`, and `culprit-<N>` for a held culprit. Pull request titles match: \"Train 2\", \"Split of #40, half a\", \"Fork of #15\". This is #2580: a name with \"fix\" in it showed on the system tab when nothing had failed. Flagged because the train machine reads branch names to know which branches are trains, so this changes what it sees. If a name is missed somewhere, that train would not get its \"Train tests\" run or would count as an ordinary pull request. Old `train-fix-<N>` branches still count as trains and finish under their old name; nothing renames them. Check that the first split, fork and second train after this lands each get a \"Train tests\" run and land."
+source = "issue #2580"
+created = 2026-12-10T15:14:39Z

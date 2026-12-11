@@ -1,0 +1,9 @@
+target = "file"
+commit = "373161d9"
+file = "tests/specs/twilight-factory/train/train-culprit-held.test.ts"
+line = 95
+column = 1
+level = 2
+comment = "The spec for a held culprit freed by main moving (#1992) now has the culprit alone, with no second pull request. With a second one, that pull request rode a train that was still testing when main moved, and the culprit waited behind it (#2217), so the spec passed only when tf hadn't yet seen that train open. It failed on Actions. Flagged because it changes a spec's setup for #2370. It still checks that the culprit's hold is dropped and that it rides a train rebuilt on the new main. Nothing to check, for the record."
+source = "issue #2370"
+created = 2026-12-09T22:18:14Z

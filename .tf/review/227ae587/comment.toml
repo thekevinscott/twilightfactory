@@ -1,0 +1,6 @@
+target = "pr"
+commit = "77195975"
+level = 0
+comment = "A fix train with one pull request whose tests failed now sends that pull request to its agent even when main moves right after the failure. Before, tf rebuilt it on the new main and tested the failed change again, so the agent never started (#2231, seen with #2193 and #2189). Flagged because it changes the fix-train decision, and the point where such a culprit rides again moved: it is rebuilt on the newer main only once tf has posted its agent's comment after the failed run. A push still frees it at once, as before. If it is wrong, a culprit whose agent ends without a comment or a push would sit on its fix train until it does. Check that a lone failed fix train either gets an agent comment or a push, then leaves."
+source = "issue #2231"
+created = 2026-12-09T17:28:28Z

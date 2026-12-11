@@ -1,0 +1,6 @@
+target = "pr"
+commit = "cee8fb9e"
+level = 2
+comment = "An issue's agent now starts only on the issue machines' tick (refresh, a minute by default) or an agent's end, never on the event that made the issue workable. A new claim or auto-pickup start can wait up to a minute; in exchange gh's 5s polls get that minute to report a blocked-by link or icebox label. Picked over a direct re-read of the issue, which AGENTS.md rules out."
+source = "issue #1813"
+created = 2026-12-08T21:48:28Z

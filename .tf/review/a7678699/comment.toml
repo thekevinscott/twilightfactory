@@ -1,0 +1,6 @@
+target = "pr"
+commit = "cee8fb9e"
+level = 3
+comment = "Not done here: #1813's separate ask to stop an agent already running when its issue becomes blocked or iceboxed. That changes the issue machine (blocked or icebox with a working agent goes to STOP_AGENT instead of WAIT) and needs its own issue and PR."
+source = "issue #1813"
+created = 2026-12-08T21:48:28Z

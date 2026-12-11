@@ -1,0 +1,9 @@
+target = "file"
+commit = "d5b03784"
+file = "packages/twilight-factory/src/run.ts"
+line = 163
+column = 1
+level = 1
+comment = "Pressing x on a row in the review site's pane now closes that issue and its open pull requests, through tf's loop (#2104). The issue asked for the row keys to work through /api, and the loop had no close route, so it gained one. Flagged because the browser can now close issues and pull requests, and the loop closes them directly: the mod's x first checks whether this session may write, and the loop route has no such check. Anyone who can reach the review site's port can close issues. Check that the review site only listens where you expect it to."
+source = "issue #2104"
+created = 2026-12-09T15:23:25Z

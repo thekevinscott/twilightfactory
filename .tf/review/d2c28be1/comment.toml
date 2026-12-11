@@ -1,0 +1,6 @@
+target = "pr"
+commit = "4ef7563b"
+level = 3
+comment = "Known gap: main has no `merge` key in .twilightfactory.toml yet (it comes with #1727/#1728), so nothing passes `feeder` to the pull-request machine or `merge` to issueAgent. Both default to today's behaviour until that wiring lands."
+source = "issue #1802"
+created = 2026-12-08T21:37:44Z

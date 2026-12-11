@@ -1,23 +1,21 @@
-import { readFile } from "node:fs/promises";
-import { setTimeout as sleep } from "node:timers/promises";
+import { readFile } from 'node:fs/promises';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 // START_AGENT's launch (packages/state-machines/agent/README.md). `seen` is the time of the target's latest change.
 export type Launch = (dir: string, stateFile: string, seen: string | undefined) => Promise<void>;
 
-export type AgentKind = "issue" | "pr";
+export type AgentKind = 'issue' | 'pr';
 
-export interface AgentTarget {
-  kind: AgentKind;
-  number: number;
-}
+// A scheduled agent is named by its folder in agents/ (#1125), and may name its model (#1925).
+export type AgentTarget = { kind: AgentKind; number: number } | { kind: 'agent'; name: string; model?: string };
 
-// A subagent the Claude Code mod starts in `dir`, named `issue #N` or `pr #N`. The mod writes the state file.
-// No prompt: journald splits a line over about 48K, so the mod fetches it with `tf prompt` (#817).
-export interface AgentRequest extends AgentTarget {
+// A subagent the Claude Code mod starts in `dir`, named `issue #N`, `pr #N` or `agent <name>`. The mod writes the state
+// file. No prompt: journald splits a line over about 48K, so the mod fetches it with `tf prompt` (#817).
+export type AgentRequest = AgentTarget & {
   dir: string;
   stateFile: string;
   seen?: string;
-}
+};
 
 // START_AGENT and STOP_AGENT as requests the Claude Code mod carries out (#805).
 export interface AgentRequests {
@@ -34,11 +32,11 @@ export const journalRequests = (write: (line: string) => void): AgentRequests =>
 const START_WAIT_MS = 10_000;
 const POLL_MS = 100;
 
-const read = (file: string) => readFile(file, "utf8").catch(() => "");
+const read = (file: string) => readFile(file, 'utf8').catch(() => '');
 
 const working = (text: string) => {
   try {
-    return (JSON.parse(text) as { state?: string }).state === "working";
+    return (JSON.parse(text) as { state?: string }).state === 'working';
   } catch {
     return false;
   }
@@ -46,25 +44,30 @@ const working = (text: string) => {
 
 // Resolves once the mod has written the state file as working, so the next tick can't ask twice. With no Claude Code
 // session to answer, it gives up after `waitMs` and the next tick asks again.
-export const requestAgent = (requests: AgentRequests, { kind, number }: AgentTarget, waitMs = START_WAIT_MS): Launch =>
+export const requestAgent =
+  (requests: AgentRequests, target: AgentTarget, waitMs = START_WAIT_MS): Launch =>
   async (dir, stateFile, seen) => {
     const before = await read(stateFile);
-    requests.start({ kind, number, dir, stateFile, ...(seen === undefined ? {} : { seen }) });
+    requests.start({ ...target, dir, stateFile, ...(seen === undefined ? {} : { seen }) });
     for (let waited = 0; waited < waitMs; waited += POLL_MS) {
       const now = await read(stateFile);
-      if (now !== before && working(now)) { return; }
+      if (now !== before && working(now)) {
+        return;
+      }
       await sleep(POLL_MS);
     }
   };
 
-// "Agent process alive?": the mod writes its Claude Code session's pid while the subagent runs, and drops it when the
-// subagent ends without answering.
+// "Agent process alive?": the mod writes its Claude Code session's pid while the subagent the state file names runs
+// there, and drops it once that subagent ends or its transcript goes quiet (mod/hooks/agent-requests.ts).
 export const processAlive = (pid: number | undefined) => {
-  if (pid === undefined) { return false; }
+  if (pid === undefined) {
+    return false;
+  }
   try {
     process.kill(pid, 0);
     return true;
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
   }
 };

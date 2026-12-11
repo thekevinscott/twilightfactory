@@ -1,0 +1,6 @@
+target = "pr"
+commit = "4b7e3b3c"
+level = 3
+comment = "AGENTS.md and the context doc now tell every agent that specs are black box and go through public APIs only (#2367). The optional spec that fails when a file under `tests/specs/` imports from `packages/` was left out: 137 spec files do that today, so it would fail every train until they are rewritten or removed. Flagged as a known gap: nothing enforces the rule yet, so new specs can still reach into packages. Check whether you want an issue to move the existing specs to public APIs, then add the guard spec."
+source = "issue #2367"
+created = 2026-12-09T21:08:02Z

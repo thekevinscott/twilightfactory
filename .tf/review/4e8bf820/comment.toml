@@ -1,0 +1,9 @@
+target = "file"
+commit = "017e5f9e"
+file = "tests/specs/twilight-factory/implementors/issue.test.ts"
+line = 283
+column = 1
+level = 3
+comment = "The fake GitHub in `commentAs` now answers `/labels` with an array. COMMENT's addLabel crashed on `{}` before any assertion, already on main."
+source = "issue #1481"
+created = 2026-12-08T02:41:23Z

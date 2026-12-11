@@ -1,0 +1,43 @@
+@layer review {
+  body[data-tab="files"] {
+    block-size: 100vh;
+    overflow: hidden;
+  }
+
+  body[data-tab="files"] .pane {
+    display: flex;
+    flex-direction: column;
+    block-size: 100vh;
+  }
+
+  body[data-tab="files"] .tab[data-tab="files"] {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-block-size: 0;
+  }
+
+  #workbench {
+    position: relative;
+    display: block;
+    flex: 1;
+    min-block-size: 0;
+    max-inline-size: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* VS Code lays itself out for the browser's default box model. */
+  #workbench * {
+    box-sizing: content-box;
+  }
+
+  #workbench > .empty {
+    padding-inline: 2rem;
+  }
+
+  .files-host {
+    position: absolute;
+    inset: 0;
+  }
+}

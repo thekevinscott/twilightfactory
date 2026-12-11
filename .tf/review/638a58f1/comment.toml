@@ -1,0 +1,6 @@
+target = "pr"
+commit = "5650cfac"
+level = 2
+comment = """A red issue's pull request is now an ordinary pull request: no `run-ci` label, no restart on its own failed run, no resume brief. The red issue's agent stays the fixer. Guess: a train that fails on it names it the culprit, which restarts its agent."""
+source = "issue #1808"
+created = 2026-12-09T00:19:55Z

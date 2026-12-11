@@ -1,0 +1,7 @@
+target = "commit"
+commit = "f94c0536"
+file = "tests/specs/twilight-factory/trains/main-moves.test.ts"
+level = 2
+comment = "The new train specs from #2379 now expect what #2462 made tf do: a train or fix train behind main lands as it is once its run passes, and only one GitHub marks as conflicting is rebuilt on the new main. The specs were written before #2462 merged and expected a rebuild whenever main moved, so the train with this pull request failed. Flagged because three spec titles and assertions changed to fit #2462, and the empty-train spec now reaches its rebuild through a cancelled run instead of main moving. Check that these match what you want from #2462."
+source = "pr #2494"
+created = 2026-12-10T03:37:01Z

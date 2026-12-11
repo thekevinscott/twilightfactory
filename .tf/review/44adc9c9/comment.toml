@@ -1,0 +1,6 @@
+target = "pr"
+commit = "fc062bd1"
+level = 3
+comment = "The train for this pull request also failed the loop's memory budget: 253 MB against a 250 MB ceiling (run 48437121273). This pull request changes only the review site's browser files, which the loop never loads, so nothing here was changed for it. Flagged because the budget now sits within a few MB of its ceiling on main, so any train can fail it by noise and send an innocent pull request back as the culprit. Check the peak numbers the memory budget logs on recent trains."
+source = "pr #2429"
+created = 2026-12-10T00:21:08Z

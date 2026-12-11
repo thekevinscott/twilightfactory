@@ -1,0 +1,12 @@
+target = "pr"
+commit = "92d849ed"
+level = 2
+comment = """
+The review site now opens an issue at `/issues/<N>`, drawn like the mod's issue view, and its start agent button asks tf's loop to start one (#2105). The loop does that by adding `claim` to the issue, so tf starts the agent the way it does for any claimed issue, rather than the browser reaching Claude Code itself.
+
+Flagged because claiming was my choice of how "acting through the loop" starts an agent. If it is wrong, a press adds a label where you expected an agent to start at once; with auto-pickup on, the issue may already have an agent, and the press only adds the label.
+
+Check that pressing start agent on the page starts an agent within a tick or two.
+"""
+source = "issue #2105"
+created = 2026-12-09T14:27:34Z

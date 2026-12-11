@@ -1,0 +1,17 @@
+target = "file"
+commit = "9a61376f"
+file = "packages/twilight-factory/src/fix-train.ts"
+line = 33
+column = 1
+level = 2
+comment = """
+A culprit whose agent answered with nothing to change is still retried on the newer main (#2231), and a held culprit still rides again once main gains a commit (#1992). The issue lists those among the rules it replaces, but I kept them.
+
+Why: they retry a failed head after its agent answered; they don't rebuild a green train. Without them, a culprit whose failure was a flaky spec would sit on its fix train forever, since nothing else moves it.
+
+Flagged because it reads the issue narrower than its last line. If you meant those to go too, a culprit with nothing to change needs another way back onto a train.
+
+Check: nothing, unless you meant to drop the culprit retries.
+"""
+source = "issue #2462"
+created = 2026-12-10T02:05:30Z

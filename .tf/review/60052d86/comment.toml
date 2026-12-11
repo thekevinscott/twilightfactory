@@ -1,0 +1,9 @@
+target = "file"
+commit = "68a55219"
+file = "tests/specs/test-harness/loop-restart.test.ts"
+line = 76
+column = 1
+level = 2
+comment = "The spec for #2415, that the loop's port answers through a GitHub refresh, now finds the port by asking the OS which port the spec's loop listens on. Before, it worked the port out from the loop's socket path with tf's own formula, which #2370 rules out because specs may not import tf's packages. The checks themselves are unchanged: the port answers before and after the refresh, from the new fixture right after it, and no connect fails in between. Flagged because the spec no longer checks that the port the loop serves is the one the review site would work out from the socket path. If those two ever disagreed, this spec would still pass while the review site said tf isn't running. Check that a review-site spec reads a live loop through its /api, which covers that."
+source = "pr #2371"
+created = 2026-12-10T04:58:17Z

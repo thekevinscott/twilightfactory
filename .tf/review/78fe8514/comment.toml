@@ -1,0 +1,9 @@
+target = "file"
+commit = "3c4fe58c"
+file = "packages/twilight-factory/src/implementors/issue.ts"
+line = 80
+column = 1
+level = 1
+comment = "deliver() pushes and opens a PR without checking the issue is still open, so #1461's commits merged as #1480 after it closed as not planned. Left as is here: #1494 asked only to say so."
+source = "issue #1494"
+created = 2026-12-08T02:16:36Z

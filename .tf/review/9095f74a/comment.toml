@@ -1,0 +1,6 @@
+target = "pr"
+commit = "7dc1af3d"
+level = 0
+comment = "The pull-request machine gains a `closed` input and a STOP_AGENT state. tf finds a closed PR's working agent by scanning worktrees for `.state/pr/agent.json` saying working on a branch with no open PR, then reads that branch's PRs once for the number. STOP_AGENT writes `state: stopped` to that file and saves unpushed commits under refs/tf/undelivered/<branch>. A working state file whose branch has no closed PR on GitHub costs that read every tick."
+source = "issue #1836"
+created = 2026-12-08T22:05:43Z

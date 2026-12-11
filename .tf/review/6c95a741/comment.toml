@@ -1,0 +1,9 @@
+target = "file"
+commit = "97d02dfd"
+file = "packages/twilight-factory/src/implementors/issue.ts"
+line = 80
+column = 1
+level = 3
+comment = "DELIVER now skips a closed issue only once gh's events have reported the close. A close GitHub has not yet reported to gh (within one poll) can still be delivered; packages/gh is unchanged."
+source = "issue #1510"
+created = 2026-12-08T02:36:30Z

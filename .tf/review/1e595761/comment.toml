@@ -1,0 +1,9 @@
+target = "file"
+commit = "863d0eec"
+file = "packages/twilight-factory/review-site/mod-pane.js"
+line = 1
+column = 1
+level = 4
+comment = "The review page's right column draws the mod pane from mod-pane.js and mod-pane.css. Main's new pane page (#2108) took the names pane.js and pane.css for its settings and scheduled views, so this pull request's files moved aside when it merged main in. Flagged because the two now share a subject under two names. Nothing, for the record; a later issue could fold them into one."
+source = "pr #2121"
+created = 2026-12-09T14:36:31Z

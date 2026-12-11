@@ -1,0 +1,9 @@
+target = "file"
+commit = "545bbde2"
+file = "packages/twilight-factory/src/agent-prompt.ts"
+line = 1
+column = 1
+level = 3
+comment = "Only a run-ci PR's agent gets the log file. A red issue's first fixer still gets only the parsed failures in the issue body; once its PR exists and its run fails, restarts on the PR get the log. The whole failed step's log is written, with no line cap, since the agent can grep a file."
+source = "issue #1721"
+created = 2026-12-08T16:57:03Z

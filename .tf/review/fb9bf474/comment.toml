@@ -1,0 +1,17 @@
+target = "file"
+commit = "c5a8bc42"
+file = "packages/gh/src/issue-watchers.ts"
+line = 130
+column = 1
+level = 2
+comment = """
+tf now takes how many open issues block an issue only from the list of open issues it reads each minute, and reports every change in that count, even back to a count the issue had before (#2167).
+
+Why: two faults in gh could tell tf an issue was free while its blocker was open. One is certain: a second block on an issue that had been blocked and freed before looked identical to the first, so tf dropped it as already reported. The other is inferred: each poll also reads the issues changed since the last poll, and if that list still showed the issue unblocked after the open list showed its link, tf reported it unblocked and then dropped the correction as a duplicate. I could not read GitHub to confirm that the second list lags; the spec fakes it.
+
+Flagged because the root cause of the four issues in #2162 is partly a guess. If GitHub's open list is the one that lags instead, tf would hold the old count a minute longer.
+
+Check that blocked issues stay blocked until their last blocker closes, and that freed ones start within a poll or two.
+"""
+source = "issue #2167"
+created = 2026-12-09T16:01:31Z

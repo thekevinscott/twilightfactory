@@ -1,0 +1,9 @@
+{
+  "data": {
+    "disablePullRequestAutoMerge": {
+      "pullRequest": {
+        "number": 33
+      }
+    }
+  }
+}

@@ -1,0 +1,7 @@
+target = "file"
+commit = "1299bbd7"
+file = "packages/state-machines/agent/README.md"
+level = 0
+comment = "START_AGENT changes how it is carried out on a red issue or run-ci PR: the mod resumes the subagent the state file names. The machine's decisions and the state file's fields are unchanged; the request gains `resume`."
+source = "issue #1687"
+created = 2026-12-08T15:11:29Z

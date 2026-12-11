@@ -1,0 +1,13 @@
+target = "file"
+commit = "b32b8157"
+file = "tests/budget/files-tab.test.ts"
+line = 65
+column = 1
+level = 2
+comment = """
+The files tab budget now times the click to the folder tree on the browser's own clock, frame by frame, instead of with Playwright's wait (#2215). The train failed it at about 1.06 s, but that wait checks the page at most every half second once it has waited a while, so a tree drawn at 0.6 s read as over a second. Under a CPU slowed to match the train's runner, the same build reads about 0.64 s timed this way. The one-second limit is unchanged.
+
+Flagged because it changes how a budget measures to make it pass, even though the spec is new in this pull request. If the new timing missed real work, a slow tab could pass. Check that the files tab still opens in about the time the budget's CI log prints.
+"""
+source = "pr #2227"
+created = 2026-12-10T04:57:48Z

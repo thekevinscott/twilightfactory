@@ -1,0 +1,9 @@
+target = "file"
+commit = "50595a5d"
+file = "packages/twilight-factory/src/closed-pull-requests.ts"
+line = 1
+column = 1
+level = 3
+comment = "Each pull request tick with agents now reads the recent pull request list (state=all, same URL as the hub's recentPullsEndpoint poll, so its ETag is shared) instead of keeping closes from gh's event. A failed read now fails that tick, as a failed open list read does."
+source = "issue #1859"
+created = 2026-12-08T22:38:54Z

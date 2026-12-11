@@ -1,0 +1,8 @@
+{
+  // Vite strips the types from the mod's pane-look.ts with this, since the mod's own tsconfig extends one Claude Code
+  // generates, which a fresh checkout lacks (#2124).
+  "compilerOptions": {
+    "target": "es2023",
+    "module": "esnext"
+  }
+}

@@ -1,0 +1,9 @@
+target = "file"
+commit = "37252576"
+file = "packages/twilight-factory/review-site/files.js"
+line = 55
+column = 1
+level = 3
+comment = "The files tab now asks the server again whenever it lists a folder or opens a file, so Refresh shows main's new head and a reopened file shows main's new text (#2267). Flagged as a known gap: an open tab still doesn't update by itself when main moves, and a file left open stays on its old text until it is closed and reopened. Nothing, for the record, unless you want the tab to follow main on its own."
+source = "issue #2267"
+created = 2026-12-09T17:31:53Z

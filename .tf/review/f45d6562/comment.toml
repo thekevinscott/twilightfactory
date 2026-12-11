@@ -1,0 +1,9 @@
+target = "file"
+commit = "cf7bafa6"
+file = "packages/twilight-factory/mod/hooks/pane-read.ts"
+line = 21
+column = 1
+level = 3
+comment = "Opening the settings or the scheduled agents popover now reads the whole /pane snapshot, state included, and takes its part (#2111), so the mod and the browser read one source. Flagged because a slow or hung state read now slows those popovers too, where before they read settings or agents alone. Check that both popovers still open at once."
+source = "issue #2111"
+created = 2026-12-09T14:36:43Z

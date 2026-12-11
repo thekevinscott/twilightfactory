@@ -1,0 +1,9 @@
+target = "file"
+commit = "ff05d56f"
+file = "AGENTS.md"
+line = 94
+column = 1
+level = 2
+comment = "Merge with main's `tf test` (#1704): this PR said subagents run no tests at all, main says they run specs on Actions with `tf test`. Kept both: no tests on this box, `tf test` allowed."
+source = "pr #1644"
+created = 2026-12-08T21:49:13Z

@@ -1,0 +1,9 @@
+target = "file"
+commit = "1df55181"
+file = "packages/twilight-factory/src/implementors/agent.ts"
+line = 128
+column = 1
+level = 3
+comment = "An issue agent that keeps finishing with no commits and no blocker restarts with no cap; tries counts them but nothing stops it."
+source = "issue #1463"
+created = 2026-12-08T01:33:44Z

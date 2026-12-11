@@ -1,0 +1,14 @@
+target = "pr"
+commit = "10064218"
+level = 2
+comment = """
+This pull request no longer changes how tf decides an issue is blocked. It now only adds a spec in gh: an issue tf first reads as blocked, as right after a restart, gets an event saying so once its blocker closes (#2235).
+
+Why: its first version had the issue machine count a blocker its agent named in `blocked-by.md` as gone once that blocker closed, overriding GitHub's count. #2167 landed first and took out the issue machine's own blocked record, fixing the stale count in gh instead. Keeping both would have put an override back that #2167 removed. The new spec passes on main as it is, so #2167's gh fix looks to cover #2144 and #2155's 30-minute wait.
+
+Flagged because the PR's original fix was dropped on the judgment that #2167 covers it. If it does not, a freed issue could still wait for an unrelated event before its agent starts.
+
+Check that a freed issue starts within a poll or two of its blocker closing, including right after tf restarts.
+"""
+source = "pr #2276"
+created = 2026-12-09T18:35:08Z

@@ -1,0 +1,14 @@
+target = "file"
+commit = "74505973"
+file = "packages/twilight-factory/src/machine-views.ts"
+line = 1
+column = 1
+level = 2
+comment = """
+Changed: The review site's state diagrams read each machine's state and inputs from the live view's record, and the two copies kept just for the diagrams are gone. The diagrams' read on /machine stays.
+Why: #2706 asks for one record of machine states. It also said the /machine read goes, but #2705 has since made that read serve pull requests, agents and each machine's README flowchart.
+Risk: It keeps the /machine read against the issue's words. It now holds nothing of its own. A closed issue with nothing left to do drops off the live view, so its diagram is no longer shown.
+Check: Whether the diagrams should move fully onto the stream, so the /machine read can go too.
+"""
+source = "issue #2706"
+created = 2026-12-11T06:47:51Z

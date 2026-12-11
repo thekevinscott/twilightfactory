@@ -1,0 +1,6 @@
+target = "pr"
+commit = "0904ce5e"
+level = 2
+comment = "Main had already made the review site switch tabs without a page load (#2224), by fetching the files and system pages and swapping them into the pane. This pull request (#2182) does the same job a different way: every tab is a panel of the one review page, including the new mod tab. Merging main, I kept this pull request's one-page design and dropped main's page-fetching, along with the separate files and system pages. Main's split of the review code into its own script stays. Flagged because it replaces how #2224 was built without asking. If it is wrong, the #2224 spec that checks the chat keeps its draft and scroll across tabs would fail. Check that spec passes on the train."
+source = "pr #2195"
+created = 2026-12-09T23:24:40Z

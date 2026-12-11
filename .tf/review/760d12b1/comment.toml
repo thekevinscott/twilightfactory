@@ -1,0 +1,9 @@
+target = "file"
+commit = "88e879d0"
+file = "packages/twilight-factory/src/implementors/agent.ts"
+line = 63
+column = 1
+level = 0
+comment = "New in-memory state: a per-worktree queue of START_AGENTs, held only until each launch returns, so the issue and PR starts in one tick can't both pass the other's working check. A restart drops it and changes nothing. If the mod doesn't mark the first agent working within requestAgent's 10s wait, the second start can still go through."
+source = "issue #1499"
+created = 2026-12-08T02:23:30Z

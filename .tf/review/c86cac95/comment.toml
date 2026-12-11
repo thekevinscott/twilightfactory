@@ -1,0 +1,9 @@
+target = "file"
+commit = "b4b4174d"
+file = "packages/twilight-factory/src/main.ts"
+line = 113
+column = 1
+level = 2
+comment = "tf test now runs the specs itself when no loop answers at all, as well as on a 404, instead of exiting 2 with 'start it with tf run'. Picked without Kevin: the issue asks that tf test work whenever the checkout has it."
+source = "issue #1873"
+created = 2026-12-08T22:46:14Z

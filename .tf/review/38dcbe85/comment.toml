@@ -1,0 +1,12 @@
+target = "pr"
+commit = "2117a5cf"
+level = 0
+comment = """
+An issue whose agent said it is blocked by `#N` now waits until tf sees `#N` close, even if GitHub reports the issue as no longer blocked before then (#2162). Four issues each burned a second agent run while their blockers were still open.
+
+Flagged because it changes what counts as blocked for the issue machine: GitHub's blocked-by links, or a still-open issue named in the agent's `blocked-by.md`. The root cause of GitHub's report going false was not pinned down; this guards against it rather than explaining it. If it is wrong, an issue could keep waiting after its blocker closes, for example when the agent named an issue that tf never saw close. Blockers tf filed from a title line, rather than `#N`, still rely on GitHub alone.
+
+Check that a blocked issue starts its agent once its last blocker closes, and that none starts while one is open.
+"""
+source = "issue #2162"
+created = 2026-12-09T15:54:02Z

@@ -1,0 +1,6 @@
+target = "pr"
+commit = "044077d5"
+level = 0
+comment = "New train machine. Guesses made without Kevin: a failed train is rebuilt only when a rider closed or moved or a new feeder came; feeders GitHub marks conflicting are skipped; left-out heads are read back from the train PR body that BUILD writes; a required check that never starts keeps the train waiting forever. The first commit carries the package scaffold and a stub with the spec, since a new package can't fail on assertions otherwise."
+source = "issue #1799"
+created = 2026-12-08T21:36:52Z

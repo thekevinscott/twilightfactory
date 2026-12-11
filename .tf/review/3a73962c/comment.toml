@@ -1,0 +1,6 @@
+target = "pr"
+commit = "160a593f"
+level = 2
+comment = "Fixes only the hang: a nested request skips the write line it already holds, and the 403 fallback drops the app client's request hook. The issue's other two expectations, a per-tick timeout that logs a `main:` error and the pane not saying \"fixing\" with nothing open, are left for their own issues."
+source = "issue #1570"
+created = 2026-12-08T03:47:02Z

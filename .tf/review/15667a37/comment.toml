@@ -1,0 +1,9 @@
+target = "file"
+commit = "73f385cf"
+file = "packages/twilight-factory/src/pull-request-agent.ts"
+line = 26
+column = 1
+level = 2
+comment = "Merging main's #1630 fixer prompt: took its `runCi` naming and FIXER opening, dropped this PR's `fixer` field, kept the blocked-by.md step 6 for run-ci PRs. The PR's new spec now passes `runCi: true`; the step avoids \"nothing to change\" so fixer-prompt.test.ts still holds."
+source = "pr #1678"
+created = 2026-12-08T22:00:17Z

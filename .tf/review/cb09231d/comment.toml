@@ -1,0 +1,9 @@
+target = "file"
+commit = "874052b2"
+file = "packages/twilight-factory/review-site/system.html"
+line = 25
+column = 1
+level = 3
+comment = "The system tab polls the loop every 3s instead of a push event. The loop answers from its held reads, so a poll sends nothing new to GitHub."
+source = "issue #1926"
+created = 2026-12-09T01:31:01Z

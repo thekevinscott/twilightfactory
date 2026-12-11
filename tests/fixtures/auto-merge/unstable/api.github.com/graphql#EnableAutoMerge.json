@@ -1,0 +1,13 @@
+{
+  "data": {
+    "enablePullRequestAutoMerge": null
+  },
+  "errors": [
+    {
+      "type": "UNPROCESSABLE",
+      "path": ["enablePullRequestAutoMerge"],
+      "locations": [{ "line": 3, "column": 3 }],
+      "message": "Pull request Pull request is in unstable status"
+    }
+  ]
+}

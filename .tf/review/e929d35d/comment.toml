@@ -1,0 +1,6 @@
+target = "pr"
+commit = "fa89190b"
+level = 2
+comment = "Picked without Kevin: the dispatch asks GitHub for the run id (`return_run_details`) and falls back to matching the ref; the loop waits 30 minutes for a run; pr-tests.yml runs only a new `named specs` job, without typecheck, when `args` is set; AGENTS.md gains one paragraph on `tf test` but keeps the rule to run the red spec locally."
+source = "issue #1650"
+created = 2026-12-08T13:15:11Z

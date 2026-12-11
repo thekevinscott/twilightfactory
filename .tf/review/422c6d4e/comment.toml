@@ -1,0 +1,9 @@
+target = "file"
+commit = "590d7cb1"
+file = "packages/state-machines/train/src/train.ts"
+line = 37
+column = 1
+level = 0
+comment = "Train machine change: a failed train with riders no longer rebuilds for new feeders. Known gap: a lone culprit whose agent never pushes (say it finds a flake) holds the train, and every new pull request waits behind it."
+source = "issue #1954"
+created = 2026-12-09T01:32:38Z

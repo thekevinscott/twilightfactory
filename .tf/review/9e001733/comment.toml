@@ -1,0 +1,9 @@
+target = "file"
+commit = "4111d32a"
+file = "packages/gh/src/train-rules.ts"
+line = 1
+column = 1
+level = 1
+comment = "Classic protection is a PUT that replaces main's rules. It keeps the required checks, admin enforcement and review settings, but resets the rest (linear history, force pushes, conversation resolution, push restrictions) to GitHub's defaults. Linear history has to be off for merge commits anyway."
+source = "issue #1801"
+created = 2026-12-08T21:40:27Z

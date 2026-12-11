@@ -1,0 +1,6 @@
+target = "pr"
+commit = "a0b87815"
+level = 0
+comment = "Under trains, tf no longer starts an agent on the train's own pull request or a fix train's, even when it conflicts with main or gets comments, and it no longer turns their auto-merge off or calls them stuck. The train machine rebuilds those branches itself, and an agent once merged main into `train` for tf to push (#2005). Flagged because it changes the pull-request machine. An agent already working on a train is left alone and its commits are never pushed; if that is wrong, a train that only an agent could fix would sit there, but the train machine rebuilds it when main moves. Check that a conflicting train gets rebuilt rather than stuck."
+source = "issue #2005"
+created = 2026-12-09T02:51:29Z

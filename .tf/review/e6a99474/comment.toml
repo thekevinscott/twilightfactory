@@ -1,0 +1,9 @@
+target = "file"
+commit = "a36a75c1"
+file = "packages/twilight-factory/src/run.ts"
+line = 133
+column = 7
+level = 3
+comment = "A second `tf run` now exits 1 when a loop answers on the socket. Many specs under `tests/specs/twilight-factory/run/` (superseded, second-repo, headless, ...) spawn `tf run` with the host's own XDG_RUNTIME_DIR, so run locally beside a live loop they now fail instead of silently unlinking its socket, which is the likely cause of #1635. CI has no live loop. Giving every spec its own runtime folder is a separate change."
+source = "issue #1635"
+created = 2026-12-08T12:31:55Z

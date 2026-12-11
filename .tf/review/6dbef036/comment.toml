@@ -1,0 +1,9 @@
+target = "file"
+commit = "bf16c4f0"
+file = "packages/twilight-factory/mod/hooks/register.tsx"
+line = 290
+column = 5
+level = 2
+comment = "Guessed cause of the issue-table header test's CI failure (run 48130745471), found by reading the code and not reproduced. A redraw schedules the ring back onto its row 50 ms later. An Up sent within that beat put the ring on the status row, then the refocus took it back. The refocus now fires only while the ring is still on that row. tf-mod-no-footer's cause is still unknown; the cherry-picked screen message will show its row on the next run."
+source = "pr #1777"
+created = 2026-12-08T18:48:22Z

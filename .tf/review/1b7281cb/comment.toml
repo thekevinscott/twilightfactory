@@ -1,0 +1,13 @@
+target = "file"
+commit = "59ec5b43"
+file = "packages/twilight-factory/mod/hooks/agents.ts"
+level = 3
+comment = """Pressing `a` or clicking start agent in an opened issue now hands the start to a small queue that the session runs for its whole life, instead of starting the agent right there. In the issue view, the `a` key itself now starts the agent rather than leaving it to the button's hotkey (#2041).
+
+Why: on a loaded machine the spec sometimes saw no "tf: agent on #91" line. Reproduced locally with twelve copies of the spec under a half-CPU cap (one or two of the twelve failed per run). Two causes showed up in traces. First, a redraw landing with the key dropped the button's press, so nothing started. Second, when the key handler ran past Claude Code's 50 ms limit, the key also went on, and the work the handler had started was cut off mid-way: its child processes died and its toast never showed. Work started from the session's own start hook runs on. With the fix, 72 runs out of 72 passed under the same load.
+
+Flagged because the second cause is inferred from traces, not from Claude Code's docs. They say a late key goes on, not that the handler's work stops. The list's own `a` (on a row, not in an opened issue) still starts from the key handler, so it can lose a start the same way under load. It is left alone to keep this change to one concern.
+
+Check: under load, `a` in an opened issue always shows a "tf: agent on #N" or "tf: no agent on #N" line. If the list's `a` flakes the same way, move it onto the queue too."""
+source = "issue #2041"
+created = 2026-12-09T06:02:39Z

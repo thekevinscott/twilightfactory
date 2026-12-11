@@ -1,0 +1,17 @@
+target = "file"
+commit = "49e4be20"
+file = "tests/specs/twilight-factory/trains/culprit.test.ts"
+line = 196
+column = 52
+level = 3
+comment = """
+Changed: nothing in tf. Pull request #2600 goes back on a train with only a merge of main, and no fix.
+
+Why: its train failed on one culprit spec, "It never tests a held culprit again on the head that failed, and lets it ride once main moves on". The pull request only changes flag levels and adds a review-site spec, so it can't touch that spec's behaviour. The same spec passed on Actions at this head: https://github.com/thekevinbot/twilightfactory/actions/runs/48592627859
+
+Risk: the spec looks flaky. At line 196 it reads the list of started agents once, with no wait, right after six ticks. If the culprit's agent starts a moment late, the list is still empty. Every train that runs it can fail on that alone and blame an innocent pull request. It was left alone here because the rules keep each pull request to its own change.
+
+Check: whether that spec fails again on other trains. If so, it needs its own issue to make it wait for the agent to start.
+"""
+source = "pr #2600"
+created = 2026-12-10T16:28:55Z

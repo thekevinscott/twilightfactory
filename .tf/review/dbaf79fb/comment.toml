@@ -1,0 +1,6 @@
+target = "pr"
+commit = "20f7f079"
+level = 3
+comment = "Left as is: the docs site (`packages/docs/index.md`, `how-it-works.md`) still says CI runs on each head of main, and `tests/specs/docs/pages.test.ts` asserts that line. The Pi screen's release check (`release-confirm.ts`) still reads main's last run. Both predate trains in other ways too; a follow-up issue should update them together."
+source = "issue #1924"
+created = 2026-12-09T01:24:16Z

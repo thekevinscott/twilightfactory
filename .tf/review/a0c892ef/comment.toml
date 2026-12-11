@@ -1,0 +1,14 @@
+target = "pr"
+commit = "34922cd5"
+level = 3
+comment = """
+This pull request adds two outside-in specs: tf merges a pull request GitHub calls unstable, and it turns auto-merge off on one that conflicts with main. Its body lists every behaviour the package unit tests cover, with where it is already tested from outside, or why it isn't.
+
+Why: #2372 asked for that audit, under your rule that specs use only tf's public surface (#2367).
+
+Flagged because a known gap remains. Nothing under merge = "train" can be tested from outside today: the train tick reads main's rulesets, a read the test proxy's request-path list doesn't allow, and it pushes to an origin the specs' repos can't reach. Behaviours that need a live agent (closing stops it, icebox and blocked issues get none, auto-pickup starts one, a new comment starts one) and the API-version header, stall retries and poll backoff also have no outside spec. If those break, only the white-box specs would notice.
+
+Check: whether you want issues for the train harness (list the rulesets read or give the specs a pushable origin) and for an agent stand-in on the screen.
+"""
+source = "issue #2372"
+created = 2026-12-09T21:21:25Z

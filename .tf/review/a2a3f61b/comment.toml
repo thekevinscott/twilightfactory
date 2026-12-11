@@ -1,0 +1,9 @@
+target = "file"
+commit = "24ea24a9"
+file = "packages/twilight-factory/src/pull-request-tick.ts"
+line = 139
+column = 1
+level = 3
+comment = "No fix train exists in the code yet, so the tick passes `culprit: false`. Reading the train's verdict and putting its failing tests in the agent's task land with the train (#1798)."
+source = "issue #1805"
+created = 2026-12-08T21:35:31Z

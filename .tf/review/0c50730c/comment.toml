@@ -1,0 +1,9 @@
+target = "file"
+commit = "93ecf1a2"
+file = "packages/twilight-factory/src/train-refs.ts"
+line = 30
+column = 1
+level = 3
+comment = "The train's fetches of main, train and the fix trains now wait their turn behind tf's other git work in the main checkout: pulling main, sweeping worktrees and making agent worktrees (#2239). Before, they ran at the same time and one could fail with 'cannot lock ref', which showed in the pane as a couldn't-pull-main error. Flagged because the queue is shared: while a pull of main runs its after_pull build, the train tick now waits for it to finish, and a hung git command holds up both. Check that train ticks don't lag noticeably after a merge to main."
+source = "issue #2239"
+created = 2026-12-09T17:27:22Z

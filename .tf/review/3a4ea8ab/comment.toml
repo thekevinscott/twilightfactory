@@ -1,0 +1,14 @@
+target = "pr"
+commit = "9e054bd6"
+level = 0
+comment = """
+While a train is testing, tf now starts a second train once 3 pull requests wait behind it, or one has waited over 30 minutes since its last commit. Before, they all waited for the running train to finish (#2217).
+
+The second train is built on main, not stacked on the first. Main requires the train check to be up to date (#1877), so a stacked train would be retested after the first lands anyway, and rebuilt from scratch if the first failed. Building on main means a failing first train no longer holds the others back. When both pass, the second is rebuilt and retested once the first lands. It reuses the fix-train branch and pull request (`train-fix-<N>`, body "started while another train was testing"), so it splits and finds culprits like any fix train.
+
+Flagged because it changes the train machine and drops the old rule of one train pull request at a time. 3 and 30 minutes were picked without measuring how long a train run takes. The wait is read from the head commit's date, so a pull request pushed with an old commit counts as waiting from that date. If this is wrong, pull requests could keep starting extra trains, or a pull request could sit on a second train that never lands.
+
+Check that the next few fix-train pull requests whose body says "started while another train was testing" land, and that no pull request ends up on two trains at once.
+"""
+source = "issue #2217"
+created = 2026-12-09T17:14:05Z

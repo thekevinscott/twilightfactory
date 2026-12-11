@@ -1,0 +1,6 @@
+target = "pr"
+commit = "4812a4b3"
+level = 3
+comment = "Seven of the mod's specs no longer have their fake model run a minute-long shell command, the same change #2039 made to the issue-agent spec (#2046). Claude Code can ask for permission on such a command when its check runs slow under CI load, and the spec stalls. Flagged for two gaps. First, the adopted-agent spec still runs one: it needs its agent to wait about 15 seconds and then answer, and the test proxy has no way to answer late, so only a real wait does it. Second, the stop and agent-gone specs failed when the agent got no answer at all, so their agent now lists files once first; a subagent stopped before its first answer may not lose its pid in tf. Check whether adopted-agent flakes, and whether stopping an agent that has not yet heard back from the model leaves it marked as running."
+source = "issue #2046"
+created = 2026-12-09T05:12:43Z

@@ -1,0 +1,6 @@
+target = "pr"
+commit = "d63c3351"
+level = 0
+comment = "Agent machine gains PUSH: a working agent on a run-ci PR has its commits pushed as they land, plainly, with no merge under the live agent; a refused push waits for the final DELIVER. For an issue, run-ci means labeled `red` with an open PR from its branch, so no PR opens early."
+source = "issue #1666"
+created = 2026-12-08T14:08:45Z

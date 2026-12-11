@@ -1,0 +1,6 @@
+target = "pr"
+commit = "4ec992d2"
+level = 0
+comment = "Changes the train's handling of a failed one-rider train: tf pushes the failed train head to `train-fix-<N>` with no pull request and no tests, holding the culprit off `train` until its agent pushes. That branch also keeps naming it the culprit."
+source = "pr #1974"
+created = 2026-12-09T02:00:37Z

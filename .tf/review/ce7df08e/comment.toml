@@ -1,0 +1,9 @@
+target = "file"
+commit = "730a1839"
+file = "packages/twilight-factory/review-site/links.js"
+line = 39
+column = 1
+level = 3
+comment = "On the review site, a link to an issue inside an issue the tf pane shows, in its body or a comment, now opens that issue in the pane instead of leaving for GitHub (#2151). Most of #2151 had already landed with #2107: the pane's own issue links already opened in place, so this covers the one spot left. Flagged as a known gap: any other link in an issue's text, such as a pull request or a docs page, still opens in the same tab and leaves the chat. It also treats any GitHub issue URL as this repo's, as #2107's links do. Check whether other links in issue text should open in a new tab."
+source = "issue #2151"
+created = 2026-12-10T02:46:15Z

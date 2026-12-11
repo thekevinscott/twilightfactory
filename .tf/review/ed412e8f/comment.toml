@@ -1,0 +1,9 @@
+target = "file"
+commit = "40bf1bbc"
+file = "packages/twilight-factory/review-site/system.css"
+line = 68
+column = 1
+level = 3
+comment = "Main's goal line on the system tab now draws red for anything that isn't passing or tests running, as #2630 asks. Flagged because that includes a main with no state yet, such as the moment before the first answer from tf, which used to draw a grey line and now draws red. Check that the line doesn't flash red when the tab opens on a passing main."
+source = "issue #2630"
+created = 2026-12-10T16:16:18Z

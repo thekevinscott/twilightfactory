@@ -1,0 +1,13 @@
+target = "file"
+commit = "1d8e154e"
+file = "packages/twilight-factory/src/pane-issues.ts"
+line = 36
+column = 1
+level = 3
+comment = """
+tf's loop now makes one extra GitHub read per blocked open issue each time it builds the pane's issue list, to learn which issues block it (#2170). GitHub's issue list only says how many open blockers an issue has, not which. Unblocked issues cost nothing extra.
+
+Flagged because it is a new plain read on the same path as the epics' sub-issue reads, so I listed it in the test proxy's allowed reads under the same audit issue (#1391) rather than moving it into `gh`'s events. With many blocked issues it adds that many requests per build; ETags make unchanged ones cheap. Check the rate-limit numbers if many issues sit blocked at once.
+"""
+source = "issue #2170"
+created = 2026-12-09T15:59:45Z

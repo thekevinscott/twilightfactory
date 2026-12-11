@@ -1,0 +1,9 @@
+target = "file"
+commit = "b9ceed77"
+file = "packages/twilight-factory/src/train.ts"
+line = 165
+column = 5
+level = 1
+comment = "tf deletes a fix train branch, which closes its PR, once none of its members' heads are in it, as after a culprit's new commit. Without it the culprit's old commits keep it a suspect forever and it never rides again."
+source = "issue #1856"
+created = 2026-12-08T22:30:35Z

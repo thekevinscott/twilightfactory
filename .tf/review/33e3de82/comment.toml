@@ -1,0 +1,9 @@
+target = "file"
+commit = "1d6f5933"
+file = "packages/twilight-factory/src/issue-machines.ts"
+line = 160
+column = 1
+level = 2
+comment = "#1813 let only a tick start an issue's agent, which broke #1333's claim-starts-at-once spec. Guess: an issues.labeled event for claim starts the agent without a tick; auto-pickup still waits for one, so #1813's blocked-by case holds."
+source = "pr #1872"
+created = 2026-12-08T22:54:53Z

@@ -1,0 +1,56 @@
+name: Train tests
+
+# Runs the suite on pull requests from train, train-<N>, split-*, fork-* and the old train-fix-* into main, and reports the "Train tests" check
+# main's branch rules require. GitHub can't filter pull_request by head branch, so feeders skip the job (#1800).
+# One runner job per train run (#2359): a reused tests.yml would start a job of its own plus one for the check.
+# The suite step matches tests.yml's; tests/specs/test-runs/train-tests.test.ts keeps them equal.
+on:
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: train-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # A skipped job passes a required check, so a feeder's skipped job carries another name.
+  tests:
+    name: ${{ (github.head_ref == 'train' || startsWith(github.head_ref, 'train-') || startsWith(github.head_ref, 'split-') || startsWith(github.head_ref, 'fork-')) && 'Train tests' || 'Train tests (not a train)' }}
+    if: github.head_ref == 'train' || startsWith(github.head_ref, 'train-') || startsWith(github.head_ref, 'split-') || startsWith(github.head_ref, 'fork-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      # The progress check run (#1025).
+      checks: write
+    env:
+      pnpm_config_frozen_lockfile: "false"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: ./.github/actions/setup-tests
+      # The system tab names the step a train's run is in by these names (#2574).
+      - name: Specs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          # Progress goes on the train's head, where tf looks, not on GitHub's merge commit (#2725).
+          PROGRESS_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node .github/scripts/tests-progress.mjs tests-progress/progress.json &
+          progress=$!
+          status=0
+          tests/docker/run.sh replay --maxWorkers=3 --reporter=default --reporter=json --outputFile.json=test-results/tests.json --reporter=./tests/progress-reporter.ts || status=$?
+          kill -TERM "$progress" || true
+          wait "$progress" || true
+          exit "$status"
+      # The timing budgets, after the suite so its load doesn't move their numbers (#268).
+      - name: Timing budgets
+        if: ${{ !cancelled() }}
+        env:
+          SUITE: budget
+        run: tests/docker/run.sh replay

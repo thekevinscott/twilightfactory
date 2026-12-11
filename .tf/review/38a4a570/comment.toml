@@ -1,0 +1,6 @@
+target = "pr"
+commit = "824edbd5"
+level = 3
+comment = "Clicking a tab on the review site no longer loads a new page: the chat stays put and only the page area swaps (#2224). Each tab is still its own HTML page, so a reload or a pasted link works as before; a tab click fetches that page and moves its content in. A tab you have visited stays alive in the background, so the system tab keeps its timer (it skips its fetch while hidden) and the files tab keeps VS Code loaded. Flagged because it is a small hand-made tab switcher rather than a rebuild into one page, picked to sit on top of today's three pages while #2182 reshapes them. If it is wrong, a tab could show stale content or VS Code could draw at the wrong size after coming back. Check that the files tab looks right after switching away and back."
+source = "issue #2224"
+created = 2026-12-09T17:22:58Z

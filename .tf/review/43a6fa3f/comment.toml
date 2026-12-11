@@ -1,0 +1,6 @@
+target = "pr"
+commit = "28ef99c8"
+level = 2
+comment = "Picked without Kevin: incident ids are date-slugs, the metadata is vitest's own `meta` test option set by `incident('<id>')` from tests/incidents.ts, and its link points at packages/docs/incidents.md on GitHub rather than the docs site, whose URL isn't in the repo."
+source = "issue #1691"
+created = 2026-12-08T14:46:34Z

@@ -1,0 +1,11 @@
+target = "pr"
+commit = "b3aefa36"
+level = 3
+comment = """
+Changed: Nothing in code. This pull request only merges main again after its train failed.
+Why: The train failed on the start-a-train redraw spec (#3017), which this pull request does not touch; it changes only the close-key spec. The same spec passed on Actions at the new head (run 48736835438).
+Risk: That spec looks flaky on main: a click spanning a redraw sometimes starts no train. Left alone here, since main's failures are not fixed in other pull requests.
+Check: Whether the redraw spec keeps failing on trains; if so it needs its own issue.
+"""
+source = "pr #3040"
+created = 2026-12-11T07:32:19Z

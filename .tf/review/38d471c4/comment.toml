@@ -1,0 +1,6 @@
+target = "pr"
+commit = "06235d78"
+level = 3
+comment = "Run 48109254967 also failed tf-mod-status-row-width, tf-mod-large-repo, tf-mod-epics and tf-mod-agent-start-state-hangs. Superseded: commits 52a46cb9, a2f8213e, 40869f46 and c73c1f05 fix their likeliest causes, flagged on their own."
+source = "pr #1713"
+created = 2026-12-08T16:50:10Z

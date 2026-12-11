@@ -1,0 +1,9 @@
+target = "file"
+commit = "835d1a51"
+file = "packages/gh/src/issue-changes.ts"
+line = 115
+column = 1
+level = 3
+comment = "tf now starts an issue's agent once its last blocker closes, even when the issue was blocked or edited before (#2168). Before, tf dropped the unblock as a repeat of an earlier change with the same title, body and blocker count, so the issue looked blocked until restart. The same drop could leave an issue looking unblocked after it gained a blocker again, which is likely #2167. Flagged because the fix tells such a change apart by when tf saw it, not by anything GitHub stamps. If GitHub ever sends blocker changes by webhook too, each would then fire twice, which is harmless. Nothing to check, for the record."
+source = "issue #2168"
+created = 2026-12-09T15:57:30Z

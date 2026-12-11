@@ -1,0 +1,15 @@
+target = "file"
+commit = "12588c0c"
+file = "packages/twilight-factory/mod/hooks/state-file.ts"
+line = 1
+column = 1
+level = 0
+comment = """
+The browser pane now marks a row's agent from the moment tf asks for it, as the mod does, instead of waiting until the subagent has started (#2283). While the mod asks, it writes its session's pid as `starting` in the agent's state file, and tf's loop counts that agent as live until the run says working or the ask fails.
+
+Flagged because it adds a field to the agent state files, which is stored state. tf's machines never read it; only the browser pane's list does. If the mod's session dies mid-ask the field stays, but it names a dead pid so nothing counts it. If the session lives and something leaves it behind, the browser would keep a row marked with no agent at work.
+
+Check that a row starting an agent shows the robot in the browser and the terminal at the same time, and that it clears in both if the start is refused.
+"""
+source = "issue #2283"
+created = 2026-12-10T00:41:39Z

@@ -1,0 +1,9 @@
+target = "file"
+commit = "169ebf33"
+file = "packages/gh/src/issue-watchers.ts"
+line = 80
+column = 1
+level = 3
+comment = "Untested gap: the restart after the blocker closes relies on the issue poll seeing the blocked issue's open blocked_by count drop. If GitHub doesn't bump the blocked issue's updated_at when its blocker closes, the since-cursor poll misses it until tf restarts."
+source = "issue #1571"
+created = 2026-12-08T03:52:41Z

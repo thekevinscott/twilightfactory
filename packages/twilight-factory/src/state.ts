@@ -1,16 +1,22 @@
-import * as gh from "twilight-gh";
-import { askedKevin } from "./agent-owner.js";
-import { agentIssues, alive } from "./agent-worktree.js";
-import { type Config, loadConfig } from "./config.js";
-import { type MainState, readState } from "./current-state.js";
-import { githubRepo } from "./github-repo.js";
-import { type FixCi, type IssueMarks, noMarks, stateIcon } from "./issue-marks.js";
-import { pausedLine } from "./rate-limit.js";
-import { isDue, releaseTag } from "./release.js";
-import { isFull, reviewSize, shortReviewBar, unreviewedLines } from "./review-bar.js";
-import { lastReviewedCommit } from "./reviews.js";
-import { appConfigFile, githubToken } from "./token.js";
-import { behindOrigin } from "./worktrees.js";
+import * as gh from 'twilight-gh';
+import { askedKevin } from './agent-owner.js';
+import { processAlive } from './agent-requests.js';
+import { agentTable } from './agent-table.js';
+import { agentIssues, branchIssue, commitsAhead } from './agent-worktree.js';
+import { loadConfig } from './config.js';
+import { type Input, type MainState, readState } from './current-state.js';
+import { mainLabel, warnings } from './main-label.js';
+import { isNotFound } from './missing.js';
+import { githubRepo } from './github-repo.js';
+import { type IssueMarks, issueState, noMarks, stateIcon } from './issue-marks.js';
+import { pausedLine } from './rate-limit.js';
+import { isDue, releaseTag } from './release.js';
+import { latestReleaseTag } from './release-files.js';
+import { appConfigFile, githubToken } from './token.js';
+import { behindOrigin } from './worktrees.js';
+import { type Blockers, type IssueStatus, listedIssue, openIssues, type TfNote, tfNotes } from './pane-issues.js';
+import { type Refusal, refusalsOf } from './refusals.js';
+export type { Refusal } from './refusals.js';
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -31,115 +37,148 @@ export const signedIn = async (cwd: string) => ({
 
 type GitHub = ReturnType<typeof gh.client>;
 
-const fixCi = (run: gh.Run | null): FixCi | undefined => {
-  if (!run) { return undefined; }
-  if (run.status !== "completed") { return "running"; }
-  if (run.conclusion === "success") { return "passed"; }
-  return run.conclusion === "failure" || run.conclusion === "timed_out" ? "failed" : undefined;
-};
-
-// A run-ci pull request is judged by its own tests.yml run, so its issue's icon follows that run (#891).
-const fixRuns = (github: GitHub, repo: string, marks: IssueMarks, details: gh.PullRequestDetail[]) =>
-  Promise.all(details.filter(({ labels, headSha }) => labels.includes(gh.RUN_CI_LABEL) && headSha !== "").map(async ({ headSha, closes }) => {
-    const ci = fixCi(await gh.headRun(github, repo, headSha).catch(() => null));
-    if (ci) { for (const issue of closes) { marks.ci.set(issue, ci); } }
-  }));
+// Only tf's loop reads the state, with its own client (#1158, #1159).
+export interface SignedIn {
+  github: GitHub;
+  repo: string;
+  main?: Input;
+  blockers?: Blockers;
+}
 
 const asked = (github: GitHub, repo: string, number: number) => gh.issueComments(github, repo, number).then(askedKevin, () => false);
 
-// The marks tf's own pane gets from its loop, read from GitHub and the agents' worktrees. tf asks Kevin in a comment,
-// on a stopped agent's issue or on the red issue its fixer gave up on, so those read the same as in tf (#580).
+// The marks tf's own pane gets from its loop, read from GitHub and the agents' worktrees. tf asks Kevin in a comment
+// on a stopped agent's issue, so those read the same as in tf (#580).
 // Also each issue's open pull requests, for its note.
-const issueMarks = async (github: GitHub, repo: string, cwd: string, red: Promise<number[]>) => {
+const issueMarks = async (github: GitHub, repo: string, cwd: string) => {
   const marks: IssueMarks = noMarks();
   const closers = new Map<number, number[]>();
-  const [merge, agents] = await Promise.all([
-    gh.openMergeability(github, repo).catch((): gh.Mergeability => ({ conflicted: [], unknown: [], open: [], drafts: [] })),
+  const [open, stateFiles, worktrees] = await Promise.all([
+    gh.openPullRequests(github, repo).catch(() => []),
+    agentTable(cwd)
+      .then(({ rows }) => rows())
+      .catch(() => []),
     agentIssues(cwd).catch(() => []),
   ]);
-  const conflicting = merge.conflicted.map(pr => pr.number);
-  const details = await gh.pullRequestDetails(github, repo, [...new Set([...merge.open, ...merge.drafts])]).catch(() => []);
-  for (const pr of details) {
+  // A worktree whose agent never wrote a state file still has an issue tf may have asked about.
+  const agents = new Map(stateFiles.filter(({ kind }) => kind === 'agent').map(row => [branchIssue(row.worktree), row]));
+  const refusals = refusalsOf(stateFiles);
+  // Who closes what comes from a read of its own: the details query is keyed by the open list, so a held client finds
+  // none once that list changes past the loop's last build (#1640).
+  for (const pr of open) {
     for (const issue of pr.closes) {
       marks.inReview.add(issue);
       closers.set(issue, [...(closers.get(issue) ?? []), pr.number]);
-      if (conflicting.includes(pr.number)) { marks.conflicted.add(issue); }
-      if (merge.drafts.includes(pr.number) && pr.body.trimStart().startsWith(gh.NEEDS_APPROVAL)) { marks.awaiting.add(issue); }
     }
   }
-  await Promise.all([
-    fixRuns(github, repo, marks, details),
-    ...agents.map(async ({ issue: number, dir }) => {
-      if (await alive(dir)) { marks.working.add(number); }
-      else if (await asked(github, repo, number)) { marks.asking.add(number); }
+  const drafts = new Set(open.filter(({ draft }) => draft).map(({ number }) => number));
+  const details = await gh
+    .pullRequestDetails(
+      github,
+      repo,
+      open.map(({ number }) => number),
+    )
+    .catch(() => []);
+  for (const pr of details) {
+    for (const issue of pr.closes) {
+      // A draft's conflicts are never shown.
+      if (pr.conflicted && !drafts.has(pr.number)) {
+        marks.conflicted.add(issue);
+      }
+      if (gh.isStuck(pr)) {
+        marks.stuck.add(issue);
+      }
+    }
+  }
+  await Promise.all(
+    worktrees.map(async ({ issue: number, dir }) => {
+      const row = agents.get(number);
+      // The mod keeps the pid only while the subagent runs (#906).
+      if (row?.state === 'working' && processAlive(row.pid ?? undefined)) {
+        marks.working.add(number);
+      } else if (row?.state === 'complete' && !marks.inReview.has(number) && (await commitsAhead(dir)) > 0) {
+        marks.delivering.add(number);
+      } else if (await asked(github, repo, number)) {
+        marks.asking.add(number);
+      }
     }),
-  ]);
-  await Promise.all((await red).map(async number => {
-    if (await asked(github, repo, number)) { marks.phases.set(number, "question"); }
-  }));
-  return { marks, closers };
+  );
+  return { marks, closers, refusals };
 };
 
-// The fixer's phase as tf's status row reads it once tf asked Kevin on a red issue (#612).
-const withFixerPhase = async (github: GitHub, repo: string, main: MainState) => {
-  const gaveUp = await Promise.all((main.fixing ?? []).map(number => asked(github, repo, number)));
-  return gaveUp.includes(true) ? { ...main, phase: "question" as const } : main;
+// Only a running tests run costs the extra read, and a failed read leaves the state without progress.
+const withProgress = async (github: GitHub, repo: string, run: gh.Run | null, main: MainState): Promise<MainState> => {
+  if (!run || run.status === 'completed') {
+    return main;
+  }
+  const progress = await gh.testsProgress(github, repo, run.headSha).catch(() => undefined);
+  return progress ? { ...main, progress } : main;
 };
 
 // tf's pane notes what its loop did as it happens and keeps that in memory. A screen that isn't tf's own reads the
 // same from tf's newest marked comment on the issue or on an open pull request that closes it.
-const latestNote = (notes: gh.TfNote[], shown: number, closers: number[]) =>
+const latestNote = (notes: TfNote[], shown: number, closers: number[]) =>
   notes
     .filter(({ number }) => number === shown || closers.includes(number))
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
     .map(({ number, text }) => (number === shown ? text : `#${number} ${text}`))
     .at(0);
 
-const review = async (cwd: string, config: Config) => {
-  try {
-    const size = reviewSize(config);
-    const lines = await unreviewedLines(cwd);
-    return { ...shortReviewBar(lines, size), full: isFull(lines, size), from: await lastReviewedCommit(cwd) };
-  } catch (error) {
-    return { text: `review: ${message(error).split("\n")[0]}`, full: true };
-  }
-};
-
 // The release button's question names what a release would cut; a failed check leaves it quiet, as tf's own pane does.
-const release = async (github: GitHub, repo: string) => {
-  const candidate = await gh.releaseCandidate(github, repo).catch(() => null);
-  if (!isDue(candidate)) { return { due: false }; }
-  const since = candidate.since === null ? "first release" : `${candidate.since.commits} commits since ${candidate.since.tag}`;
+const release = async (cwd: string, github: GitHub, repo: string, main: Input | undefined, trains: boolean) => {
+  const candidate = await gh
+    .releaseCandidate(github, repo, () => latestReleaseTag(cwd), main && (() => main('main.completed_run')), main && (() => main('main.head')), trains)
+    .catch(() => null);
+  if (!isDue(candidate)) {
+    return { due: false };
+  }
+  const since = candidate.since === null ? 'first release' : `${candidate.since.commits} commits since ${candidate.since.tag}`;
   return { due: true, sha: candidate.sha, tag: releaseTag(candidate.sha), since };
 };
 
 // What tf derives on a refresh, read once and changed by nothing: for a screen that isn't tf's own.
 // A rate limit shows as tf's own pause line in place of main's state.
-export const snapshot = async (cwd: string) => {
-  const { github, repo } = await signedIn(cwd);
+export const snapshot = async (cwd: string, { github, repo, main, blockers }: SignedIn) => {
   const config = await loadConfig(cwd);
   const { warning } = config;
+  const trains = config.merge === 'train';
   try {
-    const main = readState(github, repo).then(({ run: _run, ...read }) => withFixerPhase(github, repo, read));
-    const marked = issueMarks(github, repo, cwd, main.then(({ fixing }) => fixing ?? [], () => []));
-    const [state, issues, { marks, closers }, bar, due, notes, behind] = await Promise.all([
-      main,
-      gh.paneIssues(github, repo).catch((error: unknown) => ({ error: message(error) })),
-      marked,
-      review(cwd, config),
-      release(github, repo),
-      gh.tfNotes(github, repo).catch(() => []),
+    const [state, lists, { marks, closers, refusals }, due, notes, behind] = await Promise.all([
+      readState(github, repo, main).then(({ run, ...read }) => withProgress(github, repo, run, read)),
+      openIssues(github, repo, blockers).catch((error: unknown) => ({ error: message(error) })),
+      issueMarks(github, repo, cwd),
+      release(cwd, github, repo, main, trains),
+      tfNotes(github, repo).catch(() => []),
       behindOrigin(cwd),
     ]);
-    const shared = { repo, main: state, warning, behind, review: bar, release: due };
-    if ("error" in issues) { return { ...shared, issues: [], issuesError: issues.error }; }
+    const shared = {
+      repo,
+      main: { ...state, ...mainLabel(state) },
+      warning,
+      behind,
+      warnings: warnings(behind, warning),
+      release: due,
+    };
+    if ('error' in lists) {
+      return { ...shared, issues: [], issuesError: lists.error };
+    }
     const note = (shown: number) => latestNote(notes, shown, closers.get(shown) ?? []);
     // The open pull requests that close each issue, so the mod offers no agent where tf's pull-request machine starts them (#938).
-    const withPullRequests = (listed: gh.IssueStatus): gh.IssueStatus & { pullRequests: number[] } =>
-      Object.assign(listed, { pullRequests: closers.get(listed.number) ?? [], ...(listed.subIssues ? { subIssues: listed.subIssues.map(withPullRequests) } : {}) });
-    return { ...shared, issues: issues.map(listed => Object.assign(withPullRequests(listed), { icon: stateIcon(listed, marks), note: note(listed.number) })) };
+    const row = (listed: IssueStatus): IssueStatus & { pullRequests: number[]; status: string; asking?: true; refusal?: Refusal } =>
+      Object.assign(listed, {
+        pullRequests: closers.get(listed.number) ?? [],
+        icon: stateIcon(listed, marks),
+        status: issueState(listed, marks),
+        note: note(listed.number),
+        ...(refusals.has(listed.number) ? { refusal: refusals.get(listed.number) } : {}),
+        ...(listed.state === 'open' && marks.asking.has(listed.number) ? { asking: true as const } : {}),
+        ...(listed.subIssues ? { subIssues: listed.subIssues.map(row) } : {}),
+      });
+    return { ...shared, issues: lists.issues.map(row), iceboxed: lists.iceboxed.map(row) };
   } catch (error) {
-    if (gh.isRateLimit(error)) { return { repo, warning, issues: [], error: pausedLine(error) }; }
+    if (gh.isRateLimit(error)) {
+      return { repo, warning, warnings: warnings(undefined, warning), issues: [], error: pausedLine(error) };
+    }
     throw error;
   }
 };
@@ -151,22 +190,60 @@ export const dispatch = async (cwd: string, kind: gh.Kind) => {
   await gh.startRun(gh.dispatchClient(token, app), await githubRepo(cwd), kind);
 };
 
-// One issue with its body, its comments, the open pull request on its branch and the drafts it waits on Kevin to approve, for a screen that isn't tf's own to drill into.
-export const issue = async (cwd: string, number: number) => {
-  const { github, repo } = await signedIn(cwd);
-  const [detail, approvals, pullRequest] = await Promise.all([
-    gh.issueDetail(github, repo, number),
-    gh.approvalPullRequests(github, repo, number).catch(() => []),
-    gh.issuePullRequest(github, repo, number).catch(() => undefined),
-  ]);
-  return { ...detail, approvals, pullRequest };
+// Without its own read held, the issue's row in a list the loop read stands in, with the comments the loop read.
+const listedDetail = async (github: GitHub, repo: string, number: number): Promise<gh.IssueDetail> => {
+  const [listed, comments] = await Promise.all([listedIssue(github, repo, number), gh.authoredIssueComments(github, repo, number).catch(() => [])]);
+  if (!listed) {
+    throw new Error(`#${number} is not in what tf's loop has read`);
+  }
+  return {
+    number,
+    title: listed.title,
+    url: listed.html_url,
+    state: listed.state === 'closed' ? 'closed' : 'open',
+    stateReason: listed.state_reason ?? undefined,
+    author: listed.user?.login ?? '',
+    labels: listed.labels.map(label => (typeof label === 'string' ? label : (label.name ?? ''))).filter(Boolean),
+    body: listed.body ?? '',
+    comments,
+  };
 };
 
-// The release the button offers, cut only while it is still the one offered: main may have moved since.
-export const cutRelease = async (cwd: string, sha: string) => {
-  const { github, repo } = await signedIn(cwd);
-  const candidate = await gh.releaseCandidate(github, repo);
-  if (!isDue(candidate) || candidate.sha !== sha) { throw new Error(`no release due at ${sha.slice(0, 7)}`); }
+// One issue with its body, its comments and the pull request its tabs draw, for a screen that isn't tf's own
+// to drill into. The loop answers it from what its reads hold (#1391).
+export const drillIssue = async ({ github, repo }: SignedIn, number: number) => {
+  const [detail, pullRequest] = await Promise.all([
+    gh.issueDetail(github, repo, number).catch((error: unknown) => (isNotFound(error) ? Promise.reject(error) : listedDetail(github, repo, number))),
+    gh.issuePullRequest(github, repo, number).catch(() => undefined),
+  ]);
+  return { ...detail, pullRequest };
+};
+
+export const trainsOn = (cwd: string) =>
+  loadConfig(cwd).then(
+    ({ merge }) => merge === 'train',
+    () => false,
+  );
+
+// The release the button offers, cut only while it is still the one offered: main may have moved since. Only the loop
+// reads the store's releases (#1474, #3397), so the review site's button cuts it there.
+export const cutRelease = async (cwd: string, sha: string, connect: () => Promise<{ github: GitHub; repo: string }>) => {
+  const { github, repo } = await connect();
+  const candidate = await gh.releaseCandidate(github, repo, () => latestReleaseTag(cwd), undefined, undefined, await trainsOn(cwd));
+  if (!isDue(candidate) || candidate.sha !== sha) {
+    throw new Error(`no release due at ${sha.slice(0, 7)}`);
+  }
+  const tag = releaseTag(sha);
+  return `released ${tag} ${await gh.createRelease(github, repo, tag, sha)}`;
+};
+
+// `tf release` cuts what the loop offers, with its own client, so the release goes out from the command that asked.
+export const cutOffered = async (cwd: string, sha: string, offered: unknown, connect: typeof signedIn = signedIn) => {
+  const { due, sha: at } = (offered ?? {}) as { due?: unknown; sha?: unknown };
+  if (due !== true || at !== sha) {
+    throw new Error(`no release due at ${sha.slice(0, 7)}`);
+  }
+  const { github, repo } = await connect(cwd);
   const tag = releaseTag(sha);
   return `released ${tag} ${await gh.createRelease(github, repo, tag, sha)}`;
 };
@@ -174,20 +251,19 @@ export const cutRelease = async (cwd: string, sha: string) => {
 export const section = (title: string, lines: string[]) => (lines.length > 0 ? [`${title}:`, ...lines.map(line => `  ${line}`)] : [`${title}: none`]);
 
 // Everything at once for a status question, as lines for a chat to read.
-export const report = async (cwd: string) => {
-  const { github, repo } = await signedIn(cwd);
+export const report = async ({ github, repo, main: inputs }: SignedIn) => {
   const [main, issues, pullRequests, runs] = await Promise.all([
-    readState(github, repo),
+    readState(github, repo, inputs),
     gh.openIssues(github, repo),
     gh.pullRequestSummaries(github, repo),
     gh.recentRuns(github, repo),
   ]);
-  const running = main.running ? ` (${main.running} run in progress)` : "";
-  const fixing = main.fixing && main.fixing.length > 0 ? ` (fixing #${main.fixing.join(" #")})` : "";
+  const running = main.running ? ` (${main.running} run in progress)` : '';
+  const fixing = main.fixing && main.fixing.length > 0 ? ` (fixing #${main.fixing.join(' #')})` : '';
   return [
     `State: ${main.state}${running}${fixing}`,
-    ...section("Open issues", issues.map(gh.issueLine)),
-    ...section("Pull requests", pullRequests.map(gh.pullRequestLine)),
+    ...section('Open issues', issues.map(gh.issueLine)),
+    ...section('Pull requests', pullRequests.map(gh.pullRequestLine)),
     ...section(`${gh.WORKFLOW} runs on main`, runs.map(gh.runLine)),
   ];
 };

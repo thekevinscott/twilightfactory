@@ -1,0 +1,9 @@
+target = "file"
+commit = "68a55219"
+file = "tests/specs/twilight-factory/train/fetch-locks.test.ts"
+line = 1
+column = 1
+level = 2
+comment = "The spec for #2239, that tf's train fetches and its pull of main never trip over each other's git locks, now runs `tf run` instead of calling tf's fetch and pull code directly, which #2370 forbids under tests/specs. Main moves ten times while the loop ticks the train every 200ms, and the spec checks that tf pulls each new main and never prints a ref-lock failure or a couldn't-pull-main line. Flagged because the old spec fired the fetches and the pull at the same instant, fifteen rounds over, while the loop only makes them overlap when its timing happens to line them up. If the fix regresses, this spec may still pass on a quiet runner, so the couldn't-pull-main error could come back in the pane unnoticed. Check whether #2239 wants a way to force that overlap from outside."
+source = "pr #2371"
+created = 2026-12-10T04:59:49Z

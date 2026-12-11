@@ -1,0 +1,9 @@
+target = "file"
+commit = "9a752000"
+file = "tests/specs/twilight-factory/run/state-no-reads.test.ts"
+line = 67
+column = 1
+level = 2
+comment = "Spec changed for #1667 without seeing its CI failure: it never failed locally. The refresh-timer test took its baseline while gh's first polls could still fire events that reread the state, so it now waits for the comment-read count to hold still for 2s first. A refresh-timer reread still fails it, by never settling. The first test's 2s quiet window is unchanged and could still flake on a stalled runner."
+source = "issue #1667"
+created = 2026-12-08T14:42:57Z

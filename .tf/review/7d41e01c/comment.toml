@@ -1,0 +1,9 @@
+target = "file"
+commit = "241a6160"
+file = "tests/request-paths.ts"
+line = 24
+column = 1
+level = 2
+comment = "The test proxy now lets four GitHub reads through that tf already made but no spec had hit before: the two ruleset reads when tf sets up the train's required check, and the RepositoryId and IssuePullRequestMap queries when it opens a pull request. The loop-driven specs from #2370 hit them. The allowlist spec only accepts the audit's issue numbers (#1387 to #1394), so the ruleset reads are filed under #1390 (main's and the train's reads) and the two queries under #1389 (the issue-to-PR map and delivery's reads). Flagged because those numbers are a best guess made without Kevin: no audit issue was written with the ruleset reads in mind. If wrong, the allowlist points at an issue that will never remove these reads. Check whether they want their own tracking issue."
+source = "pr #2371"
+created = 2026-12-09T23:16:46Z

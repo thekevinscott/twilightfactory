@@ -1,0 +1,14 @@
+target = "file"
+commit = "d47fb211"
+file = "packages/twilight-factory/src/throughput-command.ts"
+line = 1
+column = 1
+level = 3
+comment = """
+Changed: tf throughput now reads GitHub: the last 100 finished train runs, and the job logs of each failed one whose pull requests landed unchanged.
+Why: Which tests failed lives only in the runs' logs (#3216). Before, the command read git alone (#1646).
+Risk: It shares the GitHub rate limit, and only the last 100 train runs are seen, so a long --since window can undercount. With no token it prints no flakes and stays git-only.
+Check: Nothing, for the record.
+"""
+source = "issue #3216"
+created = 2026-12-11T12:18:51Z

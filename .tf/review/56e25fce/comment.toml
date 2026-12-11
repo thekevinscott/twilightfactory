@@ -1,0 +1,9 @@
+target = "file"
+commit = "f2a1f4c4"
+file = "tests/request-paths.ts"
+line = 24
+column = 1
+level = 2
+comment = "Put `query ClosingIssues` back on the plain-read list under #1391, guessed as the audit that owns the pane's reads. The pane's noticeRouter (extension.ts) still sends it outside a poll; 605ed860 had dropped it as poll-only."
+source = "issue #1587"
+created = 2026-12-08T05:00:11Z

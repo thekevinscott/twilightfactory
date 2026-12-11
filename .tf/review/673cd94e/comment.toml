@@ -1,0 +1,9 @@
+target = "file"
+commit = "b77307d3"
+file = "packages/twilight-factory/review-site/index.html"
+line = 38
+column = 1
+level = 2
+comment = "Skips live only in the page: a reload or a new tab brings skipped cards back in their usual order. Picked to avoid stored state."
+source = "issue #1506"
+created = 2026-12-08T02:26:36Z

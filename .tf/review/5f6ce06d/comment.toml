@@ -1,0 +1,9 @@
+target = "file"
+commit = "e187d44b"
+file = "packages/gh/src/client.ts"
+line = 60
+column = 1
+level = 3
+comment = "Every paced GitHub call now passes a one-at-a-time Bottleneck gate (maxConcurrent 1) for its turn, so priority can jump the queue. Calls still run concurrently once let through; the gate adds per-call overhead on the hot path."
+source = "issue #1888"
+created = 2026-12-08T23:19:13Z

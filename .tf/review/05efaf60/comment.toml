@@ -1,0 +1,9 @@
+target = "file"
+commit = "71ed6474"
+file = "packages/twilight-factory/review-site/card.js"
+line = 87
+column = 1
+level = 3
+comment = "Merging main (#1507) gave `card` two second-argument shapes: #1504's diff files array and #1507's merged pull request. It takes either, so both specs stay unchanged; with a diff, the pull request goes fourth."
+source = "pr #1524"
+created = 2026-12-07T12:00:00Z

@@ -1,0 +1,17 @@
+target = "file"
+commit = "f14ef9670"
+file = "tests/specs/twilight-factory/review/review-site-pane-graph-status.test.ts"
+line = 140
+column = 1
+level = 2
+comment = """
+Changed: the status-columns spec from #2597 now expects the blocked-by line to run from blocked #2 to its blocker #1, not from #1 to #2.
+
+Why: #2615 asks for every line to run from the blocked issue to its blocker. #2597's spec landed while this pull request waited and still named the old direction, so the train failed on it.
+
+Risk: a test from another issue changed to fit #2615. The assertion still checks that exactly one line draws; only its direction flipped.
+
+Check: nothing, for the record.
+"""
+source = "pr #2619"
+created = 2026-12-10T18:17:39Z

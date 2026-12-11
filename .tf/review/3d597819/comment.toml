@@ -1,0 +1,9 @@
+target = "file"
+commit = "bfa1cbf1"
+file = "packages/twilight-factory/mod/worker/tf-worker-guard.mjs"
+line = 123
+column = 1
+level = 1
+comment = "The guard now ignores quoted strings when it looks for gh and git push, so `bash -c '...'` or `eval '...'` that runs gh still passes. It passed before this change too; the guard never refused those."
+source = "issue #1522"
+created = 2026-12-08T02:40:51Z

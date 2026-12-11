@@ -1,0 +1,6 @@
+target = "pr"
+commit = "49ce8c9e"
+level = 2
+comment = "Picked without Kevin: key `run_from`, values `\"green\"` and `\"main\"`, default `\"main\"` so other repos and existing specs keep today's behaviour. The main checkout still follows main either way, so the global `tf` CLI and agents stay current; only the loop runs from green. The worktree follows the green run's sha directly rather than fetching `origin/green`, so it doesn't wait on the ref write."
+source = "issue #1698"
+created = 2026-12-08T15:55:41Z

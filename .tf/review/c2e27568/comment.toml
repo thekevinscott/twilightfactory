@@ -1,0 +1,11 @@
+target = "pr"
+commit = "894e1112"
+level = 2
+comment = """
+Changed: tf tells which commits already had a fixer from a tf/red-issue status it sets on the commit, so a commit gets one fixer even after its issue closes. A later failed commit with no fixer gets its own at once, even if the landed fix already covers it.
+Why: Redundant fixes are allowed (#2464), and without the mark a closed fixer's commit would get a second fixer while the run on the fix is still going.
+Risk: A guess made without you. If setting the status fails, the same commit can get a second fixer.
+Check: Nothing, for the record.
+"""
+source = "issue #2464"
+created = 2026-12-10T19:06:29Z

@@ -1,0 +1,9 @@
+target = "file"
+commit = "e7e4ff53"
+file = "tests/vitest.config.ts"
+line = 20
+column = 1
+level = 2
+comment = "The gh specs and the spec-prose check no longer run on any train. This pull request (#2370) moved them out of tests/specs into packages/gh/tests and packages/docs/tests, because they import tf's packages and #2367 says specs use only tf's public surface. Meanwhile main landed #2361: CI runs only the specs under tests/, never a package's own tests, and a spec now fails if the suite names any packages/ path. On merging main I kept #2361. Flagged because nothing in CI now checks that every spec carries its doc comment, or the gh package's poll and webhook behaviour. If either breaks, only an agent that runs those package tests by hand would see it. Check whether spec-prose should come back as an integration spec that reads the test files from outside, without importing the docs package."
+source = "pr #2371"
+created = 2026-12-10T01:32:56Z

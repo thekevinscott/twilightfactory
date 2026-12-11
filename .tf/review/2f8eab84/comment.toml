@@ -1,0 +1,9 @@
+target = "commit"
+commit = "54e4f238"
+file = "tests/budget/review-long-chat.test.ts"
+line = 116
+column = 1
+level = 3
+comment = "The review page's paint budget now times issue row #5 on the mod tab, not any issue row. Waiting on any row failed the train, because two rows show and the browser test refuses a wait that matches two. Flagged because `tf test` can't run specs in tests/budget: its run leaves out the budget suite, so it finds no spec and fails. I checked this one locally instead (row 1475 ms, card 56 ms, budget 2000 ms). Check that the next train's budget job passes, and consider an issue so `tf test` can run budget specs."
+source = "pr #2353"
+created = 2026-12-10T00:54:35Z

@@ -1,0 +1,9 @@
+target = "file"
+commit = "984a8b64"
+file = "packages/state-machines/system/src/system.ts"
+line = 30
+column = 1
+level = 0
+comment = "Guess without Kevin: with no timer, main is tested once per new head (GO when the last run's head isn't main's head). A failed run stays shown as failing, from a new `failing` flag on main's state, until the next head is tested."
+source = "issue #1809"
+created = 2026-12-09T00:22:04Z

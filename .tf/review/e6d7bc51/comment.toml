@@ -1,0 +1,9 @@
+target = "file"
+commit = "d6bf0e9d"
+file = "packages/twilight-factory/src/implementors/pull-request.ts"
+line = 17
+column = 1
+level = 1
+comment = "On its first tick, tf may open `Follow up #N` PRs for other recently merged PRs whose agents finished with commits that main lacks. Commits already in main, such as #1891's that went out by hand in #1893, are skipped."
+source = "issue #1894"
+created = 2026-12-08T23:42:02Z

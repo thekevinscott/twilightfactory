@@ -1,0 +1,9 @@
+target = "file"
+commit = "4d6641e4"
+file = "tests/setup.ts"
+line = 254
+column = 1
+level = 2
+comment = "Main changed how the test harness swaps a spec's tf loop: the new loop starts in a folder of its own and its socket is renamed over the old one, so no socket is ever missing (#2415). Merging that in, this pull request now keeps main's swap and drops its own pause-and-remove step. It keeps the rest of #2301: tf has no test-only setting for spec loops any more, and a restart lets the old loop finish the reads it already took, then kills it and waits for it to exit, in place of main's fixed 10 seconds. The spec that counts live loops after a restart now finds them by the repo they run in, since each new loop has its own folder. Flagged because it is a merge choice made without you. If it is wrong, a spec's old loop could take the socket back from the new one. Check that the mod specs that switch fixtures stay steady on trains."
+source = "pr #2431"
+created = 2026-12-10T02:30:11Z

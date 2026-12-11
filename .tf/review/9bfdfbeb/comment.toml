@@ -1,0 +1,9 @@
+target = "file"
+commit = "a36a75c1"
+file = "packages/twilight-factory/src/active-session.ts"
+line = 149
+column = 1
+level = 3
+comment = "The socket check runs on its own 5s timer, not the loop's refresh tick, which is a minute by default and an hour in specs. 5s picked without Kevin; a stat per tick is free."
+source = "issue #1635"
+created = 2026-12-08T12:31:55Z

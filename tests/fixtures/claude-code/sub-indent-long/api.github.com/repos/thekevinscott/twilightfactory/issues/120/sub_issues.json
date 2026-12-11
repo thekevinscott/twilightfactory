@@ -1,0 +1,47 @@
+[
+  {
+    "number": 121,
+    "node_id": "I_node121",
+    "title": "First child task, whose title runs on past the right edge of a narrow pane",
+    "body": "The first child body.",
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/121",
+    "state": "open",
+    "user": {
+      "login": "thekevinbot"
+    },
+    "labels": [],
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-24T23:00:00Z",
+    "closed_at": null
+  },
+  {
+    "number": 122,
+    "node_id": "I_node122",
+    "title": "Second child task, with a long title that also cuts short",
+    "body": null,
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/122",
+    "state": "open",
+    "user": {
+      "login": "thekevinbot"
+    },
+    "labels": [],
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-24T23:00:00Z",
+    "closed_at": null
+  },
+  {
+    "number": 123,
+    "node_id": "I_node123",
+    "title": "Finished child task",
+    "body": null,
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/123",
+    "state": "closed",
+    "user": {
+      "login": "thekevinbot"
+    },
+    "labels": [],
+    "created_at": "2026-11-01T00:00:00Z",
+    "updated_at": "2026-11-24T23:00:00Z",
+    "closed_at": "2026-11-20T00:00:00Z"
+  }
+]

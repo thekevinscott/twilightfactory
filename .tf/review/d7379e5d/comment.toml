@@ -1,0 +1,9 @@
+target = "file"
+commit = "7ce13986"
+file = "packages/twilight-factory/src/scheduled-agents.ts"
+line = 97
+column = 3
+level = 3
+comment = "Found while writing the #1540 spec: `fetchRuns` creates `.state/runs/` only inside its per-run loop, so when GitHub lists no runs, writing `runs.json` fails with ENOENT and the new run never starts. Out of scope for #1540, whose spec recovers with one run. Needs its own issue."
+source = "issue #1540"
+created = 2026-12-08T03:04:08Z

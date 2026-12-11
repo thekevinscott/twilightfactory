@@ -1,0 +1,9 @@
+target = "file"
+commit = "c4ccabe4"
+file = "tests/specs/ci/typecheck.test.ts"
+line = 1
+column = 1
+level = 4
+comment = "Format-only diff: the commit hook (#1831) formats every staged file of a merge, and main's copy is unformatted. Restoring main's copy gets reformatted on commit. No assertion changed."
+source = "pr #1795"
+created = 2026-12-08T22:36:57Z

@@ -1,0 +1,9 @@
+target = "file"
+commit = "56833368"
+file = ".github/workflows/main-is-green.yml"
+line = 25
+column = 1
+level = 2
+comment = "Without GitHub access I couldn't read the 05:00:38Z/05:00:39Z run list. Assumed two pull_request gate runs on one head (e.g. opened and labeled) each found no tests.yml run and dispatched. Fix: gate runs on a head queue (concurrency, no cancel), and a dispatching run waits up to 60s for GitHub to list its run. A third run arriving while one is queued cancels the queued one; the newest still reports. The unmerged issue-1669 branch should not land on top of this."
+source = "issue #1677"
+created = 2026-12-08T14:12:19Z

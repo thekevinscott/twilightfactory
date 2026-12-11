@@ -1,0 +1,9 @@
+target = "file"
+commit = "81d715a0"
+file = "packages/docs/index.md"
+line = 11
+column = 1
+level = 4
+comment = "Also fixed the same claim in `packages/docs/index.md`, which the issue did not name."
+source = "issue #1670"
+created = 2026-12-08T14:06:06Z

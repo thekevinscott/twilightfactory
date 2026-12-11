@@ -1,0 +1,9 @@
+target = "file"
+commit = "0df8d269"
+file = "packages/twilight-factory/src/pull-request-agent.ts"
+line = 23
+column = 1
+level = 3
+comment = "Left `beyondMainSection` (#1664) as is: it still says the \"Main is green\" check blocks on the failures main's last run lacks. Under #1701 the fix PR's gate blocks on every failure, so that line may now mislead. Out of scope for #1832, which names only FIXER_BRIEF."
+source = "issue #1832"
+created = 2026-12-08T22:02:29Z

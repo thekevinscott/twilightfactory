@@ -1,0 +1,6 @@
+target = "pr"
+commit = "1abfa918"
+level = 2
+comment = "An image dropped or pasted into the review site's chat now reaches the session as a file path in the message, not as an attached image like Claude Code's terminal makes (#2579). tf writes the image to `/tmp/tf-chat-images/` and the session opens it with its Read tool. Flagged because it is a guess made without you: Claude Code's mod API can't submit image bytes, and it says pasted images are never expanded for a mod's prompt. The files also stay in `/tmp` until the OS clears it; tf decides nothing from them. Check that a dropped image shows up in the session and that Claude reads it."
+source = "issue #2579"
+created = 2026-12-10T15:05:17Z

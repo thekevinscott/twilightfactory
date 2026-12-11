@@ -1,0 +1,9 @@
+target = "file"
+commit = "04de2715"
+file = "packages/twilight-factory/src/pull-request-tick.ts"
+line = 1
+column = 1
+level = 0
+comment = "Agent machine input: on a run-ci PR, \"Main is green\" failing its own failed run now counts as a change on the target, so a finished PR agent restarts on it (agent README's 'also a change' row)."
+source = "issue #1768"
+created = 2026-12-08T17:42:04Z

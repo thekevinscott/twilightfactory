@@ -1,0 +1,6 @@
+target = "pr"
+commit = "6c53eba7"
+level = 2
+comment = "Picked \"failing\" with the red dot for a failed main with no issue open, over \"stuck\". Changed two specs in tests/specs/twilight-factory/state/basic.test.ts that expected \"🟠 fixing\" in that same state, per #1576."
+source = "issue #1576"
+created = 2026-12-08T03:52:52Z

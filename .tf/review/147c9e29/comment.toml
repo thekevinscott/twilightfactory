@@ -1,0 +1,9 @@
+target = "file"
+commit = "d06bc8f7"
+file = "packages/state-machines/pull-request/src/pull-request.ts"
+line = 31
+column = 3
+level = 2
+comment = "A feeder that already has auto-merge on (e.g. from before `merge = \"train\"` was set) is left as is, not turned off. Guessed without Kevin; the issue only says no SET_TO_AUTOMERGE."
+source = "issue #1802"
+created = 2026-12-08T21:37:44Z

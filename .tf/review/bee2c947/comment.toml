@@ -1,0 +1,6 @@
+target = "pr"
+commit = "f42c6df8"
+level = 2
+comment = "Settled #1357's open questions without Kevin: a plain function, not a state machine; failure detection is a classifier the caller passes per provider; nothing stored, each start tries the list from the top. Not wired into agent starts yet: agents run as Claude Code subagents, which can't run Codex or a local Qwen, so wiring waits on a host that can."
+source = "issue #1357"
+created = 2026-12-08T19:21:59Z

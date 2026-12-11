@@ -1,0 +1,9 @@
+target = "file"
+commit = "86e365fd"
+file = "packages/twilight-factory/mod/hooks/agent-requests.ts"
+line = 250
+column = 1
+level = 2
+comment = "Merge with main commit 52a46cb9: a subagent counts as ended early only when no state folder it may work for names it, since this PR lets a resumed fixer work under another kind's state file."
+source = "pr #1697"
+created = 2026-12-08T18:05:26Z

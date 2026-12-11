@@ -1,0 +1,9 @@
+target = "file"
+commit = "97c346e1"
+file = "packages/twilight-factory/review-site/tabs.js"
+line = 46
+column = 1
+level = 2
+comment = "The review site now starts loading VS Code for the files tab one second after the page loads, plus the browser's next idle moment, whichever pane is open (#2557). Flagged because the one-second wait and the 200 ms budget for a settled page were picked without you. If the wait is too short, VS Code's start could slow a click on another tab made in that window; if the 200 ms budget is too tight on CI's runners, the new budget fails. VS Code's styles also load on every visit now, not only after the files tab opens. Check the CI log's 'files tab after the page settled' number and the system tab's first-paint number after this lands."
+source = "issue #2557"
+created = 2026-12-10T12:45:18Z

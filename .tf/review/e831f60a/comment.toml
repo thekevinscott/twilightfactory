@@ -1,0 +1,9 @@
+target = "file"
+commit = "fdad7b19"
+file = "packages/gh/tests/request-count.test.ts"
+line = 67
+column = 3
+level = 2
+comment = "Main (#1747) already reads the open list each poll for blocker changes, so the merge took its code and dropped this PR's GraphQL re-read. The spec keeps its no-per-issue-REST assertion and drops its one-GraphQL-query line."
+source = "pr #1619"
+created = 2026-12-08T19:25:44Z

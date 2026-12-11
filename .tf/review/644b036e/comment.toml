@@ -1,0 +1,9 @@
+target = "file"
+commit = "32ee0417"
+file = "packages/twilight-factory/src/fix-train.ts"
+line = 60
+column = 1
+level = 3
+comment = "A PR that conflicts with the other members is left out of the fix train, so it falls out of every train until something picks it up. The fix train's PR is found by opening one and treating GitHub's 422 as 'already open'."
+source = "issue #1803"
+created = 2026-12-08T21:40:33Z

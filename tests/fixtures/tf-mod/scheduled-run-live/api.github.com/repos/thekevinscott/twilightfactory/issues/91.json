@@ -1,0 +1,20 @@
+{
+  "number": 91,
+  "node_id": "I_node91",
+  "title": "Worktree cleanup can remove a worktree whose Claude Code subagent is still at work in it, so the agent loses its changes and starts over from the top of the issue with nothing kept at all",
+  "body": "The pane shows **bold words** and `code`.\n\nLast line of the body",
+  "html_url": "https://github.com/thekevinscott/twilightfactory/issues/91",
+  "state": "open",
+  "user": {
+    "login": "thekevinbot"
+  },
+  "labels": [
+    {
+      "name": "bug"
+    }
+  ],
+  "comments": 1,
+  "created_at": "2026-11-01T00:00:00Z",
+  "updated_at": "2026-11-24T23:00:00Z",
+  "closed_at": null
+}

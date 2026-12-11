@@ -1,0 +1,9 @@
+target = "file"
+commit = "3f28b9c8"
+file = "packages/twilight-factory/mod/hooks/search.tsx"
+line = 1
+column = 1
+level = 2
+comment = "Picked / to open the search, as in less and vim, and matching on the issue's number and title, case-insensitive; an epic stays when a sub-issue matches. Chosen without Kevin."
+source = "issue #1648"
+created = 2026-12-08T13:07:59Z

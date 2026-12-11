@@ -1,0 +1,6 @@
+target = "pr"
+commit = "bd3ebf69"
+level = 2
+comment = "Playwright replaced review-live.test.ts (deleted) and the index.html source checks in review-site-deck and review-site-skip; their deck.js and card.js unit checks stay."
+source = "issue #1513"
+created = 2026-12-08T02:41:16Z

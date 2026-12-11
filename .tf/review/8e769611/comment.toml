@@ -1,0 +1,6 @@
+target = "pr"
+commit = "7d5e5e10"
+level = 4
+comment = "The review page now has a row of level buttons (All, L0 to L4). Clicking one narrows the arrows to that level's cards, and clicking it again or All widens them back. After Mark reviewed, the page moves to the next unreviewed card; marked cards sort to the end and stay reachable. This is #2589. An earlier version of this branch also showed \"N of M unreviewed\" and a count on each level button; #2608 took both out again, so #1501 and #1505's no-counts rule holds. Nothing to check, for the record."
+source = "pr #2607"
+created = 2026-12-10T15:18:00Z

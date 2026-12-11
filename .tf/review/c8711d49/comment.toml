@@ -1,0 +1,6 @@
+target = "pr"
+commit = "24ea24a9"
+level = 0
+comment = "Changes the pull-request machine: a new `culprit` input starts the PR's agent, like a conflict or new comments."
+source = "issue #1805"
+created = 2026-12-08T21:35:31Z

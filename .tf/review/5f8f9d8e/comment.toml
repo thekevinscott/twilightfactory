@@ -1,0 +1,21 @@
+target = "file"
+commit = "1d8e154e"
+file = "packages/twilight-factory/mod/hooks/pane-look.ts"
+line = 262
+column = 1
+level = 2
+comment = """
+The pane now lists an issue that an open issue blocks as an indented row under its blocker, in the terminal pane and the browser copy alike (#2170). Once nothing open blocks it, it goes back to its own place.
+
+Rules picked without you:
+
+- With several open blockers it sits under the **lowest-numbered** one the pane lists at the top level. That holds still between ticks unless a blocker closes.
+- A chain (#3 waits on #2, which waits on #1) nests both under #1, so no row sits two levels deep. Issues that block each other in a loop stay where they are.
+- A blocker the pane doesn't list at the top level (iceboxed, or a sub-issue inside an epic) leaves the blocked issue where it is.
+- An epic never nests, so it can still open. Sub-issues inside an epic never move.
+- Blocked rows always show under their blocker; there is no expand key for them, so nothing gets hidden.
+
+Flagged because these are guesses. If one is wrong, a row sits somewhere you don't expect. Check that the nesting reads right in the pane.
+"""
+source = "issue #2170"
+created = 2026-12-09T15:59:45Z

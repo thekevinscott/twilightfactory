@@ -1,0 +1,9 @@
+target = "file"
+commit = "68a55219"
+file = "tests/specs/twilight-factory/run/loop-pane-live.test.ts"
+line = 1
+column = 1
+level = 2
+comment = "Main's spec for the live agents in the pane's one read (#2144) is rewritten to run `tf run` and read the pane with `tf pane --json`, since no spec may import tf's packages any more (#2370). It used to hand a fake list of live agents to the loop's server and call the live-agents code directly. Now it writes real agent state files into the repository and reads what the loop serves. One check changed shape: \"given a session that is gone, no agent counts\" became \"with another live session running tf, none of these agents count\", because from outside, a gone session simply means no session runs tf, and then every working agent counts. The read now also checks the settings in it. Flagged because a test changed to fit an issue. Check that the browser pane still marks only the agents of the session that runs tf."
+source = "pr #2371"
+created = 2026-12-10T04:58:06Z

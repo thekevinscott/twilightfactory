@@ -1,0 +1,9 @@
+target = "file"
+commit = "d6108b76"
+file = ".lefthook/install-pre-push.sh"
+line = 1
+column = 1
+level = 1
+comment = "`just install` now sets `core.hooksPath` to `.git/hooks-tf`, so lefthook skips its auto-sync and can't replace the signed-commit pre-push. Cost: a branch that changes lefthook.yml prints lefthook's \"core.hooksPath is set\" warning on each hook run until `just install` runs, and new lefthook hooks install only through `just install`."
+source = "issue #1306"
+created = 2026-12-08T03:58:47Z

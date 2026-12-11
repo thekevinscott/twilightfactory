@@ -1,0 +1,5 @@
+[
+  { "name": "claim", "color": "0e8a16", "description": "tf starts an agent on this issue" },
+  { "name": "red", "color": "d73a4a", "description": "tf's fixer: a tests run on main failed" },
+  { "name": "icebox", "color": "c5def5", "description": "tf leaves this issue alone, even with auto-pickup on" }
+]

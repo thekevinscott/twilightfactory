@@ -1,0 +1,9 @@
+target = "file"
+commit = "c55bd26a"
+file = "packages/twilight-factory/src/train.ts"
+line = 109
+column = 1
+level = 2
+comment = "Root cause not confirmed from the box. Best guess: the loop's service runs git without the agents' bot signing config, so it falls back to Kevin's personal GPG key from ~/.gitconfig, which can't sign headless; every train merge then failed and was treated as a conflict. This change makes the next tick log the real reason as `tf: train: ...`. If it is the signer, the loop needs the bot's signing config in its service environment. `buildFixTrain` in fix-train.ts has the same silent treat-any-failure-as-conflict pattern and was left alone."
+source = "issue #1905"
+created = 2026-12-09T00:36:52Z

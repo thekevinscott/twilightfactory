@@ -1,0 +1,6 @@
+target = "pr"
+commit = "fa5f22ad"
+level = 2
+comment = "Four existing review specs changed to fit the new card layout (#2586). The header spec no longer expects Mark reviewed in the header line, since the buttons now follow the comment. The hidden-files spec now looks for the toggle inside the card's evidence instead of at the top of the page. The diff and markdown specs open the evidence before using the diff, and the inline-comment check reads the comment's last copy, since the comment now also leads the card. Flagged because existing specs changed. For a flag on a file line, the comment now shows twice once the evidence is open: at the top, and beside its line. Check that this reads well, or ask for the inline copy to go."
+source = "issue #2586"
+created = 2026-12-10T15:14:26Z

@@ -1,0 +1,11 @@
+target = "pr"
+commit = "61e0cab23"
+level = 2
+comment = """
+Changed: tf's local issue copy now holds every issue and every issue comment in the repository, closed ones included, but still no pull requests, pull request comments, review comments or workflow runs.
+Why: #2693 asks for every issue with all its comments, for the bug-rate measurement (#2688). Your comment on it also names pull requests and actions, which I read as the rest of #2658, not this issue.
+Risk: A guess at scope. If you wanted pull requests and runs here too, the copy still lacks them. Pull request comments are told apart by their link containing /pull/; if GitHub ever links them as /issues/, they would show up as comment-only files that give no issue row.
+Check: That pull requests, review comments and runs each have an issue under #2658.
+"""
+source = "issue #2693"
+created = 2026-12-10T21:47:45Z

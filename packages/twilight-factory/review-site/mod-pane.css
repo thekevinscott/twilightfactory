@@ -1,0 +1,489 @@
+@layer review {
+  /* The terminal pane's cells: disclosure 2, emoji 3, dot 2 (mod/hooks/columns.tsx). Colours follow Claude Code's dark theme. */
+  .mod-pane,
+  .status-bar {
+    --cell: 1ch;
+    font: 0.82rem / 1.5 var(--mono);
+    white-space: pre;
+  }
+
+  /* The right gap matches the left one, which the chat's 0.5rem border gives (#2873). */
+  .mod-pane {
+    position: relative;
+    margin-block-end: 1rem;
+    padding-inline-end: 0.5rem;
+  }
+
+  /* The page's top row, above the chat and the pane (#2181). Its height is fixed so the chat can stick below it. */
+  .status-bar {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    flex: 0 0 100%;
+    display: flex;
+    align-items: center;
+    block-size: var(--status);
+    padding-inline: 1rem;
+    border-block-end: 1px solid var(--rule);
+    background: var(--night);
+  }
+
+  .status-bar .status-line {
+    flex: 1;
+    min-inline-size: 0;
+  }
+
+  :is(.mod-pane, .status-bar) button.plain {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 2px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  :is(.mod-pane, .status-bar) button.plain:focus-visible {
+    outline: 1px solid var(--muted);
+  }
+
+  :is(.mod-pane, .status-bar) .disclosure,
+  :is(.mod-pane, .status-bar) .emoji,
+  :is(.mod-pane, .status-bar) .dot {
+    display: inline-block;
+    flex: none;
+    overflow: hidden;
+  }
+
+  :is(.mod-pane, .status-bar) .disclosure {
+    inline-size: calc(2 * var(--cell));
+  }
+
+  :is(.mod-pane, .status-bar) .emoji {
+    inline-size: calc(3 * var(--cell));
+  }
+
+  :is(.mod-pane, .status-bar) .dot {
+    inline-size: calc(2 * var(--cell));
+  }
+
+  :is(.mod-pane, .status-bar) .status-row,
+  .mod-pane .list-header,
+  .mod-pane .issue-row,
+  .mod-pane .toggle-row {
+    display: flex;
+    align-items: baseline;
+    min-inline-size: 0;
+  }
+
+  /* Main's status word, browser only (#2185). The row is its containing block, so the state cell's overflow doesn't clip it. */
+  :is(.mod-pane, .status-bar) .status-row {
+    position: relative;
+  }
+
+  :is(.mod-pane, .status-bar) .status-dot {
+    flex: none;
+    cursor: pointer;
+  }
+
+  :is(.mod-pane, .status-bar) .status-dot:focus-visible {
+    outline: 1px solid var(--muted);
+  }
+
+  :is(.mod-pane, .status-bar) .tooltip {
+    display: none;
+    position: absolute;
+    z-index: 1;
+    padding-block: 0.1rem;
+    padding-inline: 0.4rem;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    background: var(--night);
+    color: var(--ink);
+  }
+
+  :is(.mod-pane, .status-bar) .status-dot:hover .tooltip,
+  :is(.mod-pane, .status-bar) .status-dot:focus-visible .tooltip {
+    display: block;
+  }
+
+  :is(.mod-pane, .status-bar) .state-cell {
+    display: flex;
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  :is(.mod-pane, .status-bar) .right-cell {
+    display: flex;
+    flex: none;
+    margin-inline-start: auto;
+    padding-inline-start: calc(2 * var(--cell));
+    gap: calc(2 * var(--cell));
+  }
+
+  .mod-pane .rule {
+    margin-block: 0.2rem;
+    border: 0;
+    border-block-start: 1px solid var(--rule);
+  }
+
+  .mod-pane .list-header .issue-header {
+    flex: 1;
+    padding-inline-start: calc(7 * var(--cell));
+  }
+
+  .mod-pane .text {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mod-pane .issue-row .pr {
+    flex: none;
+    margin-inline-start: auto;
+    padding-inline-start: var(--cell);
+  }
+
+  :is(.mod-pane, .status-bar) .dim {
+    color: var(--muted);
+    opacity: 0.7;
+  }
+
+  :is(.mod-pane, .status-bar) .bold {
+    font-weight: 700;
+  }
+
+  :is(.mod-pane, .status-bar) .tone-warning {
+    color: rgb(255 193 7);
+    opacity: 1;
+  }
+
+  :is(.mod-pane, .status-bar) .tone-error {
+    color: rgb(255 107 128);
+    opacity: 1;
+  }
+
+  :is(.mod-pane, .status-bar) .tone-success {
+    color: rgb(78 186 101);
+    opacity: 1;
+  }
+
+  :is(.mod-pane, .status-bar) .tone-suggestion {
+    color: rgb(177 185 249);
+    opacity: 1;
+  }
+
+  .mod-pane a {
+    color: inherit;
+  }
+
+  .mod-pane .failure-rows .heading {
+    font-weight: 700;
+  }
+
+  .mod-pane .failure-rows .detail {
+    max-block-size: 2lh;
+    overflow: hidden;
+    white-space: pre-wrap;
+  }
+
+  .mod-pane .issue-row {
+    cursor: pointer;
+  }
+
+  .mod-pane .issue-row:focus-visible {
+    outline: 1px solid var(--muted);
+  }
+
+  .mod-pane .issue-view {
+    white-space: normal;
+  }
+
+  .mod-pane .issue-buttons {
+    display: flex;
+    gap: 1rem;
+  }
+
+  .mod-pane .issue-view .start-failure {
+    margin-block: 0.75rem 0;
+    color: var(--claude);
+  }
+
+  .mod-pane .issue-view h2 {
+    margin-block: 0.75rem 0.25rem;
+    font: 600 0.95rem var(--mono);
+  }
+
+  .mod-pane .issue-view .byline {
+    margin: 0;
+    color: var(--muted);
+  }
+
+  .mod-pane .issue-view .machine {
+    border: 1px solid var(--rule);
+    padding-block: 0.25rem;
+    padding-inline: 0.75rem;
+    margin-block: 0.75rem;
+  }
+
+  .mod-pane .issue-view .machine h3 {
+    margin-block: 0.25rem;
+    font: 600 0.85rem var(--mono);
+  }
+
+  .mod-pane .issue-view .machine .diagram {
+    overflow-x: auto;
+    margin-block: 0.5rem;
+  }
+
+  .mod-pane .issue-view .machine .diagram svg {
+    max-inline-size: 100%;
+    block-size: auto;
+  }
+
+  .mod-pane .issue-view .machine .states {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0;
+    margin-block: 0.5rem;
+    list-style: none;
+  }
+
+  .mod-pane .issue-view .machine .states li {
+    border: 1px solid var(--rule);
+    padding-block: 0.1rem;
+    padding-inline: 0.5rem;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  .mod-pane .issue-view .machine .states li.current {
+    border-color: rgb(255 181 71);
+    color: inherit;
+    font-weight: 600;
+  }
+
+  .mod-pane .issue-view .machine .transitions {
+    padding: 0;
+    margin-block: 0.5rem;
+    list-style: none;
+    font-family: var(--mono);
+  }
+
+  .mod-pane .issue-view .machine .transitions time {
+    color: var(--muted);
+  }
+
+  .mod-pane .issue-view .machine .inputs {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0 1rem;
+    margin-block: 0.5rem;
+  }
+
+  .mod-pane .issue-view .machine .inputs dt {
+    color: var(--muted);
+  }
+
+  .mod-pane .issue-view .machine .inputs dd {
+    margin: 0;
+  }
+
+  .mod-pane .issue-view .comment {
+    border-block-start: 1px solid var(--rule);
+    margin-block-start: 1rem;
+  }
+
+  .mod-pane .issue-view .comment h3 {
+    margin-block: 0.75rem 0;
+    font: 600 0.85rem var(--mono);
+  }
+
+  :is(.mod-pane, .status-bar) button.plain[aria-expanded="true"] {
+    outline: 1px solid rgb(255 181 71);
+  }
+
+  .mod-pane .toast {
+    margin: 0;
+    white-space: normal;
+  }
+
+  .mod-pane .pane-search:not([hidden]) {
+    display: flex;
+    margin-block: 0.3rem;
+  }
+
+  .mod-pane .pane-search label {
+    display: flex;
+    flex: 1;
+    gap: 1ch;
+  }
+
+  .mod-pane .pane-search input {
+    flex: 1;
+    background: none;
+    border: 1px solid var(--rule);
+    color: var(--ink);
+    font: inherit;
+  }
+
+  .status-bar .run-menu {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* A dropdown under the status row's buttons that floats over whichever tab shows, so opening it moves nothing (#2621, #2735). */
+  .status-bar .pane-popover {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-end: 1rem;
+    z-index: 2;
+    min-inline-size: 18rem;
+    margin-block: 0.3rem;
+    background: var(--night);
+    box-shadow: 0 4px 12px rgb(0 0 0 / 40%);
+    padding-block: 0.4rem;
+    padding-inline: 0.6rem;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    white-space: normal;
+  }
+
+  .status-bar .settings,
+  .status-bar .scheduled {
+    display: grid;
+    gap: 0.2rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .status-bar .setting {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .status-bar .setting button,
+  .status-bar .scheduled-agent {
+    background: none;
+    border: none;
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .status-bar .scheduled-agent {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    inline-size: 100%;
+    padding-block: 0.1rem;
+    padding-inline: 0;
+    text-align: start;
+  }
+
+  .status-bar .scheduled-agent .next {
+    color: var(--muted);
+  }
+}
+
+@layer review {
+  /* The pane's ring: the row or cell its keys act on (#2104). */
+  .mod-pane:focus {
+    outline: none;
+  }
+
+  :is(.mod-pane, .status-bar) .ringed {
+    border-radius: 2px;
+    background: rgb(136 136 136 / 22%);
+  }
+
+  .mod-pane .command-bar {
+    margin-block-start: 0.2rem;
+  }
+
+  .mod-pane .pane-layouts:not([hidden]) {
+    display: flex;
+    justify-content: flex-end;
+    gap: calc(1 * var(--cell));
+  }
+
+  .mod-pane .pane-layouts button {
+    padding-block: 0;
+    padding-inline: calc(1 * var(--cell));
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .mod-pane .pane-layouts button[aria-pressed="true"] {
+    color: var(--ink);
+    background: var(--paper);
+  }
+
+  /* The issue board's columns share the pane's width and scroll sideways once they can't (#2689). */
+  .mod-pane .pane-board .board {
+    display: grid;
+    grid-auto-columns: minmax(12rem, 1fr);
+    grid-auto-flow: column;
+    gap: calc(1 * var(--cell));
+    margin-block-start: 0.2rem;
+    padding-block-start: 0.2rem;
+    border-block-start: 1px solid var(--rule);
+    overflow-x: auto;
+  }
+
+  .mod-pane .pane-board .board-column {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    min-inline-size: 0;
+  }
+
+  .mod-pane .pane-board h3 {
+    margin: 0;
+    font: inherit;
+    color: var(--muted);
+    border-block-end: 1px solid var(--rule);
+  }
+
+  .mod-pane .pane-board .board-card {
+    display: flex;
+    align-items: center;
+    padding-inline: calc(1 * var(--cell));
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    background: var(--paper);
+    text-align: start;
+    overflow: hidden;
+    cursor: pointer;
+  }
+
+  .mod-pane .pane-board .board-card[draggable="true"] {
+    cursor: grab;
+  }
+
+  .mod-pane .pane-board .board-card .title {
+    flex: 1;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mod-pane .pane-board .board-card .pr {
+    flex: none;
+    padding-inline-start: calc(1 * var(--cell));
+  }
+}

@@ -1,0 +1,9 @@
+target = "file"
+commit = "3f28b9c8"
+file = "packages/twilight-factory/mod/hooks/pane.ts"
+line = 1
+column = 1
+level = 3
+comment = "The pane keeps the full list's height while a search narrows it, and the command bar doesn't name the / key. Left for #1647 (scrolling) and a later pass."
+source = "issue #1648"
+created = 2026-12-08T13:07:59Z

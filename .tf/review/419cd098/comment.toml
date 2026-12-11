@@ -1,0 +1,9 @@
+target = "file"
+commit = "7ab36585"
+file = ".github/scripts/main-is-green.mjs"
+line = 82
+column = 1
+level = 0
+comment = "Narrows the harness rule (2c03d9b1), on Kevin's word in chat: a harness file whose only edits are `uses:` action version bumps no longer fails a run-ci pull request. Every other harness change still does."
+source = "pr #1789"
+created = 2026-12-08T21:33:52Z

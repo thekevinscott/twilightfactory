@@ -1,0 +1,6 @@
+target = "pr"
+commit = "7ec3aaab"
+level = 3
+comment = "Known gap: with no fixer, a test that fails on main fails every train too. A split train then finds no single culprit, since every half fails. Nothing in #1809 covers who fixes main in that case."
+source = "issue #1809"
+created = 2026-12-09T00:22:04Z

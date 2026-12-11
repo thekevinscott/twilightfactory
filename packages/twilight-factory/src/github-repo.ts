@@ -1,8 +1,8 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 
 const readRepo = async (cwd: string): Promise<string> => {
-  const { stdout } = await promisify(execFile)("git", ["remote", "get-url", "origin"], { cwd });
+  const { stdout } = await promisify(execFile)('git', ['remote', 'get-url', 'origin'], { cwd });
   const match = /github\.com[:/](?<name>.+?)(?:\.git)?$/.exec(stdout.trim());
   if (!match?.groups?.name) {
     throw new Error(`origin is not a GitHub repository: ${stdout.trim()}`);

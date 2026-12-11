@@ -2,8 +2,7 @@
 
 `tf`: Claude Code with the twilight factory mod. Run it in a repo's main
 checkout. About once a minute it reads GitHub and acts: it
-dispatches tests on `main` when they are due, files a `red` issue for an agent
-to fix when a run fails, turns on auto-merge for every open pull request, and starts agents for
+dispatches tests on each new head of `main`, turns on auto-merge for every open pull request, and starts agents for
 conflicts and spec changes. `tf context` explains the process it serves.
 
 ## Build
@@ -52,8 +51,8 @@ token`, then `$XDG_CONFIG_HOME/twilightfactory/github-token` (default
 ## What tf does
 
 Each time one of its inputs changes, and every `refresh_ms`, the state machine
-(`packages/state-machines/system/README.md` at the repo root) decides whether to dispatch `tests.yml` on `main`,
-file a `red` issue, or wait. Separately, tf watches pull requests:
+(`packages/state-machines/system/README.md` at the repo root) decides whether to dispatch `tests.yml` on `main`
+or wait. Separately, tf watches pull requests:
 
 - a newly opened pull request gets auto-merge (merge commit);
 - a conflicted one, or one with new comments, gets an agent in its worktree (`packages/state-machines/pull-request/README.md`);
@@ -65,26 +64,22 @@ file a `red` issue, or wait. Separately, tf watches pull requests:
 
 Above the editor:
 
-- the status row: the state of `main` (tests due, running, fixing, stuck),
-  the review bar and the release button;
+- the status row: the state of `main` (tests due, running, failing, fixing, stuck),
+  and the release button;
 - the pane of open issues and pull requests, with the issues agents are
   working on marked. Arrow keys move, Enter opens, Escape leaves. From the
   pane you can open an issue, start an agent on it, start a run by hand, open
-  the fixer's session, or cut a release from the last green commit.
-
-`/review` reviews the diff on `main` since the last review. Reviews are
-markdown files under `reviews/` in the repo; the review bar counts the lines
-changed on `main` since the newest one.
+  the fixer's session, or cut a release from main's head.
 
 `/flakes` starts the flake auditor: an agent that reads the `tests.yml`
 history on `main` and the specs, finds flaky tests, and fixes the root cause
-of each in its own issue and pull request. It leaves a red `main` to the fixer.
+of each in its own issue and pull request. It leaves a red `main` alone.
 
 ## Where state comes from
 
 tf stores no state. Each refresh derives everything from GitHub (runs, pull
 requests, issues, labels, commit statuses), git (worktrees, branches,
-commits, `reviews/`) and the running processes. A restart changes nothing.
+commits) and the running processes. A restart changes nothing.
 Its only files are the GitHub token and app config, the cached Claude
 binary, and Node's compile cache under `$XDG_CACHE_HOME/twilightfactory/`.
 
@@ -95,18 +90,27 @@ file tf runs on the defaults.
 
 ```toml
 poll_ms = 60000                  # how often tf checks open pull requests for conflicts
-refresh_ms = 60000               # how often tf reruns main, the issue agents and the review bar on a timer
+refresh_ms = 60000               # how often tf reruns main and the issue agents on a timer
 watch_ms = 5000                  # how often tf polls each GitHub input of its machines
-review_chunk_size = 1000         # unreviewed lines that fill the review bar
 after_pull = "pnpm --dir packages/twilight-factory run build"  # run at the repo root after tf fast-forwards main
+worktree_setup = "just install"  # run in each agent worktree tf creates, before the agent starts
+merge = "main"                   # "train" lands pull requests through the train branch (state-machines/train)
+
+[review.server]                  # passed through to Vite's server options for the review site
+host = "myhost"                  # binds this host and shows http://myhost:<port>/ (default 127.0.0.1)
 ```
 
-The defaults are the values above, except `after_pull`, which has none.
+The defaults are the values above, except `after_pull` and `worktree_setup`, which have none.
+
+`.twilightfactory.local.toml`, next to it, is read over it key by key and is
+gitignored. Values that belong to one machine, like the review server's
+`host`, go there. `[review.server]` keeps the port derived from the checkout,
+between 30000 and 30999, unless it sets `port`. `port = 0` takes any free port and prints it; each
+`tf review-server` then starts its own server rather than reusing one.
 
 `poll_ms`, `refresh_ms` and `watch_ms` are read when tf starts. The other keys
-are read again each time they are used. `TF_POLL_MS`, `TF_REFRESH_MS`,
-`TF_WATCH_MS` and `TF_REVIEW_MAX_LOC` override `poll_ms`, `refresh_ms`,
-`watch_ms` and `review_chunk_size`.
+are read again each time they are used. `TF_POLL_MS`, `TF_REFRESH_MS`
+and `TF_WATCH_MS` override `poll_ms`, `refresh_ms` and `watch_ms`.
 
 A file that is not TOML, or a key with a value of the wrong type, shows as an
 error in the status and holds tf back until it is fixed. An unknown key only
@@ -125,4 +129,6 @@ and nothing is started.
 ```
 
 The key is read from `github-app.pem` next to it, or from `privateKeyPath`
-(relative to the config file). The app needs Actions: read and write.
+(relative to the config file). The app needs Actions: read and write. To set up
+main's branch rules for trains it also needs Administration: read and write,
+which the repository's owner approves on install.

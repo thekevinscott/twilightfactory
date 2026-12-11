@@ -1,0 +1,9 @@
+target = "file"
+commit = "824edbd5"
+file = "tests/specs/twilight-factory/review/review-site-look.test.ts"
+line = 62
+column = 1
+level = 2
+comment = "The review-site look spec checked that the review page's inline script imports card.js. That script moved to its own file, review-page.js, so tabs can load it into another page (#2224). The spec now checks that index.html loads review-page.js and that review-page.js imports card.js, so the same thing is still checked one file over. Flagged because an existing spec changed. Nothing, for the record."
+source = "issue #2224"
+created = 2026-12-09T17:22:58Z

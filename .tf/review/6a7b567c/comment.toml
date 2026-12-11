@@ -1,0 +1,9 @@
+target = "file"
+commit = "8d7ee0ac"
+file = "packages/twilight-factory/review-site/index.html"
+line = 1
+column = 1
+level = 2
+comment = """The pane sits at the top of the review site's right column, above the chat, and that column is wider: 32rem, up from 24rem (#2103). Flagged because the issue says only "the right column", so where in it the pane goes and the width were picked without you. Collapsing the chat hides the pane with it. Check that this layout fits the epic's plan for a browser copy of Claude Code."""
+source = "issue #2103"
+created = 2026-12-09T14:29:14Z

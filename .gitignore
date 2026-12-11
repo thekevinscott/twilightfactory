@@ -1,5 +1,7 @@
 node_modules/
 dist/
+# The review site's VS Code, built ahead (#2215).
+review-dist/
 coverage/
 *.log
 .DS_Store
@@ -16,3 +18,14 @@ tests/docker/recordings/
 /.cache/
 .wireit/
 test-results/
+# Per-checkout tf settings (#959).
+.twilightfactory/
+# Values of one machine, such as the review server host, over .twilightfactory.toml (#1401).
+.twilightfactory.local.toml
+# VitePress cache and build output (packages/docs).
+.vitepress/cache/
+.vitepress/dist/
+# A VitePress root per docs build in the specs (packages/docs, #2934).
+.builds/
+# Copies of the build a spec rebuilds (#3221).
+packages/twilight-factory/dist-spec-*/

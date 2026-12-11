@@ -1,0 +1,6 @@
+target = "pr"
+commit = "a3602aba"
+level = 3
+comment = "tf now has a budget test for the review site's system tab: with two trains and four open pull requests, a tab polling every 3 s for 30 s costs no GitHub calls beyond an idle loop's, and answers under 500 ms (#2268). Flagged because it passed on main at once, so no code changed: locally it made 0 calls and answered in about 35 to 90 ms. The slow answers seen on 2026-12-09 (up to 1.9 s by curl, 5.8 s in a browser, with five trains) are not reproduced here. They may come from a loop still on its first read, a busier box, or git work that grows with more trains. Check the CI log line for this test, and if the real tab is still slow, file what it does that this fixture lacks."
+source = "issue #2268"
+created = 2026-12-09T17:33:41Z

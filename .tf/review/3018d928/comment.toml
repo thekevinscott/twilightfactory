@@ -1,0 +1,9 @@
+target = "file"
+commit = "97d757e3"
+file = "packages/twilight-factory/review-site/index.html"
+line = 16
+column = 1
+level = 2
+comment = "The review site's copy of tf's mod pane now sits on the left, at the top of the chat column, above the chat. #2103 asked for it in the right column, but main moved the chat column to the left (#2100) while this pull request was open, and the pane lives inside that column. Flagged because it is a guess at what you want: the spec still says \"right column\" in its name, though it only checks that the pane is inside the chat column. Check the review site and say if the pane should move back to the right."
+source = "pr #2121"
+created = 2026-12-09T14:47:03Z

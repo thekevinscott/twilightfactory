@@ -1,0 +1,9 @@
+target = "file"
+commit = "017e5f9e"
+file = "packages/twilight-factory/src/implementors/issue.ts"
+line = 100
+column = 1
+level = 3
+comment = "A fixer that ends with no fix now posts its comment and is labeled complete like any agent; main stays failing until a blocker or a restart, which #1463 owns."
+source = "issue #1481"
+created = 2026-12-08T02:41:23Z

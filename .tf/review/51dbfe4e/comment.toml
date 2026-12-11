@@ -1,0 +1,9 @@
+target = "file"
+commit = "14fb3c60"
+file = "packages/twilight-factory/src/pane-issues.ts"
+line = 1
+column = 1
+level = 2
+comment = "pane-issues' reads were kept out of twilight-gh on purpose (#1158); #1466 and #1379 moved them into packages/gh/src/issue-lists.ts as plain list reads, with the pane logic left in tf."
+source = "issue #1466"
+created = 2026-12-08T01:29:53Z

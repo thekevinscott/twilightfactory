@@ -1,0 +1,6 @@
+target = "pr"
+commit = "81e62008"
+level = 2
+comment = "tf now checks once more, right before it launches an issue's agent, that the issue is still workable. An icebox label or a blocker that lands while tf is setting up the worktree stops the launch (#2240). #2222 was labeled icebox mid-start, and its agent started and was killed in the same second. Flagged because I read the issue's '10 seconds apart' as 'before the next minute tick'. If a tick falls between filing and the icebox label, auto-pickup still starts the agent and the label then stops it. Closing that would mean delaying auto-pickup on new issues by a tick or more, which I left for you. Check whether that delay is wanted."
+source = "issue #2240"
+created = 2026-12-09T17:28:24Z

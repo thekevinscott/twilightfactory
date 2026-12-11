@@ -1,0 +1,4 @@
+[
+  { "number": 3, "title": "Something else", "html_url": "https://github.com/thekevinbot/sample-repo/pull/3", "body": "", "head": { "ref": "other" } },
+  { "number": 2, "title": "Add subtract", "html_url": "https://github.com/thekevinbot/sample-repo/pull/2", "body": "Fixes #4", "head": { "ref": "qa-sub" } }
+]

@@ -1,0 +1,12 @@
+target = "pr"
+commit = "0b254bb3"
+level = 1
+comment = """
+The QA agent may now push and run gh only where the command actually acts on the sample repo: the remote a push writes to, the repo named by `-R` or a pull request URL, or the remotes of the checkout it runs in. Mentioning "sample-repo" anywhere on the line no longer counts, and a push from a sample-repo clone no longer needs the name spelled out (#2013).
+
+Flagged because it decides what the QA agent may push. Anything the guard can't place is refused: a `$(...)` or backtick in the line, `git -c` or `--git-dir` before push, `GH_REPO=` in front of gh, a `cd ~`, and `gh api` calls other than `repos/thekevinbot/sample-repo/...` (graphql included). If QA relies on one of those, it will be refused and say so in its report. The mod's guard reads the agent's start directory, not a `cd` it ran in an earlier command, so QA has to `cd` or `git -C` in the same command.
+
+Check: the next QA run stages its situations without a refusal it didn't expect.
+"""
+source = "issue #2013"
+created = 2026-12-09T03:40:12Z

@@ -1,0 +1,6 @@
+{
+  "name": "tests-coverage",
+  "cron": "0 5 * * *",
+  "label": "tests-coverage",
+  "active": false
+}

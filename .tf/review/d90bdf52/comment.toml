@@ -1,0 +1,9 @@
+target = "file"
+commit = "41cbf6ac"
+file = "packages/twilight-factory/src/active-session.ts"
+line = 161
+column = 1
+level = 3
+comment = "fromLoop no longer times out at 10s: a loop that is up is waited for, bounded by its 30s build deadline and the mod's own timeout. A loop whose event loop hangs now shows as the mod's 'timed out' label, not an error line. The mod's error row (#839) is unchanged; the CLI's messages stay fixed text."
+source = "issue #1462"
+created = 2026-12-08T01:24:57Z

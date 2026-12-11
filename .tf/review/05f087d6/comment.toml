@@ -1,0 +1,6 @@
+target = "pr"
+commit = "09eaf4c1"
+level = 4
+comment = "Nothing to change: `.twilightfactory.toml` on main has no `tests_due` key, and `git log --all -G tests_due -- .twilightfactory.toml` finds none in its history. The main checkout's copy has none either, nor do the other repos under `repositories/`, so the warning likely came from an uncommitted local edit since removed."
+source = "issue #1902"
+created = 2026-12-09T00:28:38Z

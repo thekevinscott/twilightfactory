@@ -1,0 +1,9 @@
+target = "file"
+commit = "897a2390"
+file = "packages/twilight-factory/review-site/pane-issue.js"
+line = 94
+column = 1
+level = 2
+comment = "The browser's issue view now shows `tf: no agent on #N: <label>` whenever the mod's last start of that issue's agent was refused, with the mod's label for the reason (#2395). Before, it always read `crashed`, because the loop accepts the start before the mod tries it. Flagged because it is a guess: the message shows for any refused start, including one the mod tried on its own, and stays until a later start gets an agent running. If that is wrong, an old refusal could sit on an issue the user never pressed start on. Check that a refusal on an issue you open in the browser matches what the mod showed."
+source = "issue #2395"
+created = 2026-12-09T22:24:37Z

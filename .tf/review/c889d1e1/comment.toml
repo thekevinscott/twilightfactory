@@ -1,0 +1,9 @@
+target = "file"
+commit = "16455fab"
+file = "tests/budget/memory.test.ts"
+line = 13
+column = 1
+level = 2
+comment = "A new budget test runs tf's loop against 22 open pull requests and fails if the loop plus everything it spawns holds more than 250 MB at its peak (#2236). Flagged because 250 MB is my pick: a local run peaked at 179 MB (loop 156 MB, 22 listeners 24 MB), so it leaves about 40% room for CI's runner. The gh listeners are stand-ins of about 1 MB each, where the real `gh event listen` holds about 18 MB, so the test mostly guards the loop itself and would miss the real listeners' 400 MB. Check the number the budget job logs in CI and tighten the ceiling from it."
+source = "issue #2236"
+created = 2026-12-09T17:26:40Z

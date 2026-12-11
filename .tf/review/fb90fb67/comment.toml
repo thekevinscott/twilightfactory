@@ -1,0 +1,8 @@
+target = "pr"
+commit = "c9258692"
+level = 2
+comment = """Merging main brought #2462 (trains land when green though main moved; rebuilt only on a conflict) and #2261 (a train isn't held up by main's after_pull build) into train specs this branch had already rewritten to drive `tf run` (#2370). Their new checks are ported to the loop: a green fix train behind main is left as it is, one that conflicts with main is rebuilt, main's ruleset is written with up-to-date branches off, and the runners-full spec's fix train now conflicts with main so it would otherwise be rebuilt. main's train-during-build spec, which called tf's internals, is rewritten: tf runs with an after_pull that sleeps 40 seconds, and the train must be built before that build ends.
+
+Flagged because the ports were done without Kevin. Two of main's changes are dropped with tests this branch had already deleted: the fix-train table rows for #2462 (such as "a failed fix train of several pull requests behind main splits"), and the runners-busy case "one tick rebuilds only one of two fix trains". The rewritten train-during-build spec passes trivially if tf builds the train before it starts the pull of main. Check that #2462's split-behind-main and #2330's one-rebuild-per-tick are still covered by a loop spec, and that train-during-build fails if tf goes back to waiting for after_pull."""
+source = "pr #2371"
+created = 2026-12-10T02:54:41Z

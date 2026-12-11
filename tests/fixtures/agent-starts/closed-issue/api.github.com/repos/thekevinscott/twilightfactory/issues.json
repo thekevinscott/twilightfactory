@@ -1,0 +1,16 @@
+[
+  {
+    "number": 91,
+    "node_id": "I_node91",
+    "title": "Fix the widget",
+    "body": "The widget breaks on empty input.",
+    "html_url": "https://github.com/thekevinscott/twilightfactory/issues/91",
+    "state": "closed",
+    "user": { "login": "thekevinscott" },
+    "comments": 0,
+    "labels": [{ "name": "claim" }],
+    "created_at": "2026-12-01T00:00:00Z",
+    "updated_at": "2026-12-02T00:00:00Z",
+    "closed_at": "2026-12-02T00:00:00Z"
+  }
+]

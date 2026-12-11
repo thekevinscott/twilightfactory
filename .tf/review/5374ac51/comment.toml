@@ -1,0 +1,6 @@
+target = "pr"
+commit = "7ec3aaab"
+level = 3
+comment = "Left in place: the run-ci pull request's fixer prompt and restarts, the `main.red_fixes` run-ci labelling, gh's red-issue helpers (fileIssue, openRedIssueBodies, markRedIssue, closeDuplicateIssue), the scheduled machine's red-issue input, and fixtures only deleted specs used. Nothing files a red issue now, so they are dead or near-dead; a follow-up can remove them."
+source = "issue #1809"
+created = 2026-12-09T00:22:04Z

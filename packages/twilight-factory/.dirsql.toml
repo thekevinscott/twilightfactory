@@ -1,0 +1,438 @@
+# tf's data as SQL: one dirsql instance per checkout reads this schema (#1214).
+# tf runs in any repository (#1118), so it links this file into the checkout as .twilightfactory/dirsql.toml, and the
+# globs anchor there. Each hook runs once over every file its table matches and never fails: a file caught mid-write
+# gives no row, and the end of the write is another event.
+
+# Only `.state/` in each worktree; the rest of a checkout is thousands of files no table reads. Each table's ignore
+# anchors at its glob's literal prefix, so for agents that is .worktrees/.
+[dirsql]
+ignore = ["*/[!.]*/**", "*/.[!s]*/**"]
+
+# Per-checkout settings, one row per key, each value as JSON (#959).
+[[table]]
+name = "settings"
+ddl = "CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)"
+glob = "state.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let parsed;
+  try { parsed = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch {}
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) { continue; }
+  for (const [key, value] of Object.entries(parsed)) { console.log(JSON.stringify({ key, value: JSON.stringify(value) })); }
+}"'''
+
+# The agent machine's state file in each worktree: `agent` for an issue's agent, `pr` for a pull request's. `worktree` is
+# its directory under .worktrees/, which is its branch. `refusal` is the mod's last refused start as JSON (#1293).
+# `starting` is the pid of the session asking for the subagent, until it starts or the ask fails (#2283).
+[[table]]
+name = "agents"
+ddl = "CREATE TABLE agents (worktree TEXT, kind TEXT, state TEXT, pid INTEGER, refusal TEXT, starting INTEGER, PRIMARY KEY (worktree, kind))"
+glob = "../.worktrees/*/.state/*/agent.json"
+on-file = '''node -e "
+const path = require('node:path');
+for (const file of process.argv.slice(1)) {
+  let parsed;
+  try { parsed = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  const dir = path.dirname(file);
+  console.log(JSON.stringify({
+    worktree: path.basename(path.dirname(path.dirname(dir))),
+    kind: path.basename(dir) === 'pr' ? 'pr' : 'agent',
+    state: typeof parsed?.state === 'string' ? parsed.state : null,
+    pid: typeof parsed?.pid === 'number' ? parsed.pid : null,
+    refusal: parsed?.refusal ? JSON.stringify(parsed.refusal) : null,
+    starting: typeof parsed?.starting === 'number' ? parsed.starting : null,
+  }));
+}"'''
+
+# Each scheduled agent's config, agents/<name>/agent.json (#1119): `name` is its folder's, `cron` read in UTC. `label`
+# falls back to the name; `disabled` is 1 for an agent that never runs (#1258). `runs` is how many of main's tests runs
+# tf fetches into its worktree, null for none (#1395). `workflow` is the workflow they come from, null for tests.yml (#1682).
+# `trains` is 1 for an agent whose runs come from train and train-fix-*, not main (#2087). `while_failing` is 1 for an
+# agent that runs while main's tests are failing (#1625). `merged` is 1 for an agent that gets a brief of what merged
+# since its last run, and `model` the model its subagent runs on, null for the default (#1925). `active` is 0 for an agent
+# whose cron starts no run until Kevin turns it on, 1 when unset (#2347). `dispatch` is the inputs, as JSON, of the
+# workflow tf dispatches for an agent instead of a cron, which it then needs none of, and `cron` is '' (#2643).
+[[table]]
+name = "scheduled"
+ddl = "CREATE TABLE scheduled (name TEXT PRIMARY KEY, cron TEXT, label TEXT, disabled INTEGER, runs INTEGER, workflow TEXT, trains INTEGER, while_failing INTEGER, merged INTEGER, model TEXT, active INTEGER, dispatch TEXT)"
+glob = "../agents/*/agent.json"
+on-file = '''node -e "
+const path = require('node:path');
+for (const file of process.argv.slice(1)) {
+  let parsed;
+  try { parsed = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  const dispatch = parsed?.dispatch && typeof parsed.dispatch === 'object' && !Array.isArray(parsed.dispatch) ? JSON.stringify(parsed.dispatch) : null;
+  if (typeof parsed?.cron !== 'string' && dispatch === null) { continue; }
+  const name = path.basename(path.dirname(file));
+  const label = typeof parsed.label === 'string' ? parsed.label : name;
+  const runs = Number.isInteger(parsed.runs) && parsed.runs > 0 ? parsed.runs : null;
+  const workflow = typeof parsed.workflow === 'string' ? parsed.workflow : null;
+  const model = typeof parsed.model === 'string' ? parsed.model : null;
+  console.log(JSON.stringify({ name, cron: dispatch === null ? parsed.cron : '', label, disabled: parsed.disabled === true ? 1 : 0, runs, workflow, trains: parsed.trains === true ? 1 : 0, while_failing: parsed.runWhileFailing === true ? 1 : 0, merged: parsed.merged === true ? 1 : 0, model, active: parsed.active === false ? 0 : 1, dispatch }));
+}"'''
+
+# One flag per folder, .tf/review/<hash>/comment.toml (#1445), for the review site (#1446). smol-toml resolves from tf's
+# package, found through the schema link in the hook's working directory. `reviewed_on` is null until marked.
+[[table]]
+name = "review_files"
+ddl = "CREATE TABLE review_files (hash TEXT PRIMARY KEY, target TEXT, sha TEXT, file TEXT, line INTEGER, level INTEGER, comment TEXT, source TEXT, created TEXT, reviewed_by TEXT, reviewed_on TEXT)"
+glob = "../.tf/review/*/comment.toml"
+on-file = '''node -e "
+const fs = require('node:fs');
+const path = require('node:path');
+const { parse } = require('node:module').createRequire(fs.realpathSync('dirsql.toml'))('smol-toml');
+for (const file of process.argv.slice(1)) {
+  let flag;
+  try { flag = parse(fs.readFileSync(file, 'utf8')); } catch { continue; }
+  if (typeof flag.comment !== 'string' || ![0, 1, 2, 3, 4].includes(flag.level)) { continue; }
+  const reviewed = flag.reviewed && typeof flag.reviewed === 'object' ? flag.reviewed : {};
+  console.log(JSON.stringify({
+    hash: path.basename(path.dirname(file)),
+    target: typeof flag.target === 'string' ? flag.target : null,
+    sha: typeof flag.commit === 'string' ? flag.commit : null,
+    file: typeof flag.file === 'string' ? flag.file : null,
+    line: Number.isInteger(flag.line) ? flag.line : null,
+    level: flag.level,
+    comment: flag.comment,
+    source: typeof flag.source === 'string' ? flag.source : null,
+    created: flag.created instanceof Date ? flag.created.toISOString() : null,
+    reviewed_by: typeof reviewed.by === 'string' ? reviewed.by : null,
+    reviewed_on: reviewed.on instanceof Date ? reviewed.on.toISOString() : null,
+  }));
+}"'''
+
+# The images beside each flag's comment.toml.
+[[table]]
+name = "review_images"
+ddl = "CREATE TABLE review_images (hash TEXT, name TEXT, PRIMARY KEY (hash, name))"
+glob = "../.tf/review/*/*"
+on-file = '''node -e "
+const path = require('node:path');
+for (const file of process.argv.slice(1)) {
+  if (!/[.](png|jpe?g|gif|webp|svg)$/i.test(file)) { continue; }
+  console.log(JSON.stringify({ hash: path.basename(path.dirname(file)), name: path.basename(file) }));
+}"'''
+
+# Each train build tf pushed, .twilightfactory/trains/<sha>.json, written once (#2720). No machine reads it: only the
+# system tab, for each train's lineage. A culprit hold reuses its failed head, so rows key on sha and branch.
+# `reconstructed` is 1 for a build tf didn't record, rebuilt later from its synced runs and git (#2739).
+[[table]]
+name = "trains"
+ddl = "CREATE TABLE trains (sha TEXT, branch TEXT, pull_request INTEGER, kind TEXT, trigger TEXT, parent_sha TEXT, parent_run INTEGER, parent_pull_request INTEGER, beside INTEGER, base TEXT, built_at TEXT, reconstructed INTEGER, PRIMARY KEY (sha, branch))"
+glob = "trains/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let train;
+  try { train = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (typeof train?.sha !== 'string' || typeof train.branch !== 'string') { continue; }
+  const text = value => (typeof value === 'string' ? value : null);
+  const number = value => (Number.isInteger(value) ? value : null);
+  console.log(JSON.stringify({
+    sha: train.sha,
+    branch: train.branch,
+    pull_request: number(train.pull_request),
+    kind: text(train.kind),
+    trigger: text(train.trigger),
+    parent_sha: text(train.parent_sha),
+    parent_run: number(train.parent_run),
+    parent_pull_request: number(train.parent_pull_request),
+    beside: number(train.beside),
+    base: text(train.base),
+    built_at: text(train.built_at),
+    reconstructed: train.reconstructed === true ? 1 : 0,
+  }));
+}"'''
+
+# The pull requests each of those builds merged, with the head it merged.
+[[table]]
+name = "train_members"
+ddl = "CREATE TABLE train_members (sha TEXT, branch TEXT, pull_request INTEGER, head TEXT, PRIMARY KEY (sha, branch, pull_request))"
+glob = "trains/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let train;
+  try { train = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (typeof train?.sha !== 'string' || typeof train.branch !== 'string' || !Array.isArray(train.members)) { continue; }
+  for (const member of train.members) {
+    if (!Number.isInteger(member?.pull_request)) { continue; }
+    console.log(JSON.stringify({ sha: train.sha, branch: train.branch, pull_request: member.pull_request, head: typeof member.head === 'string' ? member.head : null }));
+  }
+}"'''
+
+# The pull requests a build asked for and couldn't merge, with why.
+[[table]]
+name = "train_left_out"
+ddl = "CREATE TABLE train_left_out (sha TEXT, branch TEXT, pull_request INTEGER, head TEXT, why TEXT, PRIMARY KEY (sha, branch, pull_request))"
+glob = "trains/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let train;
+  try { train = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (typeof train?.sha !== 'string' || typeof train.branch !== 'string' || !Array.isArray(train.left_out)) { continue; }
+  for (const left of train.left_out) {
+    if (!Number.isInteger(left?.pull_request)) { continue; }
+    const text = value => (typeof value === 'string' ? value : null);
+    console.log(JSON.stringify({ sha: train.sha, branch: train.branch, pull_request: left.pull_request, head: text(left.head), why: text(left.why) }));
+  }
+}"'''
+
+# A copy of every pull request in the repository, .twilightfactory/pull-requests/<number>.json (#2694). The review
+# site's pr card reads it for its title, body and url (#3276), its system tab for the open ones (#3390), and the pull request tick for which ones closed (#3388).
+# `head` and `head_sha` join with runs by branch and commit; `state` is open, closed or merged. `draft` is 1 for a draft;
+# `mergeable` is mergeable, conflicting or unknown, as GitHub last computed it when the copy was read.
+[[table]]
+name = "pull_requests"
+ddl = "CREATE TABLE pull_requests (number INTEGER PRIMARY KEY, title TEXT, body TEXT, url TEXT, author TEXT, head TEXT, base TEXT, head_sha TEXT, state TEXT, draft INTEGER, mergeable TEXT, created_at TEXT, updated_at TEXT, merged_at TEXT, merge_commit TEXT)"
+glob = "pull-requests/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let pr;
+  try { pr = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Number.isInteger(pr?.number)) { continue; }
+  const text = value => (typeof value === 'string' ? value : null);
+  console.log(JSON.stringify({
+    number: pr.number,
+    title: text(pr.title),
+    body: text(pr.body),
+    url: text(pr.url),
+    author: text(pr.author),
+    head: text(pr.head),
+    base: text(pr.base),
+    head_sha: text(pr.headSha),
+    state: text(pr.state),
+    draft: pr.draft === true ? 1 : 0,
+    mergeable: text(pr.mergeable),
+    created_at: text(pr.createdAt),
+    updated_at: text(pr.updatedAt),
+    merged_at: text(pr.mergedAt),
+    merge_commit: text(pr.mergeCommit),
+  }));
+}"'''
+
+# The issues each of those pull requests closes when it merges, by GitHub's closing references: one row per pair.
+[[table]]
+name = "pull_request_fixes"
+ddl = "CREATE TABLE pull_request_fixes (pull_request INTEGER, issue INTEGER, PRIMARY KEY (pull_request, issue))"
+glob = "pull-requests/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let pr;
+  try { pr = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Number.isInteger(pr?.number) || !Array.isArray(pr.fixes)) { continue; }
+  for (const issue of new Set(pr.fixes.filter(Number.isInteger))) {
+    console.log(JSON.stringify({ pull_request: pr.number, issue }));
+  }
+}"'''
+
+# Their comments, one row each. `kind` is comment for the conversation, review for a review comment, which has a `path`.
+[[table]]
+name = "pull_request_comments"
+ddl = "CREATE TABLE pull_request_comments (id INTEGER, kind TEXT, pull_request INTEGER, author TEXT, body TEXT, url TEXT, created_at TEXT, path TEXT, PRIMARY KEY (kind, id))"
+glob = "pull-requests/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let pr;
+  try { pr = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Number.isInteger(pr?.number) || !Array.isArray(pr.comments)) { continue; }
+  const text = value => (typeof value === 'string' ? value : null);
+  for (const comment of pr.comments) {
+    if (!Number.isInteger(comment?.id)) { continue; }
+    console.log(JSON.stringify({
+      id: comment.id,
+      kind: comment.kind === 'review' ? 'review' : 'comment',
+      pull_request: pr.number,
+      author: text(comment.author),
+      body: text(comment.body),
+      url: text(comment.url),
+      created_at: text(comment.createdAt),
+      path: text(comment.path),
+    }));
+  }
+}"'''
+
+# Every GitHub Actions run in the repository, .twilightfactory/runs/<id>.json (#2688, #2707), beside the issues and
+# pull requests. `workflow` is its file's name, such as `train-tests.yml`; `pull_requests` the numbers GitHub links it
+# to, as a JSON array for json_each. `ended` is when GitHub last touched a finished run, null while it runs.
+[[table]]
+name = "runs"
+ddl = "CREATE TABLE runs (id INTEGER PRIMARY KEY, workflow TEXT, name TEXT, title TEXT, event TEXT, branch TEXT, sha TEXT, status TEXT, conclusion TEXT, attempt INTEGER, pull_requests TEXT, created TEXT, started TEXT, ended TEXT, url TEXT)"
+glob = "runs/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let run;
+  try { run = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Number.isInteger(run?.id)) { continue; }
+  const text = value => (typeof value === 'string' ? value : null);
+  console.log(JSON.stringify({
+    id: run.id, workflow: text(run.workflow), name: text(run.name), title: text(run.title), event: text(run.event),
+    branch: text(run.branch), sha: text(run.sha), status: text(run.status), conclusion: text(run.conclusion),
+    attempt: Number.isInteger(run.attempt) ? run.attempt : null,
+    pull_requests: JSON.stringify(Array.isArray(run.pullRequests) ? run.pullRequests : []),
+    created: text(run.createdAt), started: text(run.startedAt), ended: run.status === 'completed' ? text(run.updatedAt) : null, url: text(run.url),
+  }));
+}"'''
+
+# Each job of a finished run's latest attempt. A failed one has `step`, the step it failed in, and `error`, the log line
+# that says why its tests never ran, when they didn't.
+[[table]]
+name = "run_jobs"
+ddl = "CREATE TABLE run_jobs (run INTEGER, id INTEGER, name TEXT, status TEXT, conclusion TEXT, started TEXT, ended TEXT, step TEXT, error TEXT, PRIMARY KEY (run, id))"
+glob = "runs/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let run;
+  try { run = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Number.isInteger(run?.id) || !Array.isArray(run.jobs)) { continue; }
+  const text = value => (typeof value === 'string' && value !== '' ? value : null);
+  for (const job of run.jobs) {
+    console.log(JSON.stringify({
+      run: run.id, id: job.id, name: text(job.name), status: text(job.status), conclusion: text(job.conclusion),
+      started: text(job.startedAt), ended: text(job.completedAt), step: text(job.step), error: text(job.error),
+    }));
+  }
+}"'''
+
+# Each failing test a finished run's failed jobs name in their logs, with its message, as vitest prints them.
+[[table]]
+name = "run_failures"
+ddl = "CREATE TABLE run_failures (run INTEGER, job TEXT, test TEXT, message TEXT)"
+glob = "runs/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let run;
+  try { run = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Number.isInteger(run?.id) || !Array.isArray(run.jobs)) { continue; }
+  for (const job of run.jobs) {
+    for (const failure of Array.isArray(job.failures) ? job.failures : []) {
+      console.log(JSON.stringify({ run: run.id, job: job.name, test: failure.test, message: failure.message }));
+    }
+  }
+}"'''
+
+# A copy of every issue in the repository, open and closed, .twilightfactory/issues/<number>.json (#2659). tf fills it
+# from GitHub's issue and comment lists, then from what is newer than its newest item and from gh's events (#2693).
+# No machine reads it. `labels` is a JSON array. A file with no title holds only comments and gives no row. `parent` is
+# the epic it sits under, `blocked_by` how many open issues block it and `state_reason` why it closed (#3404).
+# To search them by similarity with dirsql's embeddings plugin (#2660), from the checkout. tf's loop never loads the
+# plugin, and the query reads the files as a path-table because the CLI anchors this linked file's globs at its target:
+#
+#   uvx --with dirsql-plugin-embeddings dirsql query "
+#     SELECT content ->> 'number' AS number, content ->> 'title' AS title,
+#       vec_distance_cosine(embed(content ->> 'title' || char(10, 10) || coalesce(content ->> 'body', '')), embed('<question>')) AS distance
+#     FROM './.twilightfactory/issues/*.json' WHERE content ->> 'title' IS NOT NULL ORDER BY distance LIMIT 5"
+[[table]]
+name = "issues"
+ddl = "CREATE TABLE issues (number INTEGER PRIMARY KEY, title TEXT, body TEXT, state TEXT, labels TEXT, author TEXT, url TEXT, created_at TEXT, closed_at TEXT, parent INTEGER, blocked_by INTEGER, state_reason TEXT)"
+glob = "issues/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let issue;
+  try { issue = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Number.isInteger(issue?.number) || typeof issue.title !== 'string') { continue; }
+  const text = value => (typeof value === 'string' ? value : null);
+  console.log(JSON.stringify({
+    number: issue.number,
+    title: issue.title,
+    body: text(issue.body),
+    state: text(issue.state),
+    labels: JSON.stringify(Array.isArray(issue.labels) ? issue.labels : []),
+    author: text(issue.author),
+    url: text(issue.url),
+    created_at: text(issue.createdAt),
+    closed_at: text(issue.closedAt),
+    parent: Number.isInteger(issue.parent) ? issue.parent : null,
+    blocked_by: Number.isInteger(issue.blockedBy) ? issue.blockedBy : null,
+    state_reason: text(issue.stateReason),
+  }));
+}"'''
+
+# The comments in each of those files, one row each. `bot` is 1 for a GitHub App or other bot account.
+[[table]]
+name = "issue_comments"
+ddl = "CREATE TABLE issue_comments (id INTEGER PRIMARY KEY, issue INTEGER, author TEXT, body TEXT, url TEXT, created_at TEXT, bot INTEGER)"
+glob = "issues/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let issue;
+  try { issue = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Number.isInteger(issue?.number) || !Array.isArray(issue.comments)) { continue; }
+  for (const comment of issue.comments) {
+    if (!Number.isInteger(comment?.id)) { continue; }
+    const text = value => (typeof value === 'string' ? value : null);
+    console.log(JSON.stringify({
+      id: comment.id,
+      issue: issue.number,
+      author: text(comment.author),
+      body: text(comment.body),
+      url: text(comment.url),
+      created_at: text(comment.createdAt),
+      bot: comment.bot === true ? 1 : 0,
+    }));
+  }
+}"'''
+
+# Every open pull request's merge state from gh's last poll, .twilightfactory/merge-states.json (#3400). The pull-request
+# and train machines read it: `mergeable` is CONFLICTING for a conflict, `merge_state_status` BLOCKED for a blocked one.
+[[table]]
+name = "merge_states"
+ddl = "CREATE TABLE merge_states (number INTEGER PRIMARY KEY, mergeable TEXT, merge_state_status TEXT)"
+glob = "merge-states.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let read;
+  try { read = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Array.isArray(read?.pullRequests)) { continue; }
+  const text = value => (typeof value === 'string' ? value : null);
+  for (const pr of read.pullRequests) {
+    if (!Number.isInteger(pr?.number)) { continue; }
+    console.log(JSON.stringify({ number: pr.number, mergeable: text(pr.mergeable), merge_state_status: text(pr.mergeStateStatus) }));
+  }
+}"'''
+
+# One row once gh has read the merge states, so a machine can tell an empty list from none read yet.
+[[table]]
+name = "merge_state_reads"
+ddl = "CREATE TABLE merge_state_reads (file TEXT PRIMARY KEY, read_at TEXT)"
+glob = "merge-states.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let read;
+  try { read = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Array.isArray(read?.pullRequests)) { continue; }
+  console.log(JSON.stringify({ file: 'merge-states.json', read_at: typeof read.readAt === 'string' ? read.readAt : null }));
+}"'''
+
+# A copy of GitHub's newest 100 releases, .twilightfactory/releases/releases.json, replaced whole on each change (#3397).
+# The release check reads the latest from it: the newest that is neither a draft nor a prerelease.
+[[table]]
+name = "releases"
+ddl = "CREATE TABLE releases (id INTEGER PRIMARY KEY, tag TEXT, name TEXT, target TEXT, url TEXT, draft INTEGER, prerelease INTEGER, created_at TEXT, published_at TEXT)"
+glob = "releases/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let releases;
+  try { releases = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Array.isArray(releases)) { continue; }
+  const text = value => (typeof value === 'string' ? value : null);
+  for (const release of releases) {
+    if (!Number.isInteger(release?.id) || typeof release.tag !== 'string') { continue; }
+    console.log(JSON.stringify({
+      id: release.id, tag: release.tag, name: text(release.name), target: text(release.target), url: text(release.url),
+      draft: release.draft === true ? 1 : 0, prerelease: release.prerelease === true ? 1 : 0,
+      created_at: text(release.createdAt), published_at: text(release.publishedAt),
+    }));
+  }
+}"'''
+
+# One row once the loop has copied the releases, so a repository with none reads apart from a copy not made yet.
+[[table]]
+name = "releases_copied"
+ddl = "CREATE TABLE releases_copied (file TEXT PRIMARY KEY, count INTEGER)"
+glob = "releases/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let releases;
+  try { releases = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Array.isArray(releases)) { continue; }
+  console.log(JSON.stringify({ file: require('node:path').basename(file), count: releases.length }));
+}"'''

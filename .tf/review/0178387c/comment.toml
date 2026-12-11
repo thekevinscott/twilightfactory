@@ -1,0 +1,9 @@
+target = "file"
+commit = "81a17d0c"
+file = "tests/specs/twilight-factory/review/review-site-chat.test.ts"
+line = 114
+column = 1
+level = 2
+comment = "Chat spec changed to fit #1947: after a reload it now expects the card the URL fragment names (the second card), not the first."
+source = "pr #1964"
+created = 2026-12-09T02:00:00Z

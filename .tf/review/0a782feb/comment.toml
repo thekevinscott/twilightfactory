@@ -1,0 +1,14 @@
+target = "file"
+commit = "bc7a96f5c"
+file = "tests/specs/twilight-factory/delivery/closed-issue.test.ts"
+line = 33
+column = 3
+level = 2
+comment = """
+Changed: The closed-issue spec now waits for tf to delete the issue's branch instead of checking once, right as the worktree folder disappears.
+Why: tf removes the worktree and then deletes the branch as two steps, so a check between them failed this pull request's train even though nothing here touches that cleanup.
+Risk: It edits an existing spec for a pull request that is not about it. The assertion is unchanged: the branch must still be gone, only now within the spec's usual wait.
+Check: Nothing, for the record.
+"""
+source = "pr #2673"
+created = 2026-12-10T18:23:44Z

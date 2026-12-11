@@ -1,0 +1,9 @@
+target = "file"
+commit = "52579643"
+file = "packages/twilight-factory/review-site/pane-graph.js"
+line = 18
+column = 1
+level = 2
+comment = "The mod tab's graph now shows four columns, left to right: Waiting, Working, Fixing and Review (#2597). Waiting holds issues with no agent, blocked ones, and ones where tf asked you. Working has an agent and no pull request yet. Fixing is an open pull request that conflicts or has an agent on it. Review is every other open pull request. Flagged because the issue asked for separate On a train and Queued columns, but the pane gets nothing about trains, so those two are one Review column. A culprit of a split train shows as Fixing only once its agent starts. Check whether you want the pane to learn which pull requests ride the current train, which would split Review in two."
+source = "issue #2597"
+created = 2026-12-10T15:14:04Z

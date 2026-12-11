@@ -1,0 +1,6 @@
+target = "pr"
+commit = "72455fcd"
+level = 4
+comment = "Issue #1822 (title `1799`, body `#1804`) is not a task. A blocked agent wrote two blockers to blocked-by.md, and a tf build from before #1758 filed the text as a new issue. On main, `blockerIds` in packages/twilight-factory/src/implementors/agent.ts reads each `N` or `#N` line as an issue to link, so it won't recur. Nothing to change; this PR only closes the stray issue."
+source = "issue #1822"
+created = 2026-12-08T21:41:44Z

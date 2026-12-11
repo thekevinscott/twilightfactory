@@ -1,0 +1,15 @@
+target = "file"
+commit = "eb08c56b"
+file = "packages/twilight-factory/review-site/issue.js"
+line = 17
+column = 1
+level = 3
+comment = """
+The browser's issue page now offers start agent only when the mod would: not on an epic, not while an agent works on the issue, and not once a pull request closes it (#2120). It reads that from the same issue list the browser pane draws.
+
+Flagged as a known gap. The mod also counts an agent the orchestrator started by hand that names the issue; the loop only knows tf's own agents. On such an issue the page still offers start agent, and a press adds `claim`, which does nothing harmful.
+
+Nothing to check unless that button shows up while a hand-started agent works.
+"""
+source = "issue #2120"
+created = 2026-12-09T14:43:50Z

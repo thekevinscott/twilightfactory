@@ -1,0 +1,9 @@
+target = "file"
+commit = "5e8176c4"
+file = "tests/specs/twilight-factory/review/review-site-long-chat.test.ts"
+line = 1
+column = 1
+level = 2
+comment = "The check that the review page draws the pane and first card within 2 s beside an 800-turn chat now runs with the timing budgets, alone on its own runner, instead of in the regular suite (#2293). The regular spec now only checks that the rows and card appear. Flagged because an existing spec changed to fit an issue. If the budget job is not watched, a slow page would no longer fail a regular shard. Nothing to check beyond that the budget job runs on trains."
+source = "issue #2293"
+created = 2026-12-09T20:23:51Z

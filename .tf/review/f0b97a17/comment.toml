@@ -1,0 +1,14 @@
+target = "file"
+commit = "21c7c6fc"
+file = "packages/twilight-factory/src/review-comment.ts"
+line = 4
+column = 1
+level = 2
+comment = """
+Changed: The review card splits a flag's comment into Changed, Why, Risk and Check only when all four labels start their own lines, in that order. Anything else shows as one block, as before.
+Why: Old flags must render unchanged (#2593), and a strict match can't mistake an old flag's "Check that..." sentence for a label.
+Risk: The strict rule was picked without you. A new flag that drops a part or reorders them falls back to one block, with Check not set apart.
+Check: That new flags on the review site show four labeled parts.
+"""
+source = "issue #2593"
+created = 2026-12-10T15:11:33Z

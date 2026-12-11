@@ -1,0 +1,14 @@
+target = "file"
+commit = "86f17035"
+file = "packages/twilight-factory/src/review-server.ts"
+line = 204
+column = 7
+level = 3
+comment = """
+Changed: Review servers keep the page's prebuilt libraries in one folder per NODE_ENV inside tf's install, instead of one folder every server shares.
+Why: A server under another NODE_ENV deleted and rebuilt the shared folder under the servers already running, so a page loading then never drew and pane-blocked-nesting timed out on trains (#3454). A folder per checkout fixed that but made every spec's server build its libraries cold, which broke the review-list budget and an analytics spec.
+Risk: NODE_ENV is assumed to be the only build setting that differs between servers. If another one starts to differ, the same swap can come back.
+Check: That pane-blocked-nesting and the review-list budget stay green on trains.
+"""
+source = "issue #3454"
+created = 2026-12-11T18:51:29Z

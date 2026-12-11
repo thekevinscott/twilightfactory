@@ -1,0 +1,9 @@
+target = "file"
+commit = "d872519e"
+file = ".github/scripts/main-is-green.mjs"
+line = 3
+column = 1
+level = 2
+comment = "Merge conflict with #1677: kept main's waitForListed and its delay import; dropped newFailures and the fs/os/path/child_process imports, since #1701 removes partial passes."
+source = "pr #1702"
+created = 2026-12-08T19:27:12Z

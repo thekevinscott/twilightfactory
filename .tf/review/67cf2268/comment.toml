@@ -1,0 +1,18 @@
+target = "pr"
+commit = "c9258692"
+level = 2
+comment = """
+Specs now drive tf only from outside: the CLI, the mod in Claude Code, the review site and the loop against fixtures (#2370). 66 spec files that reached into tf's code are deleted. Some came back under new names as outside specs, such as `delivery/` and `claude-code/tf-mod-worker-*`. Each commit body names its deletions and why.
+
+Flagged because some deleted specs checked behaviour that no outside spec covers yet:
+
+- `implementors/scheduled-pull-requests`, `scheduled-train-runs`, `scheduled-workflow-runs`, `scheduled-model`, `scheduled-agents-isolation`: these need control of the clock and cron, and nothing outside sets them.
+- `issue-machine/pr-opens-after-restart` and `pr-opens-fast`: these time the loop at a level a spec can't see from outside.
+- `train/fix-train-body`, `train/train-split`, `train-suspects`: the split itself is covered by `train/failed-train`, but the fix train's body text is not.
+- `one-start-per-worktree`, `worktrees/parallel-create`, `worktrees/config-locked`: these are races nothing outside can time.
+- The issue and pull-request machine specs: their decisions are now covered only by the machines' own package tests.
+
+Check that none of these lost a behaviour you still want. If one did, a new issue should add an outside spec for it, which may need a clock or cron override in `tf run`.
+"""
+source = "issue #2370"
+created = 2026-12-09T21:54:27Z

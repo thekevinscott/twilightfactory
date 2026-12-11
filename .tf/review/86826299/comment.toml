@@ -1,0 +1,6 @@
+target = "pr"
+commit = "3f890380"
+level = 2
+comment = "Changed specs to fit #1474: review-files.test.ts and settings/auto-pickup.test.ts now start tf's loop, since the review site and `tf settings --json` no longer read without one. No assertion changed."
+source = "issue #1474"
+created = 2026-12-08T02:28:01Z

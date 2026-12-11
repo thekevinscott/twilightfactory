@@ -1,0 +1,13 @@
+{
+  "data": {
+    "repository": {
+      "pullRequests": {
+        "nodes": [
+          { "number": 96, "closingIssuesReferences": { "nodes": [{ "number": 95 }] } },
+          { "number": 94, "closingIssuesReferences": { "nodes": [{ "number": 93 }] } },
+          { "number": 92, "closingIssuesReferences": { "nodes": [{ "number": 91 }] } }
+        ]
+      }
+    }
+  }
+}

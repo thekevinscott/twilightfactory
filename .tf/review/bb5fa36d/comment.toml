@@ -1,0 +1,9 @@
+target = "file"
+commit = "abcfec17"
+file = "tests/specs/twilight-factory/review/review-site-long-chat.test.ts"
+line = 12
+column = 1
+level = 2
+comment = "A new spec loads the review page with an 800 KB chat and requires the pane's first row and the first review card to paint within 2 s (#2247). The page now draws the chat at most once a frame instead of once per turn, which was what held the pane up for about 20 s. Flagged because the chat's size and the hard 2 s limit are my picks for the issue's 'several hundred KB' and 'about 2 s'. If a CI runner is slow, this timing spec could flake. Check that it stays green on trains."
+source = "issue #2247"
+created = 2026-12-09T17:30:47Z

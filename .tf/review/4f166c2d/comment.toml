@@ -1,0 +1,6 @@
+target = "pr"
+commit = "be104053"
+level = 0
+comment = "The review site's key no longer comes from tf's GitHub token. tf now makes a random secret once, in `~/.config/twilightfactory/review-secret` beside the saved token file, and the key comes from that. Why (#2578): the key changed whenever tf's loop restarted on another token, such as one started from a session without GH_TOKEN, which falls back to gh's own login. Every open review page then lost its chat with 'open the review site from the URL tf prints'. Your running loop and review server hold the same token right now, so a loop started on a different one earlier today is the likely cause; I could not see which page load hit it. Flagged because it overrides two decisions: #2148 said nothing is stored for the key, and AGENTS.md says to avoid stored state. The file is a credential like the token file, not state that decides what tf does, and a restart changes nothing. If it is wrong: a deleted or unreadable file turns away pages until you open the new URL tf prints, once, after this lands. Check that the review chat sends after the first tf restart that picks this up, from the URL tf prints then."
+source = "issue #2578"
+created = 2026-12-10T15:06:53Z

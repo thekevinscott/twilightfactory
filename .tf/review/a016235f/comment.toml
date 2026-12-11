@@ -1,0 +1,9 @@
+target = "file"
+commit = "09b0d846"
+file = "packages/twilight-factory/src/issue-machines.ts"
+line = 44
+column = 1
+level = 2
+comment = "The red issue's prompt says \"Finish only with commits\" but keeps the blocked-by.md exit, since context.md lets a fixer with no fix file and link a blocker."
+source = "issue #1630"
+created = 2026-12-08T12:23:41Z

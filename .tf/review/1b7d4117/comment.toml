@@ -1,0 +1,6 @@
+target = "pr"
+commit = "4d3dbd3c"
+level = 0
+comment = "When someone cancels a train's test run, tf now rebuilds that train so its tests run again. Before, it took the cancel as a failure and split the train, blaming riders that never failed. A fix train with a cancelled run is rebuilt the same way, where before tf took the cancel as a pass and waited for a landing that never came (#2232). Flagged because it changes the train machine and the fix-train decision. If it is wrong, a run that GitHub keeps cancelling would make tf rebuild and retest the same train each time it is cancelled. Check that a cancelled train run is followed by one new run, not a loop."
+source = "issue #2232"
+created = 2026-12-09T17:28:23Z

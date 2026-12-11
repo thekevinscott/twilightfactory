@@ -1,0 +1,6 @@
+target = "pr"
+commit = "db942a8d"
+level = 2
+comment = "Main landed the same change as #1758 first. The merge took main's side in all three files and dropped this PR's spec, which pinned an interleaved GET/POST order that main's Promise.all does not keep. The PR now adds only this flag."
+source = "pr #1690"
+created = 2026-12-08T19:19:39Z

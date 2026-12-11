@@ -1,0 +1,9 @@
+target = "file"
+commit = "1ed43372"
+file = "packages/twilight-factory/src/review-files.ts"
+line = 42
+column = 1
+level = 3
+comment = "A marked file shows as pending while `origin/review-<hash>` exists as a tracking ref, which the push sets. A closed, unmerged PR leaves it pending until a pruning fetch removes the ref."
+source = "pr #1460"
+created = 2026-12-08T01:25:39Z

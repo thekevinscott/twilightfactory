@@ -1,0 +1,6 @@
+target = "commit"
+commit = "a5901be8"
+level = 2
+comment = "pull-request-events.ts keeps `pull_request.reviewed`: it is GitHub's review-submitted event that reruns the pull request machine on new review comments, not tracking of what Kevin reviewed."
+source = "pr #1459"
+created = 2026-12-08T01:22:33Z

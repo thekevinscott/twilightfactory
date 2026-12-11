@@ -1,0 +1,9 @@
+target = "file"
+commit = "3bbc5d10"
+file = "packages/twilight-factory/src/worktrees.ts"
+line = 207
+column = 1
+level = 3
+comment = "When tf pulls main, it now lets other git work, like the train's fetches, sweeps and new agent worktrees, go ahead while after_pull's build runs. Before, all of it waited for the build to finish (#2261), so a slow build delayed every landing and split. Builds still run one at a time, and tf still waits for a build to end before it restarts on new code. Flagged because a build now runs while other git work changes the checkout's refs and worktrees. If a build ever reads git state mid-change, it could fail where it didn't before. Check that after_pull failures don't rise after this lands."
+source = "issue #2261"
+created = 2026-12-10T02:01:14Z

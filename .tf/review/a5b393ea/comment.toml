@@ -1,0 +1,6 @@
+target = "pr"
+commit = "17152372"
+level = 0
+comment = "Kevin reversed #244 step 2: Main is green runs on `pull_request` alone, since `pull_request_target` never starts on this public repo. A pull request can edit its own gate again; the next tests run on main catches any breakage."
+source = "issue #1621"
+created = 2026-12-08T12:17:36Z

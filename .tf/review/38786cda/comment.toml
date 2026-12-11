@@ -1,0 +1,9 @@
+target = "file"
+commit = "629faf9e"
+file = "tests/specs/twilight-factory/cron-utc.test.ts"
+line = 17
+column = 1
+level = 2
+comment = "`tf agents --json` now lists each scheduled agent with whether it is active (#2347), so the UTC cron spec from #2378 now expects `active: true` on its one agent. Flagged because it changes an existing spec to fit an issue. Its UTC check is unchanged; only the new field is added. Nothing to check, for the record."
+source = "pr #2350"
+created = 2026-12-10T03:21:27Z

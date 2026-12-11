@@ -1,0 +1,9 @@
+target = "file"
+commit = "5d48eca4"
+file = "tests/specs/claude-code/tf-mod-pane-scroll.test.ts"
+line = 61
+column = 3
+level = 3
+comment = "The train that held only this pull request failed on the Claude Code pane's scroll spec: the ring did not reach issue #17 in time while walking down 60 issues. This pull request changes only the browser review site, which that pane does not load, so nothing here was changed for it. The spec passed twice on Actions against this branch (runs 48435493721 and 48436012354), and its sibling test, which makes the same walk, passed in the failed run. Flagged because it looks like a timing flake: each step waits vitest's default one second for the ring, which a loaded runner can miss. If it is a flake, it will fail other trains at random. Check whether this spec fails on other trains; if so, it needs an issue of its own."
+source = "pr #2194"
+created = 2026-12-10T00:04:00Z

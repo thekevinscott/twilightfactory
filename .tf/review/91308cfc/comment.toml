@@ -1,0 +1,13 @@
+target = "file"
+commit = "a801b2b2"
+file = "tests/vitest.config.ts"
+line = 16
+column = 1
+level = 3
+comment = """
+The test runner no longer reads any tsconfig when it loads spec code. The train for this pull request failed because the QA guard's spec loads the mod's guard, and the mod's tsconfig points at a folder Claude Code writes only after it loads the mod, so on a fresh CI shard the spec could not load at all.
+
+Flagged because it applies to every spec, not just the mod's. Today no tsconfig in the repo sets anything that changes how code loads, so nothing should differ. If one later sets, say, JSX or decorator options, specs would ignore them. The same train also failed one pane spec (the ring staying on #90 when a newer issue joins); nothing in this pull request touches the pane, and it passed on Actions when run again, so it looks like a timing flake. Check: nothing, for the record.
+"""
+source = "pr #2023"
+created = 2026-12-09T04:54:43Z

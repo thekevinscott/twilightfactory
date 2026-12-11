@@ -1,0 +1,9 @@
+target = "file"
+commit = "eb38df51"
+file = "packages/docs/.vitepress/internals.ts"
+line = 1
+column = 1
+level = 2
+comment = "Picked without Kevin: an area is each top folder under tests/specs, tests/budget, and each package's tests folder; its intro is a README.md beside the tests. A file's prose is the /** */ comment that opens it; a describe's or test's is the last /** */ comment before the call."
+source = "issue #1969"
+created = 2026-12-09T01:41:26Z

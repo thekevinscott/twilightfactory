@@ -1,0 +1,9 @@
+target = "file"
+commit = "b9135b21"
+file = "tests/specs/claude-code/review-server.test.ts"
+line = 25
+column = 1
+level = 2
+comment = "The spec asserted the review URL serves a blank page (#1208). #1446 built the review site there since, so it now checks the page is review-site's index (its title). Not run locally after the change."
+source = "issue #1692"
+created = 2026-12-08T16:07:09Z

@@ -1,0 +1,13 @@
+target = "file"
+commit = "0b254bb3"
+file = "packages/twilight-factory/mod/worker/sample-repo.mjs"
+line = 1
+column = 1
+level = 0
+comment = """
+The QA guard splits a command line into its commands with a small tokenizer of its own, written for #2013, rather than a shell parser package. Flagged because it overrides the rule to never hand-roll a parser and to say so instead. It was written by hand because the file has to load with no imports: the tf-worker guard runs it as a bare node script and the mod's guard loads it too, and neither has a package like `shell-quote` available. It refuses whatever it can't read, so a gap shows up as a refused QA command, never as a let-through.
+
+Check: whether a shell parser should be vendored or added as a dependency of the mod instead.
+"""
+source = "issue #2013"
+created = 2026-12-09T03:40:12Z

@@ -1,0 +1,6 @@
+target = "pr"
+commit = "b8ce517d"
+level = 2
+comment = "tf gets the gate's newFailures list from an annotation the gate writes on its check run, not by downloading both runs' test reports itself. Picked without Kevin: tf has no zip reader, and this reads exactly what the gate computed."
+source = "issue #1664"
+created = 2026-12-08T14:08:39Z

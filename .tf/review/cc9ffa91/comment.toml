@@ -1,0 +1,9 @@
+target = "file"
+commit = "e0f8efce"
+file = "packages/twilight-factory/mod/hooks/keys.ts"
+line = 204
+column = 1
+level = 3
+comment = "e on an epic's row now opens or closes it at once, from what the pane last drew, instead of first asking Claude Code whether an issue, the review or a popover is open and which issues there are (#1985). Claude Code drops a key whose hook takes over 50 ms, and five reads in a row plus the toggle itself passed that on a loaded runner, so the epic stayed open and tf-mod-epics failed on trains. Flagged because the cause is inferred from the same fix for j and k (#1977), not reproduced locally. If it is wrong, the spec stays flaky. Enter, a, x and d still read Claude Code before they answer and may drop keys the same way. Check that tf-mod-epics stops failing on trains."
+source = "issue #1985"
+created = 2026-12-09T02:23:53Z

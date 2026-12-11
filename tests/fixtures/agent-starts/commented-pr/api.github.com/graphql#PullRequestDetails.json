@@ -1,0 +1,1 @@
+{ "data": { "repository": { "pr95": { "number": 95, "title": "Fix the widget", "body": "The widget no longer breaks on empty input.", "closingIssuesReferences": { "nodes": [] } } } } }

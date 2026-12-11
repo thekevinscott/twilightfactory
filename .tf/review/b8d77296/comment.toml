@@ -1,0 +1,13 @@
+target = "file"
+commit = "e506c770"
+file = "packages/twilight-factory/src/cli.ts"
+line = 41
+column = 1
+level = 3
+comment = """tf's loop now holds about 130 MB on a CI runner instead of climbing past 220 MB over its first minute (#2373). Its live data was only about 24 MB: the rest was room V8 kept for short-lived objects, which it grew toward 128 MB under the loop's churn, at a different pace on each run. That growth is what made the memory budget read 179 MB on one run and 251 MB on another.
+
+Flagged because the loop changes a V8 setting at runtime, with `v8.setFlagsFromString`, which Node's docs warn may behave unpredictably after start. It is the only way that reaches every launch of the loop: the mod's systemd unit, `tf run` by hand and the budget all start it as `node cli.js run`. If a later Node ignores the setting, memory goes back up and the budget fails; if it ever misbehaves, the loop could garbage-collect more often. In CI it ran about ten small collections a second at under a millisecond each.
+
+Check that the live loop's memory in `systemctl --user status tf-run-*` sits near 130 MB plus its gh listeners."""
+source = "issue #2373"
+created = 2026-12-09T21:41:26Z

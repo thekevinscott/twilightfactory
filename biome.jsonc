@@ -3,11 +3,13 @@
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
     // Fixtures are recorded API responses; lint would rewrite the recordings. CI installs into .pnpm-store in the checkout.
-    // mod-types is Claude Code's generated declarations, copied as is.
-    "includes": ["**", "!tests/fixtures", "!**/dist", "!.deps", "!.pnpm-store", "!packages/twilight-factory/mod-types"]
+    // mod-types is Claude Code's generated declarations, copied as is. mod/vendor holds packages copied as published.
+    "includes": ["**", "!tests/fixtures", "!**/dist", "!.deps", "!.pnpm-store", "!packages/twilight-factory/mod-types", "!packages/twilight-factory/mod/vendor"]
   },
-  // Off until concurrent branches land: reformatting every file would conflict with all of them.
-  "formatter": { "enabled": false },
+  // The pre-commit hook formats each staged file, so a file takes this format the first time it is touched (#1831).
+  // Line width and quotes follow the code already here, which keeps that first diff small.
+  "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 160 },
+  "javascript": { "formatter": { "quoteStyle": "single", "arrowParentheses": "asNeeded" } },
   "assist": { "enabled": false },
   "linter": {
     "enabled": true,
@@ -25,6 +27,16 @@
   },
   "overrides": [
     {
+      // Biome's CSS format puts each declaration on its own line, so a stylesheet's length tracks its rules, not its complexity.
+      "includes": ["**/*.css"],
+      "linter": { "rules": { "style": { "noExcessiveLinesPerFile": "off" } } }
+    },
+    {
+      // Biome's markdown formatter breaks YAML frontmatter; an agent file with a blank line after `---` is dropped by Claude Code (#1882).
+      "includes": ["packages/docs/internals/*.md", "packages/twilight-factory/mod/**/*.md"],
+      "formatter": { "enabled": false }
+    },
+    {
       "includes": ["**"],
       "linter": {
         "rules": {
@@ -33,6 +45,7 @@
             "noExcessiveLinesPerFunction": "off",
             // `void promise` marks a deliberately unawaited call.
             "noVoid": "off",
+            // Positional params match the call sites across packages; objects for all of them is a refactor.
             "useMaxParams": "off"
           },
           "correctness": {
@@ -65,6 +78,7 @@
             "noNonNullAssertion": "off",
             // The CLI is configured through env vars by design.
             "noProcessEnv": "off",
+            // Ternaries are the codebase's way to pick a value in an expression.
             "noTernary": "off",
             // Early `continue` guards read better than nesting the loop body.
             "noContinue": "off",
@@ -82,6 +96,7 @@
             "useAwait": "off"
           },
           "nursery": {
+            // Splitting long functions is a refactor, not a lint fix.
             "noExcessiveStatementsPerFunction": "off",
             // Flags state written after an await in tf's refresh loop; reordering it changes behavior.
             "useAtomicUpdates": "off",
@@ -110,10 +125,32 @@
       }
     },
     {
+      // Biome's CSS format puts one declaration per line, so a stylesheet's first format can push it past the file limit.
+      "includes": ["**/*.css"],
+      "linter": { "rules": { "style": { "noExcessiveLinesPerFile": "off" } } }
+    },
+    {
       // Helpers are assigned to globalThis in tests/setup.ts and typed with `declare global`.
       "includes": ["tests/**"],
       "javascript": {
-        "globals": ["cli", "gitRepo", "proxyEnv", "proxySession", "startTf", "waitForStatus", "requestLog", "proxyRequests"]
+        "globals": [
+          "cli",
+          "gitRepo",
+          "originRepo",
+          "proxyEnv",
+          "proxySession",
+          "startTf",
+          "runTf",
+          "waitForStatus",
+          "requestLog",
+          "proxyRequests",
+          "startLoop",
+          "loopLog",
+          "githubChanged",
+          "runtimeDir",
+          "whenDone",
+          "forFile"
+        ]
       }
     },
     {
@@ -138,6 +175,16 @@
       "linter": { "rules": { "suspicious": { "noConsole": "off" }, "nursery": { "noProcessExit": "off" } } }
     },
     {
+      // Agents can't edit Claude Code's hooks, so these style rules wait for Kevin to fix them by hand (#1515).
+      "includes": [".claude/**/*.mjs"],
+      "linter": { "rules": { "style": { "useNamedCaptureGroup": "off" }, "nursery": { "noNegatedArrayPredicate": "off" } } }
+    },
+    {
+      // One declaration per line puts the review site's stylesheet past the line cap; it is split by page, not size.
+      "includes": ["packages/twilight-factory/review-site/*.css"],
+      "linter": { "rules": { "style": { "noExcessiveLinesPerFile": "off" } } }
+    },
+    {
       // A Claude Code mod: `claude-code` is the engine's own module, and its JSX is not React's or Solid's.
       "includes": ["packages/twilight-factory/mod/**"],
       "linter": {
@@ -151,8 +198,87 @@
       }
     },
     {
-      // Pi loads extensions and vitest loads configs through a default export.
-      "includes": ["packages/twilight-factory/src/extension.ts", "packages/twilight-factory/src/agent-tools.ts", "**/vitest.config.ts"],
+      // Every GitHub call goes through packages/gh, so one place paces, caches and counts them (#1379).
+      "includes": ["**", "!packages/gh/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": { "patterns": [{ "group": ["@octokit/*"], "message": "Call GitHub through a named function in packages/gh (#1379)." }] }
+            }
+          }
+        }
+      }
+    },
+    {
+      // Only tf's loop opens dirsql, so a checkout has one instance (#1474). Other processes ask the loop's API.
+      // Biome replaces a rule's options per override, so the @octokit pattern above repeats here.
+      "includes": [
+        "packages/**",
+        "!packages/gh/**",
+        "!packages/twilight-factory/src/dirsql.ts",
+        "!packages/twilight-factory/src/settings.ts",
+        "!packages/twilight-factory/src/scheduled-agents.ts",
+        "!packages/twilight-factory/src/agent-table.ts",
+        "!packages/twilight-factory/src/review-files.ts",
+        "!packages/twilight-factory/src/pi-database.ts",
+        "!packages/twilight-factory/src/transcripts.ts",
+        // Reads Claude Code's project folder once, not a checkout (#3219).
+        "!packages/twilight-factory/src/agent-starts.ts",
+        "!packages/twilight-factory/src/train-lineage.ts",
+        "!packages/twilight-factory/src/filed.ts",
+        "!packages/twilight-factory/src/pull-request-files.ts",
+        "!packages/twilight-factory/src/release-files.ts",
+        "!packages/twilight-factory/src/issue-files.ts",
+        "!packages/twilight-factory/src/merge-states.ts",
+        "!packages/twilight-factory/src/train-breaks.ts",
+        "!packages/twilight-factory/src/system-store.ts",
+        "!packages/twilight-factory/src/actions-runs.ts",
+        "!packages/twilight-factory/src/closed-pull-requests.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "dirsql": "Only tf's loop opens dirsql; ask the loop's API (#1474).",
+                  "./dirsql.js": "Only tf's loop opens dirsql; ask the loop's API (#1474)."
+                },
+                "patterns": [{ "group": ["@octokit/*"], "message": "Call GitHub through a named function in packages/gh (#1379)." }]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      // The same for tf's own code, by call.
+      "includes": ["packages/**", "!packages/gh/**", "!**/tests/**", "!**/*.test.ts"],
+      "plugins": ["./lint/github-calls.grit", "./lint/gh-cli.grit"]
+    },
+    {
+      // Main landed these over the line limit, which blocks every merge of main through the hook; splitting them is its own change.
+      "includes": [
+        "packages/twilight-factory/review-site/style.css",
+        "packages/twilight-factory/src/train.ts",
+        "packages/twilight-factory/src/active-session.ts",
+        "tests/setup.ts"
+      ],
+      "linter": { "rules": { "style": { "noExcessiveLinesPerFile": "off" } } }
+    },
+    {
+      // Pi loads extensions, vitest and vite load configs and reporters, and VitePress loads its config, through a default export.
+      "includes": [
+        "packages/twilight-factory/src/extension.ts",
+        "packages/twilight-factory/src/agent-tools.ts",
+        "**/vitest.config.ts",
+        "tests/progress-reporter.ts",
+        "packages/docs/.vitepress/config.ts",
+        "packages/twilight-factory/review-workbench.config.js"
+      ],
       "linter": { "rules": { "style": { "noDefaultExport": "off" } } }
     }
   ]

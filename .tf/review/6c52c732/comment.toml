@@ -1,0 +1,9 @@
+target = "file"
+commit = "1b3833d5"
+file = "packages/twilight-factory/review-site/style.css"
+line = 58
+column = 1
+level = 2
+comment = "No CSS centered the diff text; in Chrome the long TOML line stretched the card past main's column. Fixed that (main's column is minmax(0, 1fr), so the diff scrolls) and set text-align: start on code cells. Guess at what looked centered."
+source = "issue #1927"
+created = 2026-12-09T01:26:45Z

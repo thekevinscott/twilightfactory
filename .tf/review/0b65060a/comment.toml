@@ -1,0 +1,9 @@
+target = "file"
+commit = "2ae82851"
+file = "packages/twilight-factory/src/loop-port.ts"
+line = 1
+column = 1
+level = 1
+comment = "The loop's whole socket API, writes like POST /settings and /test included, now also answers on 127.0.0.1 with no auth. Any local process, or a web page posting to localhost, can reach it. The unix socket was safe from browsers."
+source = "issue #1959"
+created = 2026-12-09T01:44:49Z

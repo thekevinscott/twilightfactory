@@ -1,36 +1,102 @@
-import type { Found, PollContext } from "./events.js";
-import { defineWatcher } from "./events.js";
-import { headSha, isRed, listRuns, openRedIssues, picker, type Run, tested } from "./runs.js";
+import { LRUCache } from 'lru-cache';
+import type { Found, PollContext } from './events.js';
+import { defineWatcher } from './events.js';
+import { commitsSince, fixPassed } from './fix.js';
+import { headSha, isGreen, isRed, listRuns, openRedIssues, picker, type Run, tested } from './runs.js';
+import { fixerFiled, testsDispatchFailed } from './statuses.js';
 
 // What tf's main machine reads, each the current value rather than a change.
 export interface MainValues {
   // The newest tested run of tests.yml on main; a job timeout reads as `timed_out`.
-  "main.run": Run | null;
+  'main.run': Run | null;
   // A day holds at most 24 plain runs, so the last measured run is within the newest 100.
-  "main.measured_run": Run | null;
+  'main.measured_run': Run | null;
   // The newest red run, whose kind the fix is confirmed with.
-  "main.red_run": Run | null;
-  "main.head": string;
-  "main.red_issues": number[];
+  'main.red_run': Run | null;
+  // The newest green run, whose duration a run in progress is measured against.
+  'main.green_run': Run | null;
+  // The newest complete tested run, which a release is cut from.
+  'main.completed_run': Run | null;
+  'main.head': string;
+  'main.red_issues': number[];
+  // Whether tf already filed a fixer's issue for the newest completed run's commit, when that run failed (#2464).
+  'main.fixer_filed': boolean;
+  // Commits from `main.run`'s head to main's, while that run is complete; 0 otherwise.
+  'main.commits_since_run': number;
+  // While `main.run` failed and main's head moved: whether the head is the latest fix's code and its own run passed.
+  'main.fix_passed': boolean;
+  // Whether GitHub refused tf's last dispatch of tests on main's head (#1343).
+  'main.dispatch_failed': boolean;
 }
 
+// One base...head pair never changes its count, so each pair is compared once.
+const compared = new LRUCache<string, number>({ max: 100 });
+
+const once = <T>(load: () => Promise<T>) => {
+  let value: Promise<T> | undefined;
+  return () => {
+    value ??= load();
+    return value;
+  };
+};
+
+// The reads one poll shares: the run listing, main's head and the red issues.
+const shared = ({ github, repo }: PollContext) => {
+  const listing = once(() => listRuns(github, repo).then(listed => picker(github, repo, listed)));
+  return {
+    pick: (keep: (run: Run) => boolean, title?: string) => listing().then(picked => picked(keep, title)),
+    head: once(() => headSha(github, repo)),
+    redIssues: once(() => openRedIssues(github, repo)),
+  };
+};
+
 // Reads only the values something listens to, so a caller that needs one input pays for that one alone.
-const read = async ({ github, repo, listens }: PollContext): Promise<Partial<MainValues>> => {
-  let listing: Promise<ReturnType<typeof picker>> | undefined;
-  const pick = (keep: (run: Run) => boolean, title?: string) => {
-    listing ??= listRuns(github, repo).then(listed => picker(github, repo, listed));
-    return listing.then(picked => picked(keep, title));
+const read = async (context: PollContext, reads: ReturnType<typeof shared>, wanted: (type: string) => boolean): Promise<Partial<MainValues>> => {
+  const { github, repo } = context;
+  const { pick, head, redIssues } = reads;
+  const run = once(() => pick(tested));
+  const commits = async () => {
+    const [last, sha] = await Promise.all([run(), head()]);
+    if (last === null || last.status !== 'completed') {
+      return 0;
+    }
+    const pair = `${repo}:${last.headSha}...${sha}`;
+    const known = compared.get(pair);
+    if (known !== undefined) {
+      return known;
+    }
+    const count = await commitsSince(github, repo, last.headSha, sha).catch(() => undefined);
+    if (count === undefined) {
+      return 1;
+    }
+    compared.set(pair, count);
+    return count;
   };
-  const reads: { [K in keyof MainValues]: () => Promise<MainValues[K]> } = {
-    "main.run": () => pick(tested),
-    "main.measured_run": () => pick(tested, "(measured)"),
-    "main.red_run": () => pick(isRed),
-    "main.head": () => headSha(github, repo),
-    "main.red_issues": () => openRedIssues(github, repo),
+  const fixed = async () => {
+    const [last, sha] = await Promise.all([run(), head()]);
+    const moved = last !== null && last.status === 'completed' && last.conclusion !== 'success' && last.headSha !== sha;
+    return moved && fixPassed(github, repo, sha);
   };
-  const types = (Object.keys(reads) as (keyof MainValues)[]).filter(listens);
-  const values = await Promise.all(types.map(type => reads[type]()));
-  return Object.fromEntries(types.map((type, index) => [type, values[index]]));
+  const values: { [K in keyof MainValues]: () => Promise<MainValues[K]> } = {
+    'main.run': run,
+    'main.measured_run': () => pick(tested, '(measured)'),
+    'main.red_run': () => pick(isRed),
+    'main.green_run': () => pick(isGreen),
+    'main.completed_run': () => pick(listed => listed.status === 'completed' && tested(listed)),
+    'main.head': head,
+    'main.red_issues': redIssues,
+    'main.fixer_filed': async () => {
+      const last = await pick(listed => listed.status === 'completed' && tested(listed));
+      return last !== null && isRed(last) && fixerFiled(github, repo, last.headSha).catch(() => false);
+    },
+    'main.commits_since_run': commits,
+    'main.fix_passed': fixed,
+    // Only a GO state shows it, which the watcher can't tell, so a failed read shows no flag rather than failing the poll.
+    'main.dispatch_failed': async () => testsDispatchFailed(github, repo, await head()).catch(() => false),
+  };
+  const types = (Object.keys(values) as (keyof MainValues)[]).filter(wanted);
+  const found = await Promise.all(types.map(type => values[type]()));
+  return Object.fromEntries(types.map((type, index) => [type, found[index]]));
 };
 
 // Fires each value when it differs from the one before, and on the first read after its type gains a listener.
@@ -38,23 +104,46 @@ const read = async ({ github, repo, listens }: PollContext): Promise<Partial<Mai
 export const mainWatcher = () => {
   const last = new Map<string, string>();
   let changes = 0;
+  let previous: ReturnType<typeof shared> | undefined;
   const changed = async (context: PollContext): Promise<Found[]> => {
     for (const type of last.keys()) {
-      if (context.since === null || !context.listens(type)) { last.delete(type); }
+      if (context.since === null || !context.listens(type)) {
+        last.delete(type);
+      }
     }
-    const values = await read(context);
+    // A catch-up poll reads only the newly listened types, from the last poll's listing and head (#1390).
+    const catchUp = context.catchUp === true && previous !== undefined;
+    const reads = catchUp && previous ? previous : shared(context);
+    const values = await read(context, reads, type => context.listens(type) && !(catchUp && last.has(type)));
+    previous = reads;
     return Object.entries(values).flatMap(([type, data]) => {
       const seen = JSON.stringify(data);
-      if (last.get(type) === seen) { return []; }
+      if (last.get(type) === seen) {
+        return [];
+      }
       last.set(type, seen);
       changes += 1;
       return [{ type, key: `${changes}`, data }];
     });
   };
   return defineWatcher({
-    types: ["main.run", "main.measured_run", "main.red_run", "main.head", "main.red_issues"],
-    immediate: true,
-    webhook: { event: ["workflow_run", "push", "issues"], changes: (_event, context) => changed(context) },
+    types: [
+      'main.run',
+      'main.measured_run',
+      'main.red_run',
+      'main.green_run',
+      'main.completed_run',
+      'main.head',
+      'main.red_issues',
+      'main.fixer_filed',
+      'main.commits_since_run',
+      'main.fix_passed',
+      'main.dispatch_failed',
+    ],
+    webhook: {
+      event: ['workflow_run', 'push', 'issues', 'pull_request.opened', 'pull_request.edited', 'pull_request.closed'],
+      changes: (_event, context) => changed(context),
+    },
     poll: changed,
   });
 };

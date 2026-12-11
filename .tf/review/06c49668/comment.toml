@@ -1,0 +1,6 @@
+target = "pr"
+commit = "3fda38d2"
+level = 2
+comment = "Kept two choices that differ from the issue's letter: the site lives in `packages/docs` (root `docs/` already holds a tracked session-handoff.md, and packages/ is where this repo keeps packages), and `docs.yml` deploys after a passing Tests run on main instead of on every push touching docs, so releases come from green commits. If configure-pages can't enable Pages with the workflow token, set Pages' source to GitHub Actions and the custom domain to twilightfactory.dev in the repo settings."
+source = "issue #1525"
+created = 2026-12-08T03:10:56Z

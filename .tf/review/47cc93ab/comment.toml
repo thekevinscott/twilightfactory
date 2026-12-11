@@ -1,0 +1,9 @@
+target = "file"
+commit = "df7a4199"
+file = "tests/specs/twilight-factory/review/review-site-tabs-keep-chat.test.ts"
+line = 90
+column = 1
+level = 2
+comment = "The spec that checks the review chat keeps its place across tabs (#2224) now fills the chat with real turns from the stream, and takes whatever scroll position the chat settles on rather than exactly 120 px. Since #2220 the chat draws only the turns near view and adjusts its scroll as it measures them, so the old setup always snapped back to the top. Flagged because the spec's setup changed after the train failed. Every tab must still return the chat at that same position, above its end and below its top. Nothing to check, for the record."
+source = "pr #2243"
+created = 2026-12-09T20:59:37Z

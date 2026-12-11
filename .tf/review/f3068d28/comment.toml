@@ -1,0 +1,6 @@
+target = "pr"
+commit = "fc3b1e9b"
+level = 0
+comment = "A culprit held off the train now rides again as soon as main gains a commit, even if its agent pushed nothing. Before, only the agent's push let it back on, so a culprit that failed on flaky specs, whose agent rightly changed nothing, stayed off every train for good (#1992). Flagged because it changes how the train lets a held culprit back on. It never retests the head that failed: the next train has the newer main in it. The cost: a real culprit whose agent is still working when main moves rides again with its old code, fails that train, and gets split out and held again, which costs a train run. Check that held culprits come back after the next landing, and that real culprits don't sink trains over and over."
+source = "issue #1992"
+created = 2026-12-09T02:35:03Z

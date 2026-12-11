@@ -1,0 +1,9 @@
+target = "file"
+commit = "e97c8943"
+file = "packages/twilight-factory/review-site/mod-pane.css"
+line = 1
+column = 1
+level = 2
+comment = "On the review site, the robot's agents list now floats over the mod tab as a dropdown at the top right, and closes on a click outside or Escape (#2621). The settings gear and the status dot's run menu open in the same box, so they float and close on an outside click too. Flagged because the issue named only the agents list; I made all three behave the same rather than keep two kinds of popover. Check that the settings and run menu read well as dropdowns."
+source = "issue #2621"
+created = 2026-12-10T15:27:06Z

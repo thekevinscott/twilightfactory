@@ -1,0 +1,17 @@
+target = "file"
+commit = "a123f75ef"
+file = "packages/gh/src/runs.ts"
+line = 194
+column = 1
+level = 2
+comment = """
+Changed: tf now counts only runs of tests.yml, train-tests.yml and pr-tests.yml as CI when it waits 30 quiet minutes before dispatching flaky.yml. Before, it read every workflow's runs.
+
+Why: the train for #2653 failed because reading the repository-wide runs list is a direct GitHub read that the test proxy refuses outside the audited list (#1396). Reading each CI workflow's runs uses a route already on that list.
+
+Risk: a long run of some other workflow no longer holds the flaky run back, so the two could share runners. Each tick now makes three reads instead of one while the agent could dispatch.
+
+Check: whether "the last CI run" in #2643 should cover other workflows. If so, the repository-wide runs belong on gh's workflow_run poll, not a plain read.
+"""
+source = "pr #2653"
+created = 2026-12-10T16:52:36Z

@@ -1,0 +1,6 @@
+target = "pr"
+commit = "f2a1f4c4"
+level = 3
+comment = "Known gap: this fixes the specs that failed on the main status error, the ClosingIssues refusal and the flag fields, checked locally on state/basic, config, pr-pane, status-dot, worktrees. The run's other failures (packages/gh request-count, streamed-poll and issue-events; the mod's issue-view specs; dispatch.test timeouts; the idle-calls budget) were not run here and may have other causes. The next run on main will show what remains."
+source = "issue #1587"
+created = 2026-12-08T05:00:11Z

@@ -1,0 +1,7 @@
+target = "commit"
+commit = "241a6160"
+file = "tests/specs/twilight-factory/implementors/cleanup-after-sweep.test.ts"
+level = 2
+comment = "The spec for #2242, that cleaning up a closed issue doesn't fail when the merged-worktree sweep removed its worktree first, is deleted. It landed on main while #2370 was open, and it calls tf's issue code directly through fakes this pull request removed. #2370 asks that no spec under tests/specs import tf's packages. From outside, tf only cleans up a worktree it sees on disk, so the race the spec covered can't be timed through `tf run`. Flagged because a fix now has no spec. If it regresses, tf logs an error for each closed issue the sweep got to first. Check whether #2242 wants a package-level test of the worktree code instead."
+source = "pr #2371"
+created = 2026-12-09T23:16:46Z

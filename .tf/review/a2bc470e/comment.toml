@@ -1,0 +1,11 @@
+target = "pr"
+commit = "8491dd04"
+level = 0
+comment = """
+Changed: tf now writes a copy of each issue it hears of, with its title, body, state, labels and comments, to .twilightfactory/issues/<number>.json, and dirsql indexes those files as the issues and issue_comments tables.
+Why: Kevin asked for all issue state synced locally and queryable with dirsql (#2659).
+Risk: This is stored state, which AGENTS.md avoids. Nothing in tf reads it to decide anything, so a stale or deleted file changes no behaviour, but it only grows: closed issues stay on file, and comments come only from what tf has heard since it started. dirsql's CLI anchors globs at the linked schema's target, so querying it by hand needs a copy of .twilightfactory/dirsql.toml, not the link.
+Check: That the copy is the shape you want, and whether the CLI should read the link directly.
+"""
+source = "issue #2659"
+created = 2026-12-10T19:53:47Z

@@ -1,0 +1,9 @@
+target = "file"
+commit = "af1e7f60"
+file = ".github/workflows/flaky.yml"
+line = 8
+column = 1
+level = 2
+comment = "flaky.yml starts on GitHub's own nightly schedule on main, not on a tf dispatch: the agent can't dispatch, and tf dispatches only tests.yml. Picked without Kevin."
+source = "issue #1682"
+created = 2026-12-08T14:23:30Z

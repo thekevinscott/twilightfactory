@@ -1,0 +1,9 @@
+target = "file"
+commit = "351e64f7"
+file = "packages/twilight-factory/review-site/failure-rows.js"
+line = 1
+column = 1
+level = 3
+comment = "The review site's tf pane now draws the terminal's ERROR rows under the issue list, with any link in them clickable (#2107). Flagged because it reads the same two fields the terminal pane fills in itself: the loop's snapshot doesn't carry them today, so in a live browser these rows stay empty until the loop sends a failure line. Check whether the loop should pass the pane's failure and pull-notice lines on to the site."
+source = "issue #2107"
+created = 2026-12-09T15:24:51Z

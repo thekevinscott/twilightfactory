@@ -1,0 +1,6 @@
+target = "pr"
+commit = "984a8b64"
+level = 2
+comment = "Specs deleted: tf-mod-agent-resume, tests-due, tests-due-hangs, tests-due-failed, tf-mod-tests-due-failed, fixer-parallel, red-issue-failing-tests, red-resumes-agent, files-red-issue, and the FILE_ISSUE/dedupe cases in implementors/system.test.ts. Changed: main-reads-busy-queue, failing-without-issue, one-dispatch-per-go, implementors/agent and issue, fixer-tf-test (renamed issue-agent-tf-test), chat-context/orchestrator, context. Each follows #1809's removals."
+source = "issue #1809"
+created = 2026-12-09T00:22:04Z

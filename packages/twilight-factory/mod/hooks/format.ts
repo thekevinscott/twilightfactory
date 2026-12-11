@@ -1,112 +1,91 @@
-import { FAILED } from './failure'
-import { failureRowCount } from './failure-rows'
-import type { Issue, IssueDetail, Main, Opened, Snapshot } from '../types'
+import { failureRowCount } from './failure-rows';
+import type { IssueDetail, Opened, Snapshot } from '../types';
 
 // The text the pane shows for tf's state.
 
-export const BACK = '← back'
+export const BACK = '← back';
 
 // Cells a text takes on the terminal: an emoji drawn as one takes two.
-export const cells = (text: string) => [...text].reduce((sum, char) => sum + (/\p{Emoji_Presentation}/u.test(char) ? 2 : 1), 0)
+export const cells = (text: string) => [...text].reduce((sum, char) => sum + (/\p{Emoji_Presentation}/u.test(char) ? 2 : 1), 0);
 
 // Only a file's own +++ and --- headers go uncoloured: a wrapped row of `i++` reads +++ too.
 export const diffColor = (line: string) => {
-  if (/^\+(?!\+\+ (?:b\/|\/dev\/null))/.test(line)) { return 'diffAdded' }
-  return /^-(?!-- (?:a\/|\/dev\/null))/.test(line) ? 'diffRemoved' : undefined
-}
+  if (/^\+(?!\+\+ (?:b\/|\/dev\/null))/.test(line)) {
+    return 'diffAdded';
+  }
+  return /^-(?!-- (?:a\/|\/dev\/null))/.test(line) ? 'diffRemoved' : undefined;
+};
 
 // Cuts a text into pieces, the first up to `first` cells wide and the rest up to `rest`.
 const cut = (text: string, first: number, rest: number) => {
-  const pieces = ['']
-  let width = 0
+  const pieces = [''];
+  let width = 0;
   for (const char of text) {
-    const size = cells(char)
+    const size = cells(char);
     if (width + size > (pieces.length === 1 ? first : rest)) {
-      pieces.push('')
-      width = 0
+      pieces.push('');
+      width = 0;
     }
-    pieces[pieces.length - 1] += char
-    width += size
+    pieces[pieces.length - 1] += char;
+    width += size;
   }
-  return pieces
-}
+  return pieces;
+};
 
-// A diff line wider than the pane, as rows that each repeat its gutter, so paging counts rows and colour holds (#883).
-export const wrapDiff = (diff: string[], columns: number) =>
-  diff.flatMap(line => {
-    if (cells(line) <= columns) { return [line] }
-    const gutter = diffColor(line) || line.startsWith(' ') ? line.slice(0, 1) : ''
-    const [head = '', ...tail] = cut(line, columns, Math.max(1, columns - gutter.length))
-    return [head, ...tail.map(piece => gutter + piece)]
-  })
+// The text cut to at most `width` cells.
+export const clip = (text: string, width: number) => cut(text, Math.max(0, width), Math.max(1, width))[0] ?? '';
 
-const label = ({ state, running, fixing = [], phase }: Main) => {
-  if (state === 'STOP' && running) { return `🟢 tests running (${running})` }
-  if (state === 'STOP' && fixing.length > 0 && phase === 'question') { return `🔴 stuck · fixer gave up on #${fixing.join(' #')} · waiting on Kevin` }
-  if (state === 'STOP' && fixing.length > 0) { return `🟠 fixing #${fixing.join(' #')}` }
-  if (state === 'STOP') { return '🟢' }
-  if (state === 'GO') { return '🔵 tests due' }
-  if (state === 'FILE_ISSUE') { return '🟠 fixing' }
-  return state
-}
+// A text cut to `width` cells, ending in an ellipsis when cut; nothing when no room is left for it.
+export const fitTo = (text: string, width: number) => {
+  if (cells(text) <= width) {
+    return text;
+  }
+  if (width < 2) {
+    return '';
+  }
+  return `${cut(text, width - 1, width - 1)[0]}…`;
+};
 
-export const status = ({ main, error, failure, warning, behind, readOnly }: Snapshot) => {
-  const state = (failure && `tf ${FAILED[failure]}`) ?? error ?? [main ? label(main) : '⚪ checking', ...(readOnly ? ['read-only: another session is active'] : [])].join(' · ')
-  const lag = behind ? [`main is ${behind} commit${behind === 1 ? '' : 's'} behind origin/main`] : []
-  return [state, ...[...lag, ...(warning ? [warning] : [])].map(text => `⚠ ${text}`)].join(' · ')
-}
+export const byline = ({ author, labels }: IssueDetail) => [author, ...(labels.length > 0 ? [labels.join(', ')] : [])].join(' · ');
 
-// The status's leading emoji apart from its text, so the row can draw it in a box of its own (#719).
-export const statusParts = (snapshot: Snapshot) => {
-  const text = status(snapshot)
-  const icon = /^\p{Emoji_Presentation}/u.exec(text)?.[0] ?? ''
-  return { icon, text: text.slice(icon.length).trimStart() }
-}
-
-// An epic's title leads with ▸ while collapsed and ▾ while expanded.
-const marker = (open: boolean) => (open ? '▾' : '▸')
-
-export const rowIcon = ({ state, icon }: Issue) => icon ?? (state === 'closed' ? '✓' : '')
-
-export const row = ({ number, title, progress }: Issue, phase: string | undefined, open = false) => {
-  const tree = progress ? marker(open) : ''
-  const count = progress ? ` (${progress.done}/${progress.total})` : ''
-  return [tree, `#${number} ${title}${count}`, phase].filter(Boolean).join(' ')
-}
-
-export const byline = ({ author, labels }: IssueDetail) => [author, ...(labels.length > 0 ? [labels.join(', ')] : [])].join(' · ')
-
-const lines = (text: string) => text.split('\n').length
-
-// The approval view: its ask, the draft and its files, the others waiting, and the draft's body, which over-counts
-// by its first line.
-const approvalRows = ({ approvals: [pr, ...others] = [] }: IssueDetail) =>
-  pr ? 3 + pr.files.length + lines(pr.body) + (others.length > 0 ? 1 + others.length : 0) : 0
+const lines = (text: string) => text.split('\n').length;
 
 // Claude Code opens an inline pane at a third of the terminal unless asked for more, caps it to what chat spares,
 // and lets a size the person dragged or keyed win.
 // The issue view's Diff tab draws this many lines at most: the host refuses a tree over 20000 nodes (#870).
-export const DIFF_TAB = 1000
+export const DIFF_TAB = 1000;
 
 // The Agent log tab's newest rows.
-export const AGENT_LOG = 40
+export const AGENT_LOG = 40;
 
-const commentRows = (comments: IssueDetail['comments']) => comments.reduce((sum, { body }) => sum + 2 + lines(body), 0)
+const commentRows = (comments: IssueDetail['comments']) => comments.reduce((sum, { body }) => sum + 2 + lines(body), 0);
 
-// Back, title, byline and the tabs, then the tab's own rows.
+// Back and the tabs on one row and the rule under it, then the tab's own rows; the Issue tab opens with the title, byline and URL.
 const tabRows = (issue: IssueDetail, tab: Opened['tab']) => {
-  const pr = issue.pullRequest
-  if (tab === 'agent') { return 2 + AGENT_LOG }
-  if (tab === 'pr' && pr) { return 1 + lines(pr.body || ' ') + commentRows(pr.comments) }
-  if (tab === 'diff' && pr) { return Math.min(pr.diff.length, DIFF_TAB) + 1 }
-  if (tab === 'pr' || tab === 'diff') { return 1 }
-  return approvalRows(issue) + lines(issue.body || ' ') + commentRows(issue.comments)
-}
+  const pr = issue.pullRequest;
+  if (tab === 'agent') {
+    return 2 + AGENT_LOG;
+  }
+  if (tab === 'pr' && pr) {
+    return 1 + lines(pr.body || ' ') + commentRows(pr.comments);
+  }
+  if (tab === 'diff' && pr) {
+    return Math.min(pr.diff.length, DIFF_TAB) + 1;
+  }
+  if (tab === 'pr' || tab === 'diff') {
+    return 1;
+  }
+  return 3 + lines(issue.body || ' ') + commentRows(issue.comments);
+};
 
 export const wanted = (snapshot: Snapshot, { number, issue, tab }: Opened) => {
-  if (number === 0) { return 1 + snapshot.issues.length + failureRowCount(snapshot) }
-  if (!issue) { return 2 }
-  return 4 + tabRows(issue, tab)
-}
+  if (number === 0) {
+    return 1 + (snapshot.issues.length > 0 ? 2 : 0) + snapshot.issues.length + failureRowCount(snapshot);
+  }
+  if (!issue) {
+    return 3;
+  }
+  return 2 + tabRows(issue, tab);
+};
 
-export const cliPath = (root: string) => `${root.replace(/\/[^/]+\/?$/, '')}/dist/cli.js`
+export const cliPath = (root: string) => `${root.replace(/\/[^/]+\/?$/, '')}/dist/cli.js`;

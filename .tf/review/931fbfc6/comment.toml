@@ -1,0 +1,9 @@
+target = "file"
+commit = "2ae82851"
+file = "packages/twilight-factory/src/loop-port.ts"
+line = 8
+column = 1
+level = 2
+comment = "The loop's port is derived from its socket path (20000-29999), so the review server finds it with no config and each test runtime dir gets its own. Picked without Kevin; a port already taken is retried every 5s, not reported."
+source = "issue #1959"
+created = 2026-12-09T01:44:49Z

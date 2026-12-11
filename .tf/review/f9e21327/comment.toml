@@ -1,0 +1,9 @@
+target = "file"
+commit = "a663983a"
+file = ".github/scripts/test-durations.mjs"
+line = 11
+column = 1
+level = 3
+comment = "A file's duration is its JSON report's endTime - startTime, which leaves out import and setup time. Picked without Kevin: it is what the report has, and it ranks files the same way."
+source = "issue #1590"
+created = 2026-12-08T04:06:48Z

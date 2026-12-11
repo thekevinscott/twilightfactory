@@ -1,0 +1,6 @@
+target = "pr"
+commit = "017e5f9e"
+level = 2
+comment = "Only the fixer's path is gone. The 🙋 mark and the `d` key stay for rows tf asked about through the `tf:asked` comment (the Pi agent's MAX_RESUMES ask); that is #1463's to remove."
+source = "issue #1481"
+created = 2026-12-08T02:41:23Z

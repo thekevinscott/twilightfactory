@@ -1,0 +1,14 @@
+target = "pr"
+commit = "9a61376f"
+level = 0
+comment = """
+A train or fix train whose tests pass now lands even if main moved after it was built. tf rebuilds and retests one only when GitHub says it conflicts with main. tf also turns off "require branches to be up to date" on main's ruleset every tick, where it used to turn it on (#2462).
+
+Why: every landing moved main, so tf rebuilt and retested every train behind it. On 2026-12-09 the regular train was retested whole five times as fix trains landed.
+
+Flagged because it changes the train machine and the fix-train decision. If it is wrong, two trains that each pass alone can land a combination nobody tested, and main can break without a conflict. That is the tradeoff the issue accepts.
+
+Check: after the next train lands, a green fix train behind it lands without a new "Train tests" run, and main's ruleset shows strict checks off.
+"""
+source = "issue #2462"
+created = 2026-12-10T02:05:30Z

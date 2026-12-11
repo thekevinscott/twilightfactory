@@ -1,0 +1,10 @@
+language js
+
+or {
+  `$client.rest.$group.$method($args)` as $call,
+  `$client.graphql($args)` as $call,
+  `$client.paginate($args)` as $call,
+  `$client.request($args)` as $call
+} where {
+  register_diagnostic(span = $call, message = "Call GitHub through a named function in packages/gh, not the raw Octokit client (#1379).")
+}

@@ -1,0 +1,6 @@
+target = "pr"
+commit = "b5dc47e7"
+level = 3
+comment = "Left behind: the `green` branch on GitHub and the main checkout's `.worktrees/green` worktree. tf no longer touches either, so each needs a one-time delete by hand. The release button still stays quiet after a failed last run on main; only the commit it cuts moved to main's head."
+source = "issue #1810"
+created = 2026-12-09T00:15:18Z

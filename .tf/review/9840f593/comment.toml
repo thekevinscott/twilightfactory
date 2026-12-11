@@ -1,0 +1,9 @@
+target = "file"
+commit = "771ee92f"
+file = "packages/twilight-factory/mod/hooks/agent-requests.ts"
+line = 100
+column = 1
+level = 2
+comment = "Fixed in the mod, by an in-memory set of names whose start is under way, rather than in the loop's 10s wait for `working`. The red spec never reached its assertion locally: the test container's Claude Code refuses to load the mod's hooks (issue-view.tsx's `read($, review)`), for existing mod specs too, and `tf test` answered `no such call: POST /test`."
+source = "issue #1854"
+created = 2026-12-08T22:32:24Z

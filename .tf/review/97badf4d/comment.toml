@@ -1,0 +1,9 @@
+target = "file"
+commit = "01f81f08"
+file = "packages/twilight-factory/mod/hooks/pane-look.ts"
+line = 156
+column = 1
+level = 2
+comment = "An issue an open issue blocks now shows 🚧 in the pane's lead column, with the empty dot of an issue no agent has started (#2165). Kevin asked for an emoji but didn't pick one, so 🚧 is a guess. An agent at work, a conflict or an open pull request still shows its own icon instead. Check that 🚧 reads as blocked at a glance, beside 🚫 for not planned."
+source = "issue #2165"
+created = 2026-12-09T15:54:57Z

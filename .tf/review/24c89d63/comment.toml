@@ -1,0 +1,6 @@
+target = "pr"
+commit = "23b05882"
+level = 2
+comment = "The review site's chat now looks like Claude Code's: your turns start with a dim `>` on a shaded row, Claude's with `⏺`, both from one left edge, and the prompt box is a bordered box with its own `>`. Enter sends and Shift+Enter adds a line, as before (#2101). Flagged because the issue calls it the left column, but the chat stays on the right: the existing chat specs check it sits right of the card, and moving it reads as the epic's layout work, not this issue's. If that guess is wrong, the chat is still on the wrong side. Check that another issue in the epic moves it left."
+source = "issue #2101"
+created = 2026-12-09T14:25:41Z

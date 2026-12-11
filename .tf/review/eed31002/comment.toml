@@ -1,0 +1,9 @@
+target = "file"
+commit = "55bed0f2"
+file = "packages/twilight-factory/src/implementors/system.ts"
+line = 21
+column = 1
+level = 3
+comment = "120s deadline per system action picked without Kevin. The root hang on 12-07 was the app client's dispatch (fixed in #1570); this only stops any future hang from holding main silently. A dispatch that answers after the deadline may be sent again on the next tick, since its pending mark isn't written yet."
+source = "issue #1680"
+created = 2026-12-08T14:19:03Z

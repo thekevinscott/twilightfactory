@@ -1,0 +1,9 @@
+target = "file"
+commit = "143d0162"
+file = "tests/specs/claude-code/tf-mod-scheduled-run-live.test.ts"
+line = 103
+column = 1
+level = 2
+comment = "The spec for run-now on a live scheduled agent now presses each arrow key once and waits for the highlight to move before deciding on the next key (#2299). It used to press, pause 300 ms and look; on a loaded runner the screen took longer than that, so it pressed again and the highlight went past the robot button (or past qa in its list) and never came back. That is what failed train run 48360788317: a 15 s wait on the highlight, 19 s into the spec. Flagged because the spec changed to fit an issue and the cause was read from the log, not reproduced: the spec passes locally in about 5 s. The same press-and-pause loop is still in tf-mod-scheduled-agents, tf-mod-settings, tf-mod-status-popover, tf-mod-status-menu, tf-mod-status-menu-focus and tf-mod-read-only-status-row, left alone to keep this change to its issue. Check whether those flake the same way."
+source = "issue #2299"
+created = 2026-12-09T17:40:42Z

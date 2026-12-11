@@ -1,0 +1,9 @@
+target = "file"
+commit = "1ff1521c"
+file = "packages/twilight-factory/src/run.ts"
+line = 123
+column = 1
+level = 3
+comment = "`tf issue` and `tf prompt` now print one line such as `tf: no issue #999999` and exit 1 when GitHub answers 404 for the issue or pull request, or when a scheduled agent has no folder in `agents/` (#2241). Before, they printed a stack trace that blamed the loop. Flagged because GitHub also answers 404 when the token can't see the repository, so a token without access now reads as \"no issue\" rather than as a failed read. Check nothing, unless a missing-issue message ever shows for an issue that exists."
+source = "issue #2241"
+created = 2026-12-09T17:48:15Z

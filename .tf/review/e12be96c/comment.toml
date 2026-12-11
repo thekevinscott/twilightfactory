@@ -1,0 +1,9 @@
+target = "file"
+commit = "a2becd2c"
+file = "packages/twilight-factory/src/review-commits.ts"
+line = 10
+column = 1
+level = 4
+comment = "The review site now reads every flag's commit and pull request from git in three calls, not one or more per flag, so the list with 600 flags answers in tens of milliseconds instead of seconds (#2246). Flagged because a flag's `commit` must now look like a sha (4 to 40 hex characters) for its diff and pull request to show. The list already required that; the diff and pull-request views used to accept any name git knows, such as a branch. Nothing, for the record."
+source = "issue #2246"
+created = 2026-12-09T17:31:27Z

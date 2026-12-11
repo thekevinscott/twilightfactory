@@ -1,0 +1,9 @@
+target = "file"
+commit = "16ca39a6"
+file = "packages/twilight-factory/src/current-state.ts"
+line = 236
+column = 1
+level = 3
+comment = "Fixed in this PR because its own run failed on it: #1887's 30s GO wait held the status row at `checking`. The state is now drawn before the wait, then again after; the rest of the tick (release check) still waits up to 30s on a GO."
+source = "pr #1891"
+created = 2026-12-08T23:37:17Z

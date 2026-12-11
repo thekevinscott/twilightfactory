@@ -1,0 +1,9 @@
+target = "file"
+commit = "9b7f14d9"
+file = "packages/twilight-factory/review-site/files.js"
+line = 1
+column = 1
+level = 3
+comment = "Vite pre-bundles VS Code's modules when the review server starts with a cold cache: about 1 GB of memory and a few seconds, once per lockfile. Binary and large files open as a one-line placeholder, since /api/files sends no bytes for them."
+source = "issue #1965"
+created = 2026-12-09T01:47:01Z

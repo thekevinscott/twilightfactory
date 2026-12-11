@@ -1,0 +1,6 @@
+target = "pr"
+commit = "7ec3aaab"
+level = 0
+comment = "State machines changed: the system machine loses FILE_ISSUE and the tests-due timer, and the agent machine loses PUSH and its run-ci input. Overrides the FILE_ISSUE and tests-due decisions in the system README and \"red triggers the fixing agent\" in AGENTS.md and context.md, as #1809 asks."
+source = "issue #1809"
+created = 2026-12-09T00:22:04Z

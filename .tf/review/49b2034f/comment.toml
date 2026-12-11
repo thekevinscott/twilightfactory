@@ -1,0 +1,9 @@
+target = "file"
+commit = "b02fdd72"
+file = ".lefthook/lint-staged.sh"
+line = 4
+column = 1
+level = 3
+comment = "When an agent merges main into its pull request, the lint hook now checks only the files the pull request itself changes (#1979). Before, it checked every file the merge brought in, and agents edited main's files to get through. Flagged as a known gap: a file both main and the pull request changed is still checked whole, so main's breakage in that file still lands on the agent. Main's own files that break a rule stay broken, since train merges skip the hook. Nothing to check, for the record."
+source = "issue #1979"
+created = 2026-12-09T02:11:17Z

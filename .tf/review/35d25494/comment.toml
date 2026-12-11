@@ -1,0 +1,6 @@
+target = "commit"
+commit = "9ac85d81"
+level = 2
+comment = "Two specs moved to tf's public surface in #2370 were fitted to rules main gained meanwhile. Nothing tf does changes. The issue page through the site's pane decides start agent from the session's live agents, as the mod does (#2144), so the working-issue case now gives it a live agent for #42 instead of only the row's status. Main moving no longer rebuilds a train in flight (#2462), so a held culprit with nothing pushed now rides once the train in flight lands; the spec follows main's own version of that case, with two pull requests. Flagged because both are spec changes made to fit other issues. Check that a lone held culprit, with no other pull request open, still gets back on a train when main moves; no spec covers that case now."
+source = "pr #2371"
+created = 2026-12-10T06:34:31Z

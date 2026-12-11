@@ -1,0 +1,9 @@
+target = "file"
+commit = "5baef7d6"
+file = "packages/twilight-factory/src/repo-files.ts"
+line = 5
+column = 1
+level = 2
+comment = "Guessed per the issue: the file browser lives on the review site, not the docs site. It reads `origin/main` through tf's loop (like the rest of the site, #1474), so it shows nothing while tf is down, and it shows main as last fetched, not the working tree."
+source = "issue #1629"
+created = 2026-12-08T12:29:07Z

@@ -1,0 +1,14 @@
+target = "file"
+commit = "c3f090f8"
+file = "packages/twilight-factory/src/state-commands.ts"
+line = 62
+column = 1
+level = 2
+comment = """
+Changed: `tf issue` gains `tf issue list [--state open|closed|all] [--search <text>] --json` and `tf issue create --title <t> [--body <b>] [--label <l>...] --json`; `tf issue <number> --json` is unchanged.
+Why: The issue makes `tf issue` the one frontend for reading and filing issues, with GitHub behind a swappable backend (#2662).
+Risk: The command names and flags were picked without Kevin. Filing goes straight to GitHub like `tf close`, not through the loop, and the other places tf files issues (agent reports, chat tools) still call GitHub's code directly.
+Check: That the commands read the way you want, and whether the other issue-filing callers should move onto the backend next.
+"""
+source = "issue #2662"
+created = 2026-12-10T19:55:39Z

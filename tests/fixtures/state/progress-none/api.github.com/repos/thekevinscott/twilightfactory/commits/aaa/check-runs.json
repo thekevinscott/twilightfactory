@@ -1,0 +1,6 @@
+{
+  "total_count": 1,
+  "check_runs": [
+    { "id": 3, "name": "lint", "status": "completed", "output": { "title": "Lint passed", "summary": "All good" } }
+  ]
+}

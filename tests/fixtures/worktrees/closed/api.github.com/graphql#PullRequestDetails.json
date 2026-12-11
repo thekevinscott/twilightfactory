@@ -32,6 +32,14 @@
         "closingIssuesReferences": {
           "nodes": []
         }
+      },
+      "pr45": {
+        "number": 45,
+        "title": "Scheduled run",
+        "body": "",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
       }
     }
   }

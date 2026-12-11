@@ -1,0 +1,9 @@
+target = "file"
+commit = "7f22e3fd"
+file = "packages/twilight-factory/review-site/deck.js"
+line = 4
+column = 1
+level = 2
+comment = "Stepping stops at the first and last card rather than wrapping, and ties in level keep the server's order. Picked without Kevin as the simplest fit."
+source = "issue #1473"
+created = 2026-12-08T02:10:29Z

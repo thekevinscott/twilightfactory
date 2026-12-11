@@ -1,0 +1,6 @@
+target = "pr"
+commit = "fffe1add"
+level = 3
+comment = "tf-mod-status-row-width is left failing, as on main. Re-applying c73c1f05 (fffe1add) and a wide-blank variant (bbfab021) both made tf-mod-no-footer lose its row (runs 48118975106 and 48127541262; 48124004940 passed without them), and no-footer prints no screen when it fails. Both are reverted so this PR's epics fix lands. Status-row-width goes to the next failing-main issue, after a separate issue makes no-footer print the screen when it fails."
+source = "issue #1773"
+created = 2026-12-08T18:28:31Z

@@ -1,0 +1,15 @@
+target = "file"
+commit = "dde98104"
+file = "packages/twilight-factory/src/core.ts"
+line = 181
+column = 1
+level = 1
+comment = """
+A train tick that runs longer than five minutes now shows `tf: train: tick did not finish in 300s` in the pane, and tf starts the next train tick (#2383). Before, one GitHub call that never answered stopped every later train with no error, as on 2026-12-09.
+
+Flagged for two reasons. Five minutes was picked without measuring how long a healthy tick takes with many open pull requests. And the late tick is not stopped, only left behind: if its stuck call answers later, it carries on with what it read before and can build or push `train` while the next tick does the same. A bound that is too short makes that overlap likely.
+
+Check the pane for `tf: train: tick did not finish` lines. Seen often on a healthy repo, the bound is too short; seen next to a `train` branch that flips between two builds, the overlap happened.
+"""
+source = "issue #2383"
+created = 2026-12-09T21:40:58Z

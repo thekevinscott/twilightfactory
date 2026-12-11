@@ -1,0 +1,11 @@
+{
+  "data": {
+    "repository": {
+      "pullRequests": {
+        "nodes": [
+          { "number": 33, "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN" }
+        ]
+      }
+    }
+  }
+}

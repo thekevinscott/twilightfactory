@@ -1,0 +1,9 @@
+target = "file"
+commit = "dd9ecf2a"
+file = ".github/scripts/main-is-green.mjs"
+line = 59
+column = 1
+level = 1
+comment = "A run-ci fix that must change tests.yml, setup-tests, tests/docker/ or tests/vitest.config.ts now can't pass the gate while main is red; it waits for main to go green. Picked failing over running main's copy of those files, the simpler of the issue's two options. The list leaves gaps: the justfile test recipes, tests/setup.ts, the progress reporter, and test.skip in a spec can still narrow a run."
+source = "issue #1718"
+created = 2026-12-08T16:47:44Z

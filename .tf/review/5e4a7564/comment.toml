@@ -1,0 +1,15 @@
+target = "file"
+commit = "ac017f24"
+file = "packages/twilight-factory/src/train-suspects.ts"
+line = 1
+column = 1
+level = 2
+comment = """
+tf no longer writes an empty "Fix train: left out pull request #N at <head>" commit on a fix train, so none land on main (#2270). It now keeps off the regular train any pull request that doesn't merge cleanly onto an open fix train, checked from git each tick. A suspect a rebuild dropped for conflicting fails that check until its agent pushes a head that merges, so #2234 still holds.
+
+Flagged because the check is wider than "was a member": the issue suggested reading the failed train runs on GitHub, but #2234's spec gives the check only git, so I picked a git-only rule. The cost: a pull request that was never a suspect but conflicts with a fix train's contents also waits until that fix train lands or it merges main. It would conflict with main once that fix train lands anyway, but it can wait a little longer than before. It also adds one git merge-tree per open pull request and fix train each tick. This replaces flag 2b90c37f.
+
+Check that pull requests unrelated to a fix train still ride the regular train while it tests, and that ticks stay fast with many open pull requests.
+"""
+source = "issue #2270"
+created = 2026-12-10T02:07:30Z

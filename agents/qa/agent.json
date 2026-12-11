@@ -1,0 +1,6 @@
+{
+  "name": "qa",
+  "cron": "0 3 * * *",
+  "label": "qa",
+  "active": false
+}

@@ -1,0 +1,9 @@
+target = "file"
+commit = "d9d559e0"
+file = "packages/twilight-factory/review-site/chat.js"
+line = 1
+column = 1
+level = 2
+comment = "The chat log, its session id and the collapsed state persist in the browser's localStorage, as screen-only state. tf stores nothing; another browser starts a fresh chat."
+source = "issue #1628"
+created = 2026-12-08T12:24:18Z

@@ -1,0 +1,14 @@
+{
+  "data": {
+    "repository": {
+      "pr33": {
+        "number": 33,
+        "title": "Opened after start, its checks failing",
+        "body": "",
+        "closingIssuesReferences": {
+          "nodes": []
+        }
+      }
+    }
+  }
+}

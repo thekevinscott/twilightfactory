@@ -1,0 +1,6 @@
+target = "pr"
+commit = "ef565333"
+level = 1
+comment = "The Main is green gate posts a 'Train tests' commit status on a run-ci head once its own run passes, instead of train-tests.yml running tests a second time for run-ci heads. Chosen to keep one tests.yml run per run-ci head (#1677). The status is posted whether or not trains are on; off trains nothing requires it."
+source = "issue #1869"
+created = 2026-12-08T22:42:41Z

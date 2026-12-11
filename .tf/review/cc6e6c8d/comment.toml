@@ -1,0 +1,9 @@
+target = "file"
+commit = "3e29bfba"
+file = "tests/specs/twilight-factory/trains/train-repos.ts"
+line = 1
+column = 1
+level = 3
+comment = "Main added its own helper file for the train specs (train-harness.ts) while this pull request was open. Merging main in, the train split spec keeps its own helpers in train-repos.ts, and every other train spec uses main's file. Flagged because the two files now overlap: the same repo, push and fixture helpers exist twice, which slows the next agent who edits them. Nothing breaks. Check whether you want the split spec moved onto train-harness.ts and train-repos.ts deleted, as its own issue."
+source = "pr #2496"
+created = 2026-12-10T03:53:35Z

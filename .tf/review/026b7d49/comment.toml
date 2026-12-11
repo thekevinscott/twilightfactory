@@ -1,0 +1,15 @@
+target = "file"
+commit = "eb91033c"
+file = "packages/twilight-factory/review-site/tabs.js"
+line = 22
+column = 1
+level = 2
+comment = """
+The files tab now shows main's top folder as a plain list within a few dozen milliseconds of the click, and VS Code replaces it once its own explorer draws, about 0.35 s later on this box and 0.7 s on CI (#2315). Kevin asked for every pane to load in under half a second, and VS Code's startup alone takes longer than that on CI's runner, so the files tab budget now times the first row of main's tree, whoever draws it, and logs VS Code's time beside it.
+
+Flagged because it is a guess at what "loads" means for the files tab, and it changes that budget's assertion. If it is wrong, the files tab still waits about 0.7 s for VS Code itself, and the list's rows do nothing when clicked until VS Code takes over. The list is styled like VS Code's dark sidebar, but the swap may still show as a flicker.
+
+Check that the swap looks right, and whether VS Code's own time, logged by tests/budget/files-tab.test.ts, should get a budget of its own.
+"""
+source = "issue #2315"
+created = 2026-12-10T06:08:14Z

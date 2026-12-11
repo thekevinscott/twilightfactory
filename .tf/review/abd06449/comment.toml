@@ -1,0 +1,9 @@
+target = "file"
+commit = "d90ef7b5"
+file = ".github/workflows/main-is-green.yml"
+line = 9
+column = 1
+level = 3
+comment = "Step 1 of 2: the gate also runs on `pull_request`, which uses the PR's own script, so the self-edit hole stays open until a follow-up drops that trigger and sets the spec back to `pull_request_target` alone."
+source = "issue #244"
+created = 2026-12-08T03:10:00Z

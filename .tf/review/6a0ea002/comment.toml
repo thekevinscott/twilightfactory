@@ -1,0 +1,12 @@
+target = "pr"
+commit = "81d715a0"
+level = 2
+comment = """
+Nothing changed. The PR view was not stale. A comment landed on #1635 at 12:29:26Z, while its first agent ran (started 12:27:36Z), so that agent never saw it. After DELIVER opened #1637, the agent machine's "Target changed since the last run?" saw that comment as newer than the run's `seen` and started the agent again so it could read it. That is the designed path: commits deliver first, then a change on the target restarts the agent (#1548, agent README). Commenting on an issue is also how a finished agent restarts (#1164).
+
+Evidence: the second run's state file in `.worktrees/issue-1635` has `"seen":"2026-12-08T12:29:26Z"`, and its task listed that comment. The first run's task listed none.
+
+Stopping issue agents once a PR exists would make issue comments after that point go unread, because the PR machine watches only the PR's comments. That would override #1548, so I left it alone. If Kevin wants comments that ask for nothing to stop restarting agents, that needs its own issue.
+"""
+source = "issue #1638"
+created = 2026-12-08T12:35:29Z

@@ -1,0 +1,13 @@
+{
+  "data": {
+    "repository": {
+      "issue": {
+        "closedByPullRequestsReferences": {
+          "nodes": [
+            { "number": 2, "url": "https://github.com/thekevinbot/sample-repo/pull/2", "headRefName": "qa-sub", "headRefOid": "sha2", "merged": false, "closed": false, "isDraft": false }
+          ]
+        }
+      }
+    }
+  }
+}

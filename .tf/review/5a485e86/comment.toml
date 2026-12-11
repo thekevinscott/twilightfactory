@@ -1,0 +1,9 @@
+target = "file"
+commit = "1d4c08f4"
+file = "packages/twilight-factory/mod/hooks/worker-guard.ts"
+line = 10
+column = 1
+level = 3
+comment = "Both worker guards now spot gh and git push with the bash parser, so bash -c, sh -c, eval, a heredoc or pipe fed to a shell, and wrappers like env, command, timeout and xargs are refused too (#2070). Flagged as a known gap. The guards' other checks still use hand-written regexes, which the issue left out of scope: the test-run refusal for subagents, the --no-verify and LEFTHOOK=0 refusal, and the Red: and rewrite checks on commits. So bash -c 'git commit --no-verify' still gets through. A script file run with bash x.sh is not read either. Check whether you want those moved onto the parser as their own issue."
+source = "issue #2070"
+created = 2026-12-09T05:55:42Z

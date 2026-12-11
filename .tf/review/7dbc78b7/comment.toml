@@ -1,0 +1,11 @@
+target = "file"
+commit = "437cce02"
+file = "packages/twilight-factory/src/scheduled-dispatch.ts"
+line = 1
+column = 1
+level = 3
+comment = """
+To decide when to start flaky.yml, tf reads two lists from GitHub on each tick: flaky.yml's newest run and the repo's 20 newest runs of any workflow (#2643). It reads them directly rather than through the `gh` package's events, but only while the agent is active, was asked to run, or dispatched in the last day. Flagged because AGENTS.md says tf learns about GitHub from `gh`'s events. Both reads send ETags, so an unchanged answer doesn't count against the rate limit. Check that tf's GitHub calls don't climb once the agent is active.
+"""
+source = "issue #2643"
+created = 2026-12-10T16:04:26Z

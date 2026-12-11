@@ -1,0 +1,10 @@
+target = "pr"
+commit = "c9258692"
+level = 2
+comment = """
+Ten gh specs moved from `tests/specs/gh/` into `packages/gh/tests/`, and the spec-prose check moved into `packages/docs/tests/` (#2370). They test a package from inside it, which is what package tests are for, and the new guard forbids that under `tests/specs`. The root's vitest now also runs `packages/docs/tests`, and the docs site leaves `tests/` out of its pages.
+
+Flagged because it is a guess about where these belong. If it is wrong, those checks run as package tests that the guard doesn't watch. Check that you want gh's replay specs as package tests rather than rewritten against the loop.
+"""
+source = "issue #2370"
+created = 2026-12-09T21:54:27Z

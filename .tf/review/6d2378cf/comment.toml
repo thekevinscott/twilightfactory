@@ -1,0 +1,6 @@
+target = "pr"
+commit = "faa16951"
+level = 3
+comment = "Under merge = train, each pull-request refresh and each PR agent's prompt fetch the train refs and read the run of every one-member train or fix train, to find culprits. Nothing is stored; gh has no event for it yet."
+source = "issue #1856"
+created = 2026-12-08T22:30:35Z

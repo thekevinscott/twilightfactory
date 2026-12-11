@@ -1,0 +1,14 @@
+target = "file"
+commit = "f3242e8c"
+file = "packages/gh/src/train-run-watcher.ts"
+line = 36
+column = 1
+level = 3
+comment = """
+Changed: gh now watches each running train itself, once a minute, reading its jobs and progress check with ETags, and the system tab shows what it last read. The train tick no longer reads them.
+Why: #2595: the reads #2574 added ran outside gh, against the rule that tf learns about GitHub from gh's events.
+Risk: The minute was picked without you, to match what the train tick cost before; the progress check changes every five seconds, so a faster pace spends a full read almost every poll. The tab can lag a run by up to a minute. TF_TRAIN_RUN_MS sets the pace, added so a spec can watch several polls.
+Check: That the system tab's "running specs, N of M" keeps up well enough while a train runs.
+"""
+source = "issue #2595"
+created = 2026-12-10T19:34:19Z

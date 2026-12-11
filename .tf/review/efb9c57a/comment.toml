@@ -1,0 +1,6 @@
+target = "pr"
+commit = "5650cfac"
+level = 3
+comment = """With the Main is green gate gone, nothing holds trains while main is failing. The docs that said 'one gate: nothing merges while main is red' now say a train lands on its own run. #1808 asked for the removal; whether trains should wait on a red main is open."""
+source = "issue #1808"
+created = 2026-12-09T00:19:55Z

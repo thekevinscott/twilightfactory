@@ -1,0 +1,6 @@
+target = "pr"
+commit = "1a31c06f"
+level = 3
+comment = "Issue and pull-request agents are now told to write each flag's comment for you, as the Flags section of AGENTS.md says: what tf now does differently, why, why it is flagged and what to check. Before, they were told to write one line on why (#1963). Flagged because that Flags rule comes from #1945, which had not reached main when this was written, so until it lands the prompt names the four parts itself and points at a section that does not yet describe them. Check that #1945 has merged."
+source = "issue #1963"
+created = 2026-12-09T01:35:03Z

@@ -1,0 +1,17 @@
+target = "file"
+commit = "167ac6ecb"
+file = "packages/twilight-factory/review-site/pane-graph.js"
+line = 87
+column = 1
+level = 2
+comment = """
+Changed: the mod tab's graph keeps main's status columns (Waiting, Working, Fixing, Review, #2597), and each blocked-by line now runs from the blocked issue to its blocker (#2615). This pull request no longer moves a blocked issue left of its blockers.
+
+Why: #2597 landed while this pull request waited and replaced the blocker-depth columns with status columns. Both can't decide where a card sits, so the later layout won and only the line direction from #2615 is kept.
+
+Risk: #2615 asked for the blocked issue on the left. Now that holds only when the blocker is further along in status; a blocker that is still waiting shares the column, or sits to the left, and the line bends back.
+
+Check: whether you still want blocked issues left of their blockers under the status layout. If so, that is a new issue.
+"""
+source = "pr #2619"
+created = 2026-12-10T16:26:03Z

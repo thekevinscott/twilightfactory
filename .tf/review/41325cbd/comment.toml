@@ -1,0 +1,30 @@
+target = "pr"
+commit = "176f3843"
+level = 2
+comment = '''
+Behaviour tf ships today that no spec pins, from a read of `packages/` against `tests/specs/`, `tests/budget/` and the package tests. Most of tf is pinned. These are the gaps found, most harmful first. Each heading is meant as one issue's title.
+
+1. **An offline push in DELIVER keeps the agent's commits and its try count.** `implementors/action.ts:23` turns only git's "refused" output into `PushRefused`; anything else fails the tick (agent README, DELIVER). `refused-push`, `conflicting-push*` and `diverged-push` cover the refused and conflict paths only. If an unreachable remote were taken for a refusal, the agent would restart and, after 3 tries, have its worktree reset. Spec: point `origin` at a missing path, run DELIVER, and assert the tick throws, the state file and `tries` are unchanged, and HEAD still holds the commits.
+
+2. **A pull request keeps auto-merge off and starts no agent while its issue's agent works in the shared worktree.** `pull-request-tick.ts:138` reads `.state/agent/agent.json` into `issueAgentWorking`, and `issue-machines.ts:152` reads `.state/pr/agent.json` into `pullRequestAgentWorking` (#1489). The machine unit tests pin the decisions, but no spec writes those files and checks that tf feeds them in. If the wiring broke, the PR could merge under the issue's agent. Spec: give a conflicted PR a worktree whose `.state/agent/agent.json` says `working` with a live pid, tick it, and assert it disables auto-merge and launches nothing. Mirror it for the issue side.
+
+3. **`tf release <sha>` refuses once the offered release has moved.** `state.ts:213` throws `no release due at <sha>` when the candidate's sha differs or nothing is due, and the CLI exits 1 with `couldn't release`. Only the mod's happy path (`tf-mod-status-row`) is pinned. If this broke, a stale confirm could cut a release at a commit that isn't the last green one. Spec: serve a release candidate at sha B, run `tf release A`, and assert exit 1, the message, and no release POST.
+
+4. **A scheduled run's force push replaces the previous run's `agent-<name>` branch.** `scheduled-agents.ts:118` pushes with `--force`, since each run starts from main. No spec delivers two runs in a row. Without the force, the second run's push would be refused and the agent would never deliver again. Spec: deliver one run, start a new run from a moved main, commit, deliver, and assert `origin/agent-<name>` holds only the new run's commit.
+
+5. **A scheduled run whose runs fetch fails is tried again on the next tick.** `scheduled-agents.ts:109` fetches before writing the state file, so a failed fetch leaves it as it was (scheduled README, Decisions). `scheduled-runs.test.ts` covers only fetches that succeed. Spec: make the runs read answer 500 on NEW_RUN, and assert the state file is unchanged and the next tick returns NEW_RUN again.
+
+6. **`tf write` exits 2 when no loop answers, and the mod's write goes ahead.** `main.ts:165` and `mod/hooks/session.ts:33` accept exit 2 as allowed. `active-session.test.ts` covers only a live loop. If this broke, a session opened before the loop came up could not claim or start agents. Spec: run `tf write agent --session 1` with no loop, and assert exit 2 and its stderr line.
+
+7. **A loop restarted after a crash answers on the socket the dead loop left.** `active-session.ts:126` removes a leftover socket before it listens. No spec kills a loop with SIGKILL and starts another. If this broke, the restarted loop would never answer, and every session would read as having no loop. Spec: start `tf run`, SIGKILL it, start it again, and assert `tf active --json` answers.
+
+8. **tf finds the repository from an SSH `origin`, and says so when `origin` is not GitHub.** `github-repo.ts:6` parses `github.com[:/]owner/name(.git)`. Every spec's fixture uses an HTTPS origin, though tf's own checkouts use SSH. Spec: set `origin` to `git@github.com:owner/name.git` and assert `githubRepo` returns `owner/name`. Set it to a non-GitHub URL and assert `origin is not a GitHub repository`.
+
+9. **`tf close` leaves the issue open when closing its pull request fails.** `close.ts:4` closes the PRs first, so a failure leaves the issue for another press (#1057), and the CLI prints `couldn't close #N` and exits 1. `tf-mod-close-key` covers success only. Spec: answer 500 on the PR update, and assert exit 1, the message, and no issue PATCH.
+
+10. **Pulling main says why it didn't when the fetch fails or main has no upstream.** `worktrees.ts:193` and `:200` return `did not pull main: ...`. `worktrees.test.ts` covers uncommitted changes and the wrong branch, not these two. This is minor: the status line would go quiet about a stale main. Spec: unset `branch.main.merge`, or point origin at a missing path, and assert the line.
+
+This is a read of the code, not CI's coverage output: this agent has no GitHub access to fetch it.
+'''
+source = "issue #1533"
+created = 2026-12-08T02:50:58Z

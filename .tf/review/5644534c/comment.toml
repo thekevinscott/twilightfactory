@@ -1,0 +1,6 @@
+target = "pr"
+commit = "20f7f079"
+level = 0
+comment = "Changes the system machine: under `merge = \"train\"` it always STOPs, so tf dispatches no tests.yml on main. Repos without trains keep testing each new head, since nothing else gates them. Releases under trains skip the main-run check and cut from main's head."
+source = "issue #1924"
+created = 2026-12-09T01:24:16Z

@@ -1,0 +1,6 @@
+target = "pr"
+commit = "e1ed9f90"
+level = 3
+comment = "Merging main dropped this PR's `ready` wait in the socket (active-session.ts, run.ts, core.ts): main's `heldGitHub` (f5126f08) already waits on the first state read, and both /state and /issue go through it. Keeping both put core.ts over the 300-line lint limit."
+source = "pr #1693"
+created = 2026-12-08T14:44:53Z

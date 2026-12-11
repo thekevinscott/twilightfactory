@@ -1,0 +1,9 @@
+target = "file"
+commit = "1a1082da"
+file = "packages/gh/src/issue-watchers.ts"
+line = 218
+column = 5
+level = 2
+comment = "Root cause is inferred, not proven: the journal shows tf never saw #1587 close (no STOP_AGENT or CLEANUP from 09:34 to 09:47, then CREATE_WORKTREE after the merged-PR sweep removed the worktree). The guess is that GitHub listed PR #1593's merge before the issue's close and the poll cursor skipped past it. The fix reads back 60s before the cursor on each poll."
+source = "issue #1695"
+created = 2026-12-08T14:57:37Z

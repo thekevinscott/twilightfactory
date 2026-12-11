@@ -1,0 +1,9 @@
+target = "file"
+commit = "50c1a119"
+file = "packages/twilight-factory/review-site/chat-turns.js"
+line = 1
+column = 1
+level = 3
+comment = "The review chat now loads 100 more turns each time you scroll near its top, until it reaches the start of the session, and it puts only the turns on or near the screen into the page (#2220). Flagged because the numbers were picked without you: 100 turns per page, the same as on open; a new page starts loading within 400 pixels of the top; turns 300 pixels past the screen's edge are drawn ahead. Turn heights are measured once drawn and guessed before that, so the scrollbar can shift a little as you scroll into turns not yet seen. Check that scrolling up through a long session feels smooth and doesn't jump."
+source = "issue #2220"
+created = 2026-12-09T18:21:59Z

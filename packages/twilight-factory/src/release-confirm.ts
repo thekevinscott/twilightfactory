@@ -1,13 +1,20 @@
-import * as gh from "twilight-gh";
-import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import type { ReleaseCandidate } from "twilight-gh";
-import { isDue, releaseTag } from "./release.js";
+import * as gh from 'twilight-gh';
+import type { ExtensionContext } from '@earendil-works/pi-coding-agent';
+import type { ReleaseCandidate } from 'twilight-gh';
+import { isDue, releaseTag } from './release.js';
+import { latestReleaseTag } from './release-files.js';
 
 const notDue = (candidate: ReleaseCandidate | null | Error | undefined) => {
-  if (candidate instanceof Error) { return `couldn't check: ${candidate.message}`; }
-  if (candidate === undefined) { return "still checking"; }
-  if (candidate === null) { return "main is not green"; }
-  return "nothing to ship since the last release";
+  if (candidate instanceof Error) {
+    return `couldn't check: ${candidate.message}`;
+  }
+  if (candidate === undefined) {
+    return 'still checking';
+  }
+  if (candidate === null) {
+    return 'main is not green';
+  }
+  return 'nothing to ship since the last release';
 };
 
 export const confirmRelease = async (
@@ -16,18 +23,20 @@ export const confirmRelease = async (
   create: (tag: string, sha: string) => Promise<string>,
 ) => {
   if (!isDue(candidate)) {
-    ctx.ui.notify(`tf: no release: ${notDue(candidate)}`, candidate instanceof Error ? "warning" : "info");
+    ctx.ui.notify(`tf: no release: ${notDue(candidate)}`, candidate instanceof Error ? 'warning' : 'info');
     return;
   }
   const tag = releaseTag(candidate.sha);
-  const since = candidate.since === null ? "first release" : `${candidate.since.commits} commits since ${candidate.since.tag}`;
-  const ok = await ctx.ui.confirm(`Release ${candidate.sha.slice(0, 7)} as ${tag}?`, `${since}, up to the last green commit.`);
-  if (!ok) { return; }
+  const since = candidate.since === null ? 'first release' : `${candidate.since.commits} commits since ${candidate.since.tag}`;
+  const ok = await ctx.ui.confirm(`Release ${candidate.sha.slice(0, 7)} as ${tag}?`, `${since}.`);
+  if (!ok) {
+    return;
+  }
   try {
     const url = await create(tag, candidate.sha);
-    ctx.ui.notify(`tf: released ${tag} ${url}`, "info");
+    ctx.ui.notify(`tf: released ${tag} ${url}`, 'info');
   } catch (error) {
-    ctx.ui.notify(`tf: couldn't release ${tag}: ${error instanceof Error ? error.message : String(error)}`, "warning");
+    ctx.ui.notify(`tf: couldn't release ${tag}: ${error instanceof Error ? error.message : String(error)}`, 'warning');
   }
 };
 
@@ -35,15 +44,15 @@ export const confirmRelease = async (
 export const releaseCheck = (report: (due: boolean) => void) => {
   let candidate: ReleaseCandidate | null | Error | undefined;
   return {
-    check: async (token: string, repo: string) => {
+    // The loop's own client, not a new one per tick (#1390).
+    check: async (github: ReturnType<typeof gh.client>, repo: string, cwd: string) => {
       try {
-        candidate = await gh.releaseCandidate(gh.client(token), repo);
+        candidate = await gh.releaseCandidate(github, repo, () => latestReleaseTag(cwd));
       } catch (error) {
         candidate = error instanceof Error ? error : new Error(String(error));
       }
       report(isDue(candidate));
     },
-    confirm: (ctx: ExtensionContext, create: (tag: string, sha: string) => Promise<string>) =>
-      confirmRelease(ctx, candidate, create),
+    confirm: (ctx: ExtensionContext, create: (tag: string, sha: string) => Promise<string>) => confirmRelease(ctx, candidate, create),
   };
 };

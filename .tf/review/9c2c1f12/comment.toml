@@ -1,0 +1,9 @@
+target = "file"
+commit = "b9ceed77"
+file = "packages/twilight-factory/src/train.ts"
+line = 135
+column = 1
+level = 2
+comment = "A fix train's verdict reads its `train-tests.yml` run, since tf dispatches `tests.yml` only on `train`. The train keeps reading `tests.yml` as before."
+source = "issue #1856"
+created = 2026-12-08T22:30:35Z

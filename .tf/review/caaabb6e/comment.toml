@@ -1,0 +1,14 @@
+target = "pr"
+commit = "c7fd2922"
+level = 3
+comment = """
+This pull request adds one outside-in spec: tf still starts main's run with the user's token when GitHub denies the app's dispatch, the failure behind incident 2026-12-07-main-hung-on-first-go. It drives tf's screen and checks only the requests tf sends.
+
+Why: #2363 asked for integration specs for what only the package unit tests covered, and your later rule says those specs must be black box through tf's public surface, and that unit-only behaviour that can't be seen from outside is not to be copied over.
+
+Flagged because the rest of #2363 is not done here. A first pass ported the gh call-count, rate-limit, event-hub, test-proxy and state-machine unit tests into tests/specs, but every one of them imported twilight-gh, test-proxy or tf's own source files, so I dropped them all under the black-box rule. I did not then go through each machine's decision table and each gh call count to find which can be seen from outside tf. Existing folders (run/call-counts, rate-limit, issue-machine, pull-request-machine, train) already cover part of it.
+
+Check: whether you want a follow-up issue for that audit. Each finding there should become a spec through the tf CLI, the loop's GitHub traffic, the mod or the review site, or be named as not observable from outside.
+"""
+source = "issue #2363"
+created = 2026-12-09T21:14:42Z

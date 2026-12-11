@@ -1,0 +1,6 @@
+target = "pr"
+commit = "884480b8"
+level = 3
+comment = "The loop's socket is keyed by repository, so a review server started in a worktree lists the main checkout's review files, the loop's."
+source = "issue #1474"
+created = 2026-12-08T01:33:31Z

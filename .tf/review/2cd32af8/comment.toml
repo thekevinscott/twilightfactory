@@ -1,0 +1,14 @@
+target = "pr"
+commit = "647d7704"
+level = 1
+comment = """
+tf now deletes a fix train's branch, which closes its pull request, in two new cases (#2389). First, when GitHub won't open the pull request for a fix train tf just built: its pull requests go back to riding the regular train, and the pane shows "a fix train has no pull request". Second, when the lowest pull request on a failed or outdated fix train has left it, for example by a push: tf splits or rebuilds the rest under a new branch, then deletes the old one. A split that opened no pull request no longer counts as a started run, so it no longer holds back the other trains.
+
+Why: on 2026-12-09 a fix train whose lowest pull request had left it split again on every tick, because the split never touched its own branch, so its failed run stayed. Each split counted as a started run, so no other train was built and nothing landed for hours.
+
+Flagged because it changes what tf deletes on GitHub. If it is wrong, a fix train could be closed while its tests still matter, and its pull requests would ride the regular train again instead. I did not confirm why GitHub refused the pull request for train-fix-2191; the deletion covers that case whatever the reason.
+
+Check that after a split each fix train branch on GitHub has an open pull request, and that no fix train acts on every tick.
+"""
+source = "issue #2389"
+created = 2026-12-09T22:01:55Z

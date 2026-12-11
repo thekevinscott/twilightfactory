@@ -1,0 +1,9 @@
+target = "file"
+commit = "1ae5a707"
+file = "packages/twilight-factory/src/current-state.ts"
+line = 95
+column = 1
+level = 3
+comment = "Merging main: main's inputs are watched lazily (this PR), but main.red_fixes stays watched from the start (main), so fixes still get run-ci without a tick asking. A failing red_fixes read can still set the shared failure a tick sees."
+source = "pr #1529"
+created = 2026-12-08T02:42:21Z

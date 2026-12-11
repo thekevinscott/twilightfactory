@@ -1,0 +1,6 @@
+target = "pr"
+commit = "b0492e15"
+level = 4
+comment = "Coverage only: the spec passes on main, as the mod already reads exit 2 as allowed. It fakes `tf write` with a `node` first on PATH, so startClaude now keeps an env PATH."
+source = "issue #1559"
+created = 2026-12-08T03:32:53Z

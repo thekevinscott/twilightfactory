@@ -1,0 +1,362 @@
+@layer review {
+  :root {
+    color-scheme: dark;
+    /* Claude Code's dark theme. */
+    --night: rgb(24 24 24);
+    --ink: rgb(255 255 255);
+    --muted: rgb(153 153 153);
+    --rule: rgb(136 136 136 / 35%);
+    --prompt: rgb(136 136 136);
+    --claude: rgb(215 119 87);
+    --paper: rgb(255 255 255 / 4%);
+    --mono: ui-monospace, "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+    --prose: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    min-block-size: 100vh;
+    color: var(--ink);
+    font: 14px / 1.5 var(--mono);
+    background: var(--night);
+  }
+
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.1rem;
+    max-inline-size: 62rem;
+    margin-block: 2rem 4rem;
+    margin-inline: auto;
+    padding-block: 0;
+    padding-inline: 1.25rem;
+  }
+
+  .deck {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    margin-block: 1.5rem 0;
+    font-family: var(--mono);
+    color: var(--muted);
+  }
+
+  .empty {
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  .card {
+    --lamp: rgb(111 102 153);
+    --weight: 400;
+    position: relative;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-inline-start: 4px solid var(--lamp);
+    border-radius: 6px;
+    transition:
+      opacity 0.2s,
+      filter 0.2s;
+  }
+
+  .card.level-0 {
+    --lamp: rgb(255 90 61);
+    --weight: 800;
+    border-inline-start-width: 8px;
+    box-shadow:
+      0 0 0 1px rgb(255 90 61 / 35%),
+      0 0 28px rgb(255 90 61 / 28%);
+  }
+
+  .card.level-1 {
+    --lamp: rgb(255 181 71);
+    --weight: 700;
+    border-inline-start-width: 6px;
+    box-shadow: 0 0 20px rgb(255 181 71 / 16%);
+  }
+
+  .card.level-2 {
+    --lamp: rgb(242 210 122);
+    --weight: 600;
+    border-inline-start-width: 5px;
+  }
+
+  .card.level-3 {
+    --lamp: rgb(164 147 255);
+    --weight: 500;
+    border-inline-start-width: 4px;
+  }
+
+  .card.level-4 {
+    --lamp: rgb(111 102 153);
+    --weight: 400;
+    border-inline-start-width: 3px;
+  }
+
+  .card.reviewed {
+    opacity: 0.42;
+    filter: saturate(0.3);
+    box-shadow: none;
+  }
+
+  .card.reviewed:hover {
+    opacity: 0.8;
+  }
+
+  .card header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+    padding-block: 0.4rem;
+    padding-inline: 1rem;
+    border-block-start: 1px dashed var(--rule);
+    font-family: var(--mono);
+    font-size: 0.8rem;
+  }
+
+  .meta {
+    flex: 1 1 16rem;
+    min-inline-size: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .evidence {
+    padding-block: 0.3rem 0;
+    padding-inline: 1.1rem;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.75rem;
+  }
+
+  .evidence summary {
+    cursor: pointer;
+  }
+
+  .evidence p {
+    margin-block: 0.2rem 0;
+  }
+
+  .meta .sep {
+    color: var(--muted);
+  }
+
+  .stamp {
+    padding-block: 0;
+    padding-inline: 0.3rem;
+    border: 1px solid var(--lamp);
+    border-radius: 3px;
+    color: var(--lamp);
+    font: var(--weight) 0.8rem / 1.2 var(--mono);
+    letter-spacing: 0.08em;
+    text-align: center;
+  }
+
+  .card.level-0 .stamp {
+    background: var(--lamp);
+    color: rgb(26 11 8);
+  }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.85em;
+    color: rgb(217 208 255);
+  }
+
+  .body {
+    padding-block: 0.4rem 0.6rem;
+    padding-inline: 1.1rem;
+    max-inline-size: 70ch;
+    font-family: var(--prose);
+    font-weight: 400;
+  }
+
+  .body pre {
+    overflow-x: auto;
+    padding: 0.75rem;
+    border-radius: 4px;
+    background: rgb(5 4 14 / 70%);
+  }
+
+  .body img {
+    max-inline-size: 100%;
+  }
+
+  .body h4 {
+    margin-block: 0.6rem 0.2rem;
+    font-size: 0.75em;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: rgb(255 181 71);
+  }
+
+  .body .flag-part p {
+    margin-block: 0 0.4rem;
+  }
+
+  .body .flag-check {
+    margin-block-start: 0.6rem;
+    padding-block: 0.2rem 0.4rem;
+    padding-inline: 0.75rem;
+    border-inline-start: 3px solid rgb(255 181 71);
+    border-radius: 4px;
+    background: rgb(255 181 71 / 8%);
+  }
+
+  button {
+    padding-block: 0.35rem;
+    padding-inline: 0.85rem;
+    border: 1px solid rgb(255 181 71);
+    border-radius: 4px;
+    background: transparent;
+    color: rgb(255 181 71);
+    font: 600 0.8rem var(--mono);
+    letter-spacing: 0.05em;
+    cursor: pointer;
+  }
+
+  button:hover:not(:disabled) {
+    background: rgb(255 181 71);
+    color: rgb(26 16 48);
+  }
+
+  button:disabled {
+    opacity: 0.5;
+    cursor: progress;
+  }
+
+  a {
+    color: rgb(255 197 107);
+  }
+
+  .diff {
+    margin-block: 0.8rem;
+    margin-inline: 1.1rem;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    overflow-x: auto;
+  }
+
+  .diff summary {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    padding-block: 0.4rem;
+    padding-inline: 0.75rem;
+    background: rgb(5 4 14 / 50%);
+    cursor: pointer;
+    list-style: none;
+  }
+  .diff .chevron {
+    inline-size: 0.45rem;
+    block-size: 0.45rem;
+    border-block-end: 2px solid var(--muted);
+    border-inline-end: 2px solid var(--muted);
+    transform: rotate(-45deg);
+    transition: transform 0.15s;
+  }
+  .diff[open] .chevron {
+    transform: rotate(45deg);
+  }
+
+  .diff table {
+    min-inline-size: 100%;
+    border-collapse: collapse;
+    font: 0.8rem / 1.5 var(--mono);
+  }
+
+  .diff .num {
+    inline-size: 1px;
+    padding-block: 0;
+    padding-inline: 0.5rem;
+    color: var(--muted);
+    text-align: start;
+    white-space: nowrap;
+  }
+
+  .diff .code {
+    padding-block: 0;
+    padding-inline: 0.4rem;
+    text-align: start;
+    white-space: pre;
+  }
+
+  .diff .sign {
+    display: inline-block;
+    inline-size: 2ch;
+  }
+
+  .diff tr.add {
+    background: rgb(46 160 67 / 22%);
+  }
+
+  .diff tr.del {
+    background: rgb(248 81 73 / 20%);
+  }
+
+  .diff tr.flagged {
+    outline: 1px solid var(--lamp);
+    box-shadow: inset 4px 0 0 var(--lamp);
+  }
+
+  .diff .inline-comment td {
+    border-block: 1px solid var(--lamp);
+    background: var(--paper);
+    font-family: var(--mono);
+    white-space: normal;
+  }
+
+  .diff .inline-comment .body {
+    contain: inline-size;
+  }
+
+  .diff .expand td {
+    padding: 0;
+    background: rgb(167 150 255 / 8%);
+  }
+
+  .diff .expand button {
+    padding-block: 0;
+    padding-inline: 0.5rem;
+    border: 0;
+    border-radius: 0;
+    color: var(--muted);
+    font-size: 0.8rem;
+    line-height: 1.5;
+  }
+
+  .card header a {
+    color: inherit;
+    text-decoration-color: var(--rule);
+  }
+
+  .card header a:hover {
+    text-decoration-color: currentColor;
+  }
+
+  /* A placeholder in the shape of content still loading (#3326). */
+  .skeleton .bone {
+    border-radius: 0.25rem;
+    background: var(--rule);
+    opacity: 0.5;
+    animation: bone-pulse 1.5s ease-in-out infinite;
+  }
+
+  @keyframes bone-pulse {
+    50% {
+      opacity: 0.2;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .skeleton .bone {
+      animation: none;
+    }
+  }
+}

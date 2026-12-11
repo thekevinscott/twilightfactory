@@ -1,0 +1,9 @@
+target = "file"
+commit = "99945ba4"
+file = "packages/twilight-factory/src/session-chat.ts"
+line = 72
+column = 1
+level = 2
+comment = "The review chat now opens on the session's last 100 turns, read from the end of its transcript, then follows new ones (#2214). It used to read and send the whole transcript, which on a real 53 MB session left the page stuck on a turn from days ago. Flagged because 100 was picked without you, and there is no way to scroll back past it. If it is too few, the history you want is not on the page. Check that 100 turns covers what you look back for."
+source = "issue #2214"
+created = 2026-12-09T17:13:41Z

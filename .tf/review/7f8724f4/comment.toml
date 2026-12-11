@@ -1,0 +1,9 @@
+target = "file"
+commit = "fc25182a"
+file = "tests/specs/twilight-factory/train/fix-train-culprit-main-moved.test.ts"
+line = 1
+column = 1
+level = 2
+comment = "Merging main into this branch brought two train specs that reach into tf's code, which #2370 forbids under tests/specs. The spec for #2231, a lone failed fix train that main has passed, is rewritten to drive `tf run` with the shared train helper and checks the same three things: the failed head is not tested again, the culprit's agent starts with the failed run, and once its agent has answered, the pull request rides again on the newer main. The fix-train table spec, which this branch had already deleted, stays deleted, so main's new rows for #2231 and #2330 (runners full) go with it. Flagged because the rewritten spec is a port without Kevin, and dropping those table rows removes coverage of the full-runners wait at the table level. Check that #2330's wait is still covered by a loop spec, such as train-runners-busy."
+source = "pr #2371"
+created = 2026-12-09T23:23:36Z

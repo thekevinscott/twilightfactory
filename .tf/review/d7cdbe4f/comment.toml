@@ -1,0 +1,9 @@
+target = "file"
+commit = "1cae9a54"
+file = "packages/twilight-factory/review-site/diff.js"
+line = 1
+column = 1
+level = 2
+comment = "Guess: a markdown file on a card shows rendered with a Diff button per file; while rendered, a line flag's comment moves from inline to the card body. The files view already opened markdown on Preview (#1629), so it is unchanged."
+source = "issue #1928"
+created = 2026-12-09T01:27:28Z

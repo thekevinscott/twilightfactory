@@ -1,0 +1,13 @@
+target = "file"
+commit = "8f9029e9"
+file = "packages/twilight-factory/mod/vendor/unbash/parser.js"
+line = 1
+column = 1
+level = 3
+comment = """
+The QA guard now reads a command with unbash, a published bash parser, instead of the tokenizer written by hand for #2013. Its files are copied into the mod at `mod/vendor/unbash/` (version 6.0.6, ISC licence) rather than installed as a dependency, because Claude Code runs the guard from its own copy of the mod, where no packages resolve (#2024). The guard also refuses more now: a variable, a brace expansion or a glob in any command on a line with gh or a push, since bash could turn one into `-R` on tf's repo.
+
+Flagged because a copied package gets no updates: a parser bug fixed upstream stays here until someone copies the files again. Lint and the complexity count skip that folder. Check nothing, for the record; to update, copy the same files from a newer unbash's `dist/`.
+"""
+source = "issue #2024"
+created = 2026-12-09T05:15:36Z

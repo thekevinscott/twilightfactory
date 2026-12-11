@@ -1,0 +1,6 @@
+target = "pr"
+commit = "b09570fa"
+level = 2
+comment = "The files tab no longer shows a plain list of main's top folder while VS Code starts. It shows \"Loading…\" until VS Code's own file tree appears, about 0.4 s here and 0.7 s on CI. #2556 set the tab's budget to VS Code itself within a second and said the list could go if it no longer helps. Flagged because dropping it was my call: the list no longer counts toward the budget, and it cost a second request to the loop on every first visit. If the blank moment bothers you, the list can come back. Check that the files tab feels fast enough on a cold server."
+source = "issue #2556"
+created = 2026-12-10T12:43:22Z

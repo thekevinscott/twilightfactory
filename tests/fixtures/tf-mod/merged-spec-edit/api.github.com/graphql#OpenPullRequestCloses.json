@@ -1,0 +1,56 @@
+{
+  "data": {
+    "repository": {
+      "pullRequests": {
+        "nodes": [
+          {
+            "number": 51,
+            "closingIssuesReferences": {
+              "nodes": [
+                {
+                  "number": 50
+                }
+              ]
+            }
+          },
+          {
+            "number": 52,
+            "closingIssuesReferences": {
+              "nodes": [
+                {
+                  "number": 49
+                }
+              ]
+            }
+          },
+          {
+            "number": 53,
+            "closingIssuesReferences": {
+              "nodes": [
+                {
+                  "number": 48
+                }
+              ]
+            }
+          },
+          {
+            "number": 54,
+            "closingIssuesReferences": {
+              "nodes": [
+                {
+                  "number": 47
+                }
+              ]
+            }
+          },
+          {
+            "number": 55,
+            "closingIssuesReferences": {
+              "nodes": []
+            }
+          }
+        ]
+      }
+    }
+  }
+}

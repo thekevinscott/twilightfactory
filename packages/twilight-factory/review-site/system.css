@@ -1,0 +1,470 @@
+@layer review {
+  body[data-tab="trains"] .pane {
+    position: sticky;
+    inset-block-start: var(--status);
+    display: flex;
+    flex-direction: column;
+    /* Under the status bar, so the page itself never scrolls (#2881). */
+    block-size: calc(100vh - var(--status));
+  }
+
+  body[data-tab="trains"] .tab[data-tab="trains"] {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-block-size: 0;
+  }
+
+  .tab > .system {
+    position: relative;
+    display: block;
+    flex: 1;
+    min-block-size: 0;
+    max-inline-size: none;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  /* Working and queued on the left, main pinned to the right edge; only the lanes between them scroll (#2633). */
+  .system .board {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-areas: "working queued trains main";
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: start;
+    gap: 1.25rem;
+    box-sizing: border-box;
+    padding: 1.25rem;
+  }
+
+  .trains {
+    display: grid;
+    grid-area: trains;
+    grid-auto-rows: max-content;
+    align-content: start;
+    align-self: stretch;
+    gap: 1.25rem;
+    min-block-size: 0;
+    overflow-y: auto;
+  }
+
+  .lane {
+    box-sizing: border-box;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  /* Working circles float in one column with no card around them (#2568). */
+  .working {
+    grid-area: working;
+  }
+
+  /* Queued circles float two to a row with no card around them (#2573, #2882), under the button that starts a train (#2732, #2872). */
+  .queue {
+    display: flex;
+    grid-area: queued;
+    flex-direction: column;
+    gap: 1rem;
+    max-inline-size: 9rem;
+  }
+
+  .apart {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .ask-train button {
+    font: 0.8rem var(--mono);
+  }
+
+  /* Picked for a new train (#2872). */
+  .apart .cell[data-waiting] {
+    cursor: grab;
+  }
+
+  .apart .cell[aria-selected="true"] {
+    border: 2px solid rgb(167 150 255);
+    box-shadow: 0 0 0 3px rgb(167 150 255 / 25%);
+  }
+
+  .pick-box {
+    position: fixed;
+    z-index: 10;
+    border: 1px dashed rgb(167 150 255);
+    background: rgb(167 150 255 / 10%);
+    pointer-events: none;
+  }
+
+  .pick-ghost {
+    position: fixed;
+    z-index: 10;
+    padding-block: 0.2rem;
+    padding-inline: 0.5rem;
+    border: 1px solid rgb(167 150 255);
+    border-radius: 3px;
+    background: var(--paper);
+    font: 0.75rem var(--mono);
+    pointer-events: none;
+  }
+
+  /* Where picked pull requests are dropped to start a train; it comes down to catch them (#2872). */
+  .trains > .new-train {
+    box-sizing: border-box;
+    border: 2px dashed rgb(167 150 255);
+    border-radius: 6px;
+    font: 0.9rem var(--mono);
+    animation: catch 0.25s ease-out;
+  }
+
+  .new-train header {
+    padding-block: 0.5rem;
+    padding-inline: 1rem;
+    color: rgb(167 150 255);
+  }
+
+  .new-train p {
+    margin: 0;
+    padding-block: 0 0.75rem;
+    padding-inline: 1rem;
+  }
+
+  @keyframes catch {
+    from {
+      opacity: 0;
+      translate: 0 -1.5rem;
+    }
+  }
+
+  .ask-train button:disabled {
+    cursor: default;
+    opacity: 0.4;
+  }
+
+  .ask-train .why {
+    margin-block: 0.4rem 0;
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+
+  /* A goal line the queue and trains move toward (#2628): green while main passes or tests run, red otherwise (#2630). */
+  .main {
+    grid-area: main;
+    align-self: stretch;
+    box-sizing: border-box;
+    border-inline-start: 4px solid rgb(255 90 90);
+  }
+
+  .main[data-tone="green"] {
+    border-inline-start-color: rgb(80 200 120);
+  }
+
+  .lane header {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    padding-block: 0.5rem;
+    padding-inline: 1rem;
+    border-block-end: 1px solid var(--rule);
+    font: 0.9rem var(--mono);
+  }
+
+  .lane .branch {
+    color: rgb(255 181 71);
+    text-decoration: none;
+  }
+
+  .lane header .pull {
+    color: var(--muted);
+  }
+
+  .lane .run {
+    margin-inline-start: auto;
+    color: var(--muted);
+    text-decoration: none;
+  }
+
+  .lane .state {
+    padding-inline: 0.5rem;
+    border-radius: 3px;
+    background: rgb(167 150 255 / 18%);
+  }
+
+  .lane[data-state="passed"] > header .state {
+    background: rgb(80 200 120 / 30%);
+  }
+
+  .lane[data-state="failed"] > header .state {
+    background: rgb(255 90 90 / 35%);
+  }
+
+  .lane[data-state="testing"] > header .state {
+    background: rgb(255 181 71 / 30%);
+    animation: testing 1.6s ease-in-out infinite;
+  }
+
+  .lane .failures {
+    margin: 0;
+    padding-block: 0.4rem;
+    padding-inline: 1rem;
+    list-style: none;
+    border-block-end: 1px solid var(--rule);
+    font: 0.8rem var(--mono);
+  }
+
+  .lane .failures li {
+    display: flex;
+    flex-direction: column;
+    padding-block: 0.15rem;
+  }
+
+  .lane .failures .name {
+    color: rgb(255 90 90);
+  }
+
+  .lane .failures .message {
+    padding-inline-start: 1rem;
+    color: var(--muted);
+  }
+
+  @keyframes testing {
+    50% {
+      background: rgb(255 181 71 / 10%);
+    }
+  }
+
+  .lane .agent {
+    margin: 0;
+    padding-block: 0.4rem;
+    padding-inline: 1rem;
+    font: 0.85rem var(--mono);
+    color: var(--muted);
+  }
+
+  .lane .open-agent {
+    font: inherit;
+    color: rgb(255 181 71);
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    text-decoration: underline;
+  }
+
+  .lane .empty {
+    padding-inline: 1rem;
+  }
+
+  /* Where the train came from, opened to its chain (#2720). */
+  .lane .lineage {
+    padding-block: 0.35rem;
+    padding-inline: 1rem;
+    border-block-end: 1px solid var(--rule);
+    color: var(--muted);
+    font: 0.8rem var(--mono);
+  }
+
+  .lane .lineage summary {
+    cursor: pointer;
+  }
+
+  .lane .lineage ol,
+  .lane .lineage ul {
+    margin-block: 0.4rem 0;
+    padding-inline-start: 1.25rem;
+  }
+
+  .lane .lineage .result {
+    color: inherit;
+  }
+
+  /* A failed train's splits draw inside it, or inside a card of their own when it has closed (#2941). */
+  .family {
+    box-sizing: border-box;
+    border: 1px dashed var(--rule);
+    border-radius: 6px;
+  }
+
+  .family > .lineage {
+    padding-block: 0.5rem;
+    padding-inline: 1rem;
+    color: var(--muted);
+    font: 0.9rem var(--mono);
+  }
+
+  .family > .lineage summary {
+    cursor: pointer;
+  }
+
+  .family .branch {
+    color: rgb(255 181 71);
+  }
+
+  .splits {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0.75rem;
+  }
+
+  .lineage .tree,
+  .lineage .tree ol {
+    margin-block: 0.4rem 0;
+    padding-inline-start: 1.25rem;
+  }
+
+  .lineage .culprit {
+    color: rgb(255 90 90);
+  }
+
+  .riders {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0;
+    padding-block: 0.75rem;
+    padding-inline: 1rem;
+    list-style: none;
+  }
+
+  .working .riders {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    padding: 0;
+  }
+
+  /* Two to a row, inside the queue's width (#2882). */
+  .apart .riders {
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    gap: 0.75rem;
+    padding: 0;
+  }
+
+  /* A circle: its issue's number, large, over a small PR button (#2213, #2571). */
+  .cell {
+    position: relative;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    inline-size: 3.75rem;
+    block-size: 3.75rem;
+    border: 1px solid var(--rule);
+    border-radius: 50%;
+    background: var(--paper);
+    font: 0.75rem var(--mono);
+  }
+
+  .cell.paired {
+    grid-template-rows: 1fr auto;
+    padding-block: 0.6rem 0.45rem;
+  }
+
+  .cell.paired .issue {
+    align-self: center;
+    font-size: 0.9rem;
+  }
+
+  .cell.paired .pull {
+    padding-inline: 0.3rem;
+    border: 1px solid var(--rule);
+    border-radius: 0.25rem;
+    font-size: 0.55rem;
+    line-height: 1.4;
+  }
+
+  .cell a {
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .cell .countdown {
+    position: absolute;
+    inset-block-start: -0.2rem;
+    inset-inline-start: -0.2rem;
+  }
+
+  .cell .number {
+    color: rgb(255 181 71);
+  }
+
+  .cell .title,
+  .cell .reason,
+  .cell .mark {
+    position: absolute;
+    overflow: hidden;
+    inline-size: 1px;
+    block-size: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Why a queued circle can't be picked for a train (#3226). */
+  .cell .why {
+    position: absolute;
+    inset-block-start: 0.3rem;
+    max-inline-size: 2.8rem;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 0.45rem;
+    line-height: 1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cell.culprit {
+    border-color: rgb(255 90 90);
+    border-width: 2px;
+  }
+
+  /* Queued work drifts like bubbles; `translate` leaves `transform` free for the moves. */
+  .working .cell,
+  .apart .cell {
+    animation: drift 7s ease-in-out var(--drift, 0s) infinite;
+  }
+
+  @keyframes drift {
+    25% {
+      translate: 3px -4px;
+    }
+
+    50% {
+      translate: -2px -6px;
+    }
+
+    75% {
+      translate: -3px -2px;
+    }
+  }
+
+  .board > .flight {
+    position: absolute;
+    z-index: 2;
+    margin: 0;
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .working .cell,
+    .apart .cell,
+    .trains > .new-train,
+    .lane[data-state="testing"] > header .state {
+      animation: none;
+    }
+  }
+
+  .system .skeleton {
+    display: flex;
+    grid-column: 1 / -1;
+    gap: 1.25rem;
+  }
+
+  .system .bone.lane {
+    flex: 1;
+    block-size: 12rem;
+  }
+}

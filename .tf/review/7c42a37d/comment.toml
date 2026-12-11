@@ -1,0 +1,7 @@
+target = "file"
+commit = "e60518a6"
+file = "packages/twilight-factory/src/implementors/pull-request.ts"
+level = 3
+comment = "A blocked fixer's blocker is linked on the issue it fixes, but the PR machine doesn't wait on blockers, so the fixer restarts at once and keeps restarting until it commits. Also a fixer on a run-ci PR started by a plain question comment can't reply; it restarts until it commits."
+source = "issue #1663"
+created = 2026-12-08T14:08:55Z

@@ -1,0 +1,9 @@
+target = "file"
+commit = "b0d23eac"
+file = "biome.jsonc"
+line = 31
+column = 1
+level = 2
+comment = "The override did work: f7bf4225 merged a main (48da763c) from before c4fb699c added it. I widened it to every .md under the mod so new agent files are covered too, and left the hook as is."
+source = "issue #1882"
+created = 2026-12-08T22:59:58Z

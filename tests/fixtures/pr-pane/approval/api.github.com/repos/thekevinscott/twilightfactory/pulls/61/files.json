@@ -1,9 +1,0 @@
-[
-  {
-    "filename": "packages/state-machine/state.ts",
-    "status": "modified",
-    "additions": 8,
-    "deletions": 2,
-    "patch": "@@ -10,4 +10,10 @@ export const nextState = (input: Input): State => {\n-  if (input.red && !input.openRedIssue) {\n-    return \"FILE_ISSUE\";\n+  if (input.red && !input.openRedIssue) {\n+    if (input.passedElsewhere) {\n+      return \"FILE_FLAKE\";\n+    }\n+    return \"FILE_ISSUE\";\n+  }\n+  if (input.red) {\n+    return \"STOP\";\n   }"
-  }
-]

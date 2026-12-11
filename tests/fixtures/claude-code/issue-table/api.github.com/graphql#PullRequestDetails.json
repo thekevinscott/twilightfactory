@@ -1,0 +1,30 @@
+{
+  "data": {
+    "repository": {
+      "pr95": {
+        "number": 95,
+        "title": "Show bold words in the pane",
+        "body": "The pane draws markdown now.\n\nFixes #91",
+        "closingIssuesReferences": {
+          "nodes": [
+            {
+              "number": 91
+            }
+          ]
+        }
+      },
+      "pr96": {
+        "number": 96,
+        "title": "Fix the 89 bug",
+        "body": "Fixes #89",
+        "closingIssuesReferences": {
+          "nodes": [
+            {
+              "number": 89
+            }
+          ]
+        }
+      }
+    }
+  }
+}

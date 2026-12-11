@@ -1,0 +1,290 @@
+@layer review {
+  /* A top row for the status bar, when the page has one, then the chat, its border and the pane side by side (#2181). */
+  body {
+    --chat: 24rem;
+    /* biome-ignore lint/nursery/noZeroLengthUnit: it goes into calc(), which needs a unit */
+    --status: 0px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  /* A narrow screen splits the default width, so the pane beside the chat keeps room to read (#2588). */
+  @media (width < 40rem) {
+    body {
+      --chat: 50vw;
+    }
+  }
+
+  body:has(> .status-bar) {
+    --status: 2.25rem;
+  }
+
+  .pane {
+    flex: 1;
+    min-inline-size: 0;
+  }
+
+  .pane main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .chat {
+    position: sticky;
+    inset-block-start: var(--status);
+    display: flex;
+    flex: none;
+    inline-size: var(--chat);
+    block-size: calc(100vh - var(--status));
+    background: var(--night);
+  }
+
+  .chat-resize,
+  .agent-resize {
+    position: sticky;
+    inset-block-start: var(--status);
+    flex: none;
+    inline-size: 0.5rem;
+    block-size: calc(100vh - var(--status));
+    margin: 0;
+    border: 0;
+    border-inline-start: 1px solid var(--rule);
+    cursor: col-resize;
+    touch-action: none;
+  }
+
+  .chat-resize:hover,
+  .agent-resize:hover,
+  body.chat-dragging .chat-resize {
+    background: var(--rule);
+  }
+
+  body.chat-dragging {
+    cursor: col-resize;
+  }
+
+  /* Element selectors outrank the files and system tabs' own `display` on the pane, which load later (#2686). */
+  body.chat-shut aside.chat,
+  body.pane-shut section.pane {
+    display: none;
+  }
+
+  body.pane-shut .chat {
+    flex: 1;
+  }
+
+  .chat-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-inline-size: 0;
+    padding-block: 0.6rem 1rem;
+    padding-inline: 1rem;
+  }
+
+  .chat h2,
+  .agent-pane h2 {
+    margin: 0;
+    padding-block: 0.25rem 0.75rem;
+    color: var(--muted);
+    font: 400 0.75rem var(--mono);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+
+  .chat-log {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.6rem;
+    overflow-y: auto;
+  }
+
+  .chat-agents {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 0.25rem;
+    max-block-size: 40%;
+    margin-block: 0 0.75rem;
+    margin-inline: 0;
+    padding-block: 0 0.5rem;
+    padding-inline: 0;
+    overflow-y: auto;
+    border-block-end: 1px solid var(--rule);
+    list-style: none;
+  }
+
+  .chat-agent-head {
+    display: grid;
+    grid-template-columns: 1.5ch auto minmax(0, 1fr);
+    column-gap: 1ch;
+    inline-size: 100%;
+    padding-block: 0.15rem;
+    padding-inline: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font: 0.85rem / 1.5 var(--mono);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  body.agent-dragging {
+    cursor: grabbing;
+  }
+
+  /* A subagent's chat dragged out of the list, between the chat and the pane (#2923). */
+  .agent-pane {
+    position: sticky;
+    inset-block-start: var(--status);
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    inline-size: 24rem;
+    min-inline-size: 0;
+    block-size: calc(100vh - var(--status));
+    padding-block: 0.6rem 1rem;
+    padding-inline: 1rem;
+    overflow: hidden;
+    background: var(--night);
+  }
+
+  .agent-pane-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .agent-pane-collapse {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: 1rem var(--mono);
+    cursor: pointer;
+  }
+
+  .agent-pane-log {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.6rem;
+    overflow-y: auto;
+  }
+
+  .chat-agent-head::before {
+    content: "▸";
+    color: var(--muted);
+  }
+
+  .chat-agent-head[aria-expanded="true"]::before {
+    content: "▾";
+  }
+
+  .chat-agent-activity {
+    overflow: hidden;
+    color: var(--muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .chat-agent-log {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    max-block-size: 20rem;
+    overflow-y: auto;
+    padding-inline-start: 2.5ch;
+  }
+
+  .chat-agent-log[hidden] {
+    display: none;
+  }
+
+  .chat-turns {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .chat-agents[hidden] {
+    display: none;
+  }
+
+  .message {
+    display: grid;
+    grid-template-columns: 1.5ch minmax(0, 1fr);
+    column-gap: 1ch;
+    margin: 0;
+    padding-block: 0.15rem;
+    font: 0.85rem / 1.5 var(--mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .message::before {
+    content: "⏺";
+  }
+
+  .message.user {
+    padding-block: 0.35rem;
+    padding-inline-end: 0.5rem;
+    background: rgb(255 255 255 / 6%);
+    color: var(--muted);
+  }
+
+  .message.user::before {
+    content: ">";
+    text-align: end;
+  }
+
+  .message.error::before,
+  .message.error {
+    color: rgb(255 90 61);
+  }
+
+  .prompt {
+    display: grid;
+    grid-template-columns: 1.5ch minmax(0, 1fr) auto;
+    column-gap: 1ch;
+    align-items: start;
+    margin-block-start: 0.75rem;
+    padding-block: 0.4rem;
+    padding-inline: 0.5rem;
+    border: 1px solid var(--prompt);
+    border-radius: 8px;
+    font: 0.85rem / 1.5 var(--mono);
+  }
+
+  .prompt::before {
+    content: ">";
+    color: var(--ink);
+    text-align: end;
+  }
+
+  .prompt textarea {
+    inline-size: 100%;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+  }
+
+  .prompt button {
+    align-self: end;
+  }
+
+  .prompt-images {
+    grid-column: 2 / -1;
+    margin: 0;
+    margin-block-start: 0.25rem;
+    color: var(--muted);
+  }
+
+  .prompt-images[hidden] {
+    display: none;
+  }
+}

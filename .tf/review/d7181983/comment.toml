@@ -1,0 +1,9 @@
+target = "file"
+commit = "83622e2d"
+file = "packages/twilight-factory/src/train.ts"
+line = 118
+column = 1
+level = 3
+comment = "The tick reads open pulls, mergeStates, the train head's run and (only on a failed train) its body through `gh` functions on each rerun. It reruns on the open-pulls endpoint and the refresh timer. No new GH event types were added for these inputs."
+source = "issue #1818"
+created = 2026-12-08T21:57:14Z

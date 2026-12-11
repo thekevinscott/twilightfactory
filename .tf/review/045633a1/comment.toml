@@ -1,0 +1,9 @@
+target = "file"
+commit = "756488a2"
+file = "packages/twilight-factory/src/fix-train.ts"
+line = 25
+column = 1
+level = 0
+comment = "When a fix train lands, tf no longer rebuilds the other fix trains that are still testing. Their runs finish first; one that ends behind main is then rebuilt on the new main and tested again before it can land (#2320). Before, each landing cancelled every other fix train's run, so a split of eight cost hours of cancelled runs. Flagged because it changes the fix-train decision. If it is wrong, a fix train could sit on an old main longer, but it cannot land there: main still requires its check up to date. A fix train that fails behind main is still rebuilt and retested rather than split, as before; splitting it straight away would save one more run per failure, which I left out to keep the change small. Check that fix-train runs are no longer cancelled when one lands."
+source = "issue #2320"
+created = 2026-12-09T18:35:17Z

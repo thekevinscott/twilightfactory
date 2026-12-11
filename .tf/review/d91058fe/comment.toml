@@ -1,0 +1,14 @@
+target = "file"
+commit = "1bb95fd90"
+file = "tests/specs/twilight-factory/review/review-site-chat-loop-restart.test.ts"
+line = 85
+column = 1
+level = 2
+comment = """
+Changed: The chat restart spec no longer waits 15 s for a loop it killed, and keeps the loop down only until the page meets the 503, not a fixed 5 s.
+Why: #2747 asked for that spec under 1.5 s.
+Risk: It will not reach 1.5 s. The browser waits its own 3 s before it retries a dropped stream, and the spec must see that retry fail for it to test #2265. Dropping the wait entirely would let the spec pass without the 503 ever happening.
+Check: Whether the review server should send a shorter retry time on its streams, which would bring this spec near the target; that is a product change, so it is left out here.
+"""
+source = "issue #2747"
+created = 2026-12-10T21:23:07Z

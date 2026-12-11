@@ -1,64 +1,66 @@
-import { atom, read, update } from 'claude-code'
-import type { EngineInterface } from 'claude-code'
+import { atom, read, update } from 'claude-code';
+import type { EngineInterface } from 'claude-code';
 
-import { FAILED, runOk } from './failure'
-import { cliPath, wrapDiff } from './format'
-import { run } from './home'
-import { PANE, resize, session } from './pane'
-import type { Render$ } from './pane'
-import { refusal } from './session'
+import { cliPath } from './format';
+import { spawn } from './home';
+import { eachLine } from './notices';
+import { PANE, resize, session } from './pane';
+import type { Review } from '../types';
 
-const diff = atom({ plugin: 'tf', key: 'diff' } as const, [] as string[], { shape: 'diff-1' })
-const diffPage = atom({ plugin: 'tf', key: 'diffPage' } as const, 0, { shape: 'diff-page-1' })
-// The origin/main commit the review opened on: marking it reviewed leaves whatever merged since unreviewed.
-const reviewing = atom({ plugin: 'tf', key: 'reviewing' } as const, '', { shape: 'reviewing-1' })
+// The review view, open or not, and the review site's URL once its server answers (#1208). The URL is all it shows (#1400).
+const review = atom({ plugin: 'tf', key: 'review' } as const, { open: false, url: '' } as Review, { shape: 'review-1' });
 
-const MARK = 'Mark reviewed'
-const CANCEL = 'Cancel'
+// A server this checkout already runs answers at once, and the call that found it ends. Whatever ends it, as a mod
+// reload killing it or another session's server going away, it runs again, so the URL shown keeps answering (#2766).
+const AGAIN_MS = 5000;
+let serving = false;
+// Held here until the review opens, so the server starting with the session doesn't redraw the pane under the keys (#2766).
+let servedUrl = '';
 
-// The review view: the diff since the last review, which takes the pane over until back.
-export async function openReview($: Render$, columns: number, from?: string) {
-  const to = (await run($, ['git', 'rev-parse', 'refs/remotes/origin/main'])).stdout.trim()
-  const raw = from
-    ? await run($, ['git', 'diff', '--no-color', `${from}..${to}`]).then(
-      ({ exitCode, stdout, stderr }) => (exitCode === 0 ? stdout.replace(/\n$/, '').replaceAll('\t', '    ').split('\n') : [`couldn't read the diff: ${stderr.trim()}`]),
-    )
-    : ['No review yet: reviews/ has no record to start from']
-  const lines = wrapDiff(raw, columns)
-  await resize($, lines, 0)
-  await update($, reviewing, () => to)
-  await update($, diffPage, () => 0)
-  await update($, diff, () => lines)
-  // The ring keeps its place in the pane, so it would land on a file's header, not back.
-  await $.ui.focus({ requestId: PANE, key: 'back' })
+function serveReview($: EngineInterface) {
+  const server = spawn($, { argv: ['node', cliPath($.plugin.root), 'review-server'], cwd: session.cwd });
+  void eachLine(server, line => {
+    if (!line.startsWith('http://')) {
+      return;
+    }
+    servedUrl = line;
+    void read($, review).then(shown => (shown.url === line || !shown.open ? undefined : update($, review, last => ({ ...last, url: line }))));
+  })
+    .catch(() => undefined)
+    .then(() => $.clock.after(AGAIN_MS, () => serveReview($)));
 }
 
-export async function turnPage($: EngineInterface, lines: string[], page: number) {
-  await resize($, lines, page)
-  await update($, diffPage, () => page)
-  await $.ui.focus({ requestId: PANE, key: 'back' })
+// Once per mod load, from the session's start when the pane already shows a URL, so a reload serves it again.
+// A session that never opened the review starts no server: one per session loaded CI enough to time out other specs.
+export async function keepShownReviewServed($: EngineInterface) {
+  if ((await read($, review)).url) {
+    keepReviewServed($);
+  }
 }
 
-export function closeReview($: EngineInterface) { void update($, diff, () => []).then(() => resize($)) }
+function keepReviewServed($: EngineInterface) {
+  if (serving) {
+    return;
+  }
+  serving = true;
+  serveReview($);
+}
 
-// Text typed under the dialog's Other is Kevin's comments, and marks it reviewed too.
-export async function markReviewed($: EngineInterface) {
-  const sha = await read($, reviewing)
-  if (!sha) { return }
-  const short = sha.slice(0, 7)
-  const answer = await $.ui.ask(`Comments typed under Other go in the record. Mark main as of ${short} reviewed?`, [MARK, CANCEL]).catch(() => CANCEL)
-  if (answer === CANCEL) { return }
-  const refused = await refusal($, session.cwd, 'review')
-  if (refused) {
-    $.ui.toast(`tf: not marked reviewed: ${FAILED[refused]}`)
-    return
+// The review view takes the pane over until back.
+export async function openReview($: EngineInterface) {
+  keepReviewServed($);
+  await update($, review, last => ({ ...last, open: true, url: servedUrl || last.url }));
+  await resize($);
+  await $.ui.focus({ requestId: PANE, key: 'back' });
+}
+
+export function closeReview($: EngineInterface) {
+  void update($, review, last => ({ ...last, open: false })).then(() => resize($));
+}
+
+export function copyReview($: EngineInterface, url: string) {
+  if (!url) {
+    return;
   }
-  const comments = answer === MARK ? '' : answer
-  const failure = await runOk($, ['node', cliPath($.plugin.root), 'mark-reviewed', sha, '--comments', comments], { cwd: session.cwd })
-  if (failure) {
-    $.ui.toast(`tf: couldn't mark ${short} reviewed: ${FAILED[failure]}`)
-    return
-  }
-  $.ui.toast(`tf: marked ${short} reviewed; its PR merges on its own`)
-  closeReview($)
+  void $.ui.copy({ text: url }).then(({ isCopied }) => $.ui.toast(isCopied ? "tf: copied the review site's link" : "tf: couldn't copy the review site's link"));
 }

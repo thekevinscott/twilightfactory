@@ -1,0 +1,9 @@
+target = "file"
+commit = "52bb2238"
+file = "packages/twilight-factory/src/current-state.ts"
+line = 27
+column = 1
+level = 3
+comment = "Empty pulls was not the cause. The loop died on an unawaited commits_since_run read that failed while a run was in progress; the spec's fixture has no commits/HEAD, and an empty PR list let the main tick get that far. In production a rate limit or network error on that read did the same."
+source = "issue #1658"
+created = 2026-12-08T13:35:53Z

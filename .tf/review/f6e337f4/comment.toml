@@ -1,0 +1,6 @@
+target = "pr"
+commit = "b2d48ce3"
+level = 4
+comment = "Nothing to change: a485d642 and eb566fc0 already trimmed the docs site to index and how-it-works at short URLs, link the machine READMEs on GitHub, removed the AGENTS.md region markers and updated tests/specs/docs/site.test.ts."
+source = "issue #1547"
+created = 2026-12-08T03:48:04Z

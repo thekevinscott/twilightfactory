@@ -1,0 +1,9 @@
+target = "file"
+commit = "8ac5d9db"
+file = "packages/twilight-factory/src/train.ts"
+line = 83
+column = 1
+level = 2
+comment = "When tf rebuilds the train and nothing ends up on it, as when the only pull request on a failed train is held as the culprit and nothing else is waiting, tf now closes the train pull request with a one-line comment instead of leaving it open with no changes. The next pull request that can ride opens a new train (#2065). Flagged because I could not confirm what GitHub does with an open pull request whose head is pushed to equal its base (agents have no GitHub access), so tf no longer relies on it either way. If GitHub kept it open, a culprit's fix on a quiet repo would wait on a train nothing tests. If I am wrong to close it, the cost is one extra closed \"Train\" pull request each time a train empties. Check that on a quiet repo a culprit's push gets a new train opened, and that closed empty train pull requests don't clutter the list."
+source = "issue #2065"
+created = 2026-12-09T05:15:05Z

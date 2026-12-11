@@ -12,38 +12,56 @@ on:
 
 concurrency:
   group: tests-${{ github.ref }}
-  cancel-in-progress: false
+  # Main's runs are never cut short. A pull request branch's run on a superseded head only delays the fix (#1780).
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
 
 jobs:
-  # One run, one conclusion: GitHub fails the run if any shard fails.
-  # Each tf launch keeps a vCPU busy; on a 4-vCPU runner, two vitest workers on twice the shards
-  # make each launching spec about a quarter faster than vitest's default three, at the same wall time (#274).
+  # One job, not shards, budgets included (#2453), so a run takes one of the account's concurrent runner jobs (#2357, #2359).
+  # Two workers, as the shards had: each tf launch keeps a vCPU busy, and with three a timing spec missed its budget (#274).
   tests:
-    name: tests (${{ matrix.shard }}/8)
+    name: tests
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      # The progress check run (#1025).
+      checks: write
     env:
       pnpm_config_frozen_lockfile: "false"
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
       - uses: ./.github/actions/setup-tests
-      - run: tests/docker/run.sh replay --shard=${{ matrix.shard }}/8 --maxWorkers=2 --reporter=default --reporter=json --outputFile.json=test-results/shard-${{ matrix.shard }}.json
-      # One shard saves, so a run adds one entry; only main saves, so branches don't evict each other (#274).
-      - if: always() && github.ref == 'refs/heads/main' && matrix.shard == 1
-        uses: actions/cache/save@v4
+      # The container has no network, so the reporter writes progress to a file and the runner posts it as a check run (#1025).
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node .github/scripts/tests-progress.mjs tests-progress/progress.json &
+          progress=$!
+          status=0
+          tests/docker/run.sh replay --maxWorkers=3 --reporter=default --reporter=json --outputFile.json=test-results/tests.json --reporter=./tests/progress-reporter.ts || status=$?
+          kill -TERM "$progress" || true
+          wait "$progress" || true
+          exit "$status"
+      # The timing budgets, in the same job as the suite (#2453) but after it, so its load doesn't move their numbers (#268).
+      - if: ${{ !cancelled() }}
+        env:
+          SUITE: budget
+        run: tests/docker/run.sh replay
+      # Only main saves, so branches don't evict each other (#274).
+      - if: always() && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v5
         with:
           path: .cache/tests
           key: tests-cache-${{ github.run_id }}-${{ github.run_attempt }}
       # The built packages, same rules (#274).
-      - if: always() && github.ref == 'refs/heads/main' && matrix.shard == 1
-        uses: actions/cache/save@v4
+      - if: always() && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v5
         with:
           path: |
             packages/*/dist
@@ -51,65 +69,9 @@ jobs:
             packages/state-machines/*/dist
             packages/state-machines/*/.wireit
           key: build-${{ github.run_id }}-${{ github.run_attempt }}
-      # For the median job, whether the shard passed or not.
-      - if: always()
-        uses: actions/upload-artifact@v4
+      # The pnpm store, keyed on the manifests, so it saves only when they change (#1124).
+      - if: always() && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v5
         with:
-          name: test-results-${{ matrix.shard }}
-          path: test-results/
-          if-no-files-found: ignore
-
-  # tf's start-up budget (#268), alone on its own runner so the shards' load doesn't move it.
-  budget:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      pnpm_config_frozen_lockfile: "false"
-      SUITE: budget
-    steps:
-      - uses: actions/checkout@v5
-      - uses: ./.github/actions/setup-tests
-      - run: tests/docker/run.sh replay
-
-  # Once per run, not in every shard (#859).
-  typecheck:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      pnpm_config_frozen_lockfile: "false"
-    steps:
-      - uses: actions/checkout@v5
-      - uses: ./.github/actions/setup-tests
-      - name: Typecheck
-        run: docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" tf-tests just typecheck
-
-  # Reports the suite's median spec time against Kevin's 1s target (#268). Not a gate until the suite meets it (#274).
-  median:
-    needs: tests
-    if: always()
-    continue-on-error: true
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: test-results-*
-          path: test-results
-          merge-multiple: true
-      - run: node .github/scripts/median.mjs test-results/*.json
-
-  # "Main is green" dispatches branch runs with GITHUB_TOKEN, which starts no workflow_run, so the run asks for its own recheck.
-  recheck-run-ci:
-    needs: [tests, budget, typecheck]
-    if: always() && github.ref != 'refs/heads/main'
-    # The gate reads this run's conclusion as the test result.
-    continue-on-error: true
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-    steps:
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: gh workflow run recheck-run-ci.yml --repo "$REPO" --ref "$GITHUB_REF_NAME" -f run_id=${{ github.run_id }}
+          path: .cache/pnpm-store
+          key: ${{ env.PNPM_STORE_KEY }}

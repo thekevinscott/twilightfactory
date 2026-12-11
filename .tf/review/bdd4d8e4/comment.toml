@@ -1,0 +1,12 @@
+target = "pr"
+commit = "a92e3efc"
+level = 1
+comment = """
+"Mark reviewed" on the review site no longer opens a pull request per click. Every mark goes on one branch, `review-marks`, behind one pull request; later marks add commits to it until it merges, and then the next mark starts a new one (#2592). The new "Mark all on this pull request reviewed" button marks several flags in one commit on that same pull request. With 806 unreviewed flags, a pull request per click would have flooded the trains.
+
+Flagged because it changes what tf pushes. tf decides the branch is still open from its local copy of origin: the branch is open while main doesn't contain it. If the pull request merges and a mark lands before tf has pulled main, that mark is pushed to the merged branch and no new pull request opens for it; it would sit there until someone opens one. A pull request closed without merging has the same effect.
+
+Check: after a review session, one `review-marks` pull request rides the train, and after it merges the next mark opens a fresh one.
+"""
+source = "issue #2592"
+created = 2026-12-10T15:13:46Z

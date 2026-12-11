@@ -1,0 +1,9 @@
+target = "file"
+commit = "3cdc6f2c"
+file = "tests/specs/lefthook/signing-guard.test.ts"
+line = 1
+column = 1
+level = 1
+comment = "The spec is red until `.claude/hooks/signing-guard.mjs` changes, and the guard denied the agent's Write to itself, so that change has to be made by hand. The intended file is `signing-guard.mjs.txt` beside this one: it asks only before writes to `.lefthook/signed-commits.sh` inside the project, and returns nothing for everything else."
+source = "issue #1337"
+created = 2026-12-08T02:10:37Z

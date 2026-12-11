@@ -1,0 +1,9 @@
+target = "file"
+commit = "2c260604"
+file = "tests/setup.ts"
+line = 227
+column = 1
+level = 3
+comment = "The train that held only this pull request failed two specs, and neither failure comes from it. Both passed when run again on Actions on the same code (run 48399313409). The chat scroll spec (#2269) never touches the loop's socket; its chat drew a shorter log after the scroll to the top, which looks like a timing flake in that spec. The footer spec failed because the pane asked tf's loop for its state in the second or so between a spec removing the old loop's socket and the new loop listening. That gap was there before this change, and this pull request neither widens nor closes it. Flagged as a known gap: a spec that restarts its loop while the pane reads can still show 'did not answer' now and then. Check whether the footer spec fails again on later trains; if so, the restart needs a swap without a gap."
+source = "pr #2300"
+created = 2026-12-09T20:36:46Z

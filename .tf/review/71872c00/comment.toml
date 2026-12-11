@@ -1,0 +1,9 @@
+target = "file"
+commit = "2547a910"
+file = "packages/twilight-factory/src/train.ts"
+line = 175
+column = 1
+level = 1
+comment = "Each tick now deals with the open fix trains (rebuild, split, or delete an emptied one) before it builds the regular train, not after. A culprit whose agent pushed a fix rides that same tick's train instead of waiting a tick (#2051). Flagged because it changes the order of steps that decide what rides a train. If a fix train's split or rebuild ever failed, it would now stop the regular train's build for that tick. Check that a pushed culprit lands on the next train and that fix trains still split."
+source = "issue #2051"
+created = 2026-12-09T05:10:00Z

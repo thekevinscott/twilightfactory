@@ -1,0 +1,6 @@
+target = "pr"
+commit = "5d624bab"
+level = 2
+comment = "Picked agent.json field names `merged` (write the brief) and `model` (the subagent's model, passed to the mod's spawn) without Kevin. The scheduled machine's decisions are unchanged; its README documents the new NEW_RUN step."
+source = "issue #1925"
+created = 2026-12-09T01:28:44Z

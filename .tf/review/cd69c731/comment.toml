@@ -1,0 +1,6 @@
+target = "pr"
+commit = "f950da9b"
+level = 2
+comment = "This pull request no longer adds anything: the review site's tf pane does not open its own copy of the review deck (#2106). Main removed the pane's review button in #2186, which says review is reached through the page's review tab, and that tab already shows the deck beside the pane. The pane's deck opened only from that button, so the merge with main drops the deck, its styles and its spec rather than bring the button back. Flagged because it leaves #2106 closed without its in-pane deck, a call made without you. If you still want the deck inside the pane, it needs a new way in, which is a new issue. Check that the page's review tab covers what #2106 asked for."
+source = "pr #2145"
+created = 2026-12-09T17:22:54Z

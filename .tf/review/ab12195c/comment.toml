@@ -1,0 +1,6 @@
+target = "pr"
+commit = "47b106dc"
+level = 3
+comment = "tf tells the harness refusal from other gate failures by the substring 'changes what its own run tests' in the gate's error annotation, which the gate now emits with ::error::. Rewording that message in main-is-green.mjs breaks the match silently. The annotation is read only while a run-ci head has no run and a failed gate verdict newer than tf's last act, not cached."
+source = "issue #1794"
+created = 2026-12-08T21:04:08Z

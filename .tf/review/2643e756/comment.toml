@@ -1,0 +1,9 @@
+target = "file"
+commit = "6d15db85"
+file = "packages/twilight-factory/mod/hooks/notices.ts"
+line = 25
+column = 1
+level = 0
+comment = "Overrides #849 for a failed pull of main: the pane's error rows show \"couldn't pull main\" instead of git's output, as #1826 asks. after_pull and sweep output still go to the rows."
+source = "issue #1826"
+created = 2026-12-08T21:52:21Z

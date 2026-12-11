@@ -1,0 +1,9 @@
+target = "file"
+commit = "7f0d5ebf"
+file = "tests/specs/twilight-factory/run/main-tick-bound.test.ts"
+line = 1
+column = 1
+level = 3
+comment = "main-tick-bound and main-tick-reads failed because another spec's `tf run` on the same repo held the shared XDG_RUNTIME_DIR socket, so their loop printed 'a loop for ... already runs; this one exits'. Only these two got their own runtime folder. Other specs spawn `tf run` the same way (main-one-gh, go-dispatches, run-from-green, superseded, changed, changed-burst, headless, sign-in-retry, epic-close) and can flake the same way."
+source = "issue #1907"
+created = 2026-12-09T01:00:50Z

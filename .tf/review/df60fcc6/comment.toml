@@ -1,0 +1,6 @@
+target = "pr"
+commit = "e931a66a"
+level = 2
+comment = "The write-up for #1322 lives in `docs/controlled-clock.md`, a spot picked without Kevin. It recommends no suite change yet; the prototype preload was not built, so the undici timer point is untested."
+source = "issue #1322"
+created = 2026-12-08T19:20:54Z

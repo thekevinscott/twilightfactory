@@ -1,0 +1,9 @@
+target = "file"
+commit = "4bcad945"
+file = "packages/twilight-factory/mod/hooks/scheduled.tsx"
+line = 72
+column = 1
+level = 3
+comment = "Run now in the robot popover now asks tf's loop, through the same step the review site's pane uses, instead of editing the agent's state file itself (#2118). The mod still checks first that its session is the one allowed to act. Flagged because the mod also used to refuse when Claude Code listed a live subagent named for that agent; the loop can't see that list, so that check is gone and only the state file decides. If a run is live but its state file says complete, a second run could be queued. Also, `src/active-session.ts` was already over Biome's line cap on main, so it joins the existing line-cap exception in `biome.jsonc` to let this one-line change commit. Check that run now on an agent that is mid-run still says it is already running."
+source = "issue #2118"
+created = 2026-12-09T14:38:41Z

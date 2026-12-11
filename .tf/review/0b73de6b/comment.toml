@@ -1,0 +1,9 @@
+target = "file"
+commit = "e38eeff3"
+file = "packages/twilight-factory/review-site/card.js"
+line = 40
+column = 1
+level = 2
+comment = "Dropped the 'Pull request' / 'Commit' / 'File' kind label from the header, since the issue's example line has none. A line too long for the card ends in an ellipsis instead of wrapping."
+source = "issue #1939"
+created = 2026-12-09T01:30:04Z

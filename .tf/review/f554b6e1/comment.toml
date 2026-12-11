@@ -1,0 +1,9 @@
+target = "file"
+commit = "25623029"
+file = "tests/specs/twilight-factory/train/train-culprit-held.test.ts"
+line = 172
+column = 1
+level = 2
+comment = "A new spec checks that a held culprit's push frees it: its holding branch goes, it stops being named the culprit, and its fix is on the next train (#2052). tf's code didn't change; this closes a test gap. Flagged because the spec departs from the issue's suggested setup. The issue asked for two pull requests, but with a second one waiting, the train rebuilt without the culprit is still being tested when the fix arrives, so the fix rightly waits for that train (#1954). The spec uses the culprit alone, the quiet-repo case the issue worries about. The spec's fake GitHub also closes the train pull request once the train holds nothing beyond main, which is what I expect GitHub does but did not confirm. If GitHub keeps an empty train pull request open, a fix on a quiet repo could wait on it with nothing testing it. Check, on a quiet repo, that a culprit's push gets a new train opened."
+source = "issue #2052"
+created = 2026-12-09T05:09:24Z

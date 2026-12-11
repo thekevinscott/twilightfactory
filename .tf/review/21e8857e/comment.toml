@@ -1,0 +1,9 @@
+target = "file"
+commit = "a1ed56b9"
+file = "packages/twilight-factory/mod/hooks/register.tsx"
+line = 1
+column = 1
+level = 3
+comment = "register.tsx is 345 lines after the reformat and still carries its biome-ignore-all for noExcessiveLinesPerFile from #1653. Left for its own split, as that ignore says."
+source = "issue #1849"
+created = 2026-12-08T22:21:56Z

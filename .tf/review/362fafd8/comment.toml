@@ -1,0 +1,6 @@
+target = "pr"
+commit = "f4ec3cf2"
+level = 2
+comment = "On the review site, tf's status row and issue list now sit in the right column, just under the site's header and above the review cards, and the chat on the left is back to its old 24rem width (#2122). Flagged because where in the right column the pane goes was my pick: under the header, not above it. I also dropped the chat log's resize watcher, which existed only because the pane sat above the log and pushed it down. If the log ever ends short of its last turn again, that watcher is the place to look. Check the right column reads the way you want."
+source = "issue #2122"
+created = 2026-12-09T15:20:20Z

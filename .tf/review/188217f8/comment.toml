@@ -1,0 +1,9 @@
+target = "file"
+commit = "1353faa4"
+file = ".github/workflows/tests.yml"
+line = 57
+column = 1
+level = 2
+comment = "A train now runs one test job. The timing budgets run in it as a second step, after the rest of the specs, instead of in a job on a runner of their own (#2453). Flagged because it replaces #268's separate budget job, and running them after the suite, rather than alongside it, was my choice so the suite's load still doesn't move their numbers. The budgets run even when the suite fails, so one train shows both results. A train now takes the suite's time plus the budgets' time, inside the job's 45-minute limit. Check that the budget specs don't start missing their numbers on trains, which would mean the suite leaves the runner warm or busy."
+source = "issue #2453"
+created = 2026-12-10T03:54:39Z

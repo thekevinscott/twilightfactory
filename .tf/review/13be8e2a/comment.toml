@@ -1,0 +1,11 @@
+target = "pr"
+commit = "cb647237c"
+level = 3
+comment = """
+Changed: Nothing in the code; this pull request only merged main again after its train failed.
+Why: The train failed in tests/specs/oversight/tf-mod-epics.test.ts, where the mod pane drew too few rows to show an expanded epic's children. This pull request only touches the review site's system tab CSS and one review-site spec, which the mod pane never loads, and the same spec passed on this head with tf test (run 48771321452).
+Risk: If the epics spec is flaky, it will fail other trains and blame whichever pull request rides alone.
+Check: Whether tf-mod-epics fails again on other trains (train run 48766846638 shows the short pane).
+"""
+source = "pr #2890"
+created = 2026-12-11T11:17:12Z

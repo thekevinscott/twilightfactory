@@ -1,0 +1,9 @@
+target = "file"
+commit = "46c72132"
+file = "packages/twilight-factory/src/tests-due.ts"
+line = 15
+column = 1
+level = 3
+comment = "Added `TF_TESTS_DUE_TIMEOUT_MS` so the hang spec runs in under a second instead of 30s; the name follows the other `TF_*_MS` overrides, picked without Kevin."
+source = "issue #1601"
+created = 2026-12-08T05:08:47Z

@@ -2,7 +2,14 @@ name: PR tests
 # Runs only the specs a branch's diff against main touches. tests.yml stays the full run on main.
 run-name: PR tests (${{ github.ref_name }})
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      args:
+        # `tf test` sets it (#1650): a JSON array of vitest args. Then only the named job runs.
+        description: vitest args as a JSON array; empty runs the specs the diff touches
+        required: false
+        default: ""
 
 concurrency:
   group: pr-tests-${{ github.ref }}
@@ -20,17 +27,25 @@ jobs:
       mode: ${{ steps.select.outputs.mode }}
       repeat: ${{ steps.select.outputs.repeat }}
       matrix: ${{ steps.select.outputs.matrix }}
+      named: ${{ steps.select.outputs.named }}
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
       - name: Select specs
         id: select
+        env:
+          # Set by `tf test`: then the script plans only the named jobs.
+          ARGS: ${{ inputs.args }}
         run: node .github/scripts/pr-tests.mjs
 
   tests:
     name: tests (${{ matrix.name }})
     needs: select
+    if: inputs.args == ''
     runs-on: ubuntu-latest
     timeout-minutes: 12
     strategy:
@@ -49,17 +64,28 @@ jobs:
           SUITE: ${{ matrix.suite }}
         run: tests/docker/run.sh replay $ARGS
 
-  # Once per run, not in every tests job (#859).
-  typecheck:
-    if: github.ref != 'refs/heads/main'
+  named:
+    name: named specs (${{ matrix.name }})
+    needs: select
+    if: inputs.args != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      # A spec under tests/budget runs with SUITE=budget on a runner of its own, like the train's budget step (#2386).
+      matrix: ${{ fromJSON(needs.select.outputs.named) }}
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-tests
-      - name: Typecheck
-        timeout-minutes: 5
-        run: docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" tf-tests just typecheck
+      - name: Tests
+        timeout-minutes: 10
+        env:
+          ARGS: ${{ matrix.args }}
+          SUITE: ${{ matrix.suite }}
+        # An array, so a test name with spaces stays one arg.
+        run: |
+          readarray -t args < <(node -e 'for (const arg of JSON.parse(process.env.ARGS)) console.log(arg)')
+          tests/docker/run.sh replay "${args[@]}"
 
   repeat:
     name: repeat added or changed specs

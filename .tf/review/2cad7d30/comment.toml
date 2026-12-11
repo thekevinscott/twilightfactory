@@ -1,0 +1,9 @@
+target = "file"
+commit = "af1e7f60"
+file = ".github/workflows/flaky.yml"
+line = 43
+column = 1
+level = 3
+comment = "10 iterations x 8 shards is 80 jobs a night; max-parallel 8 leaves runners for tests.yml, so a run takes about an hour. Cadence (daily, 01:00 UTC; agent at 06:00) picked without Kevin."
+source = "issue #1682"
+created = 2026-12-08T14:23:30Z

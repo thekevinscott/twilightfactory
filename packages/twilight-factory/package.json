@@ -13,27 +13,56 @@
   },
   "scripts": {
     "build": "wireit",
+    "build:workbench": "wireit",
     "typecheck": "wireit"
   },
   "dependencies": {
+    "@codingame/monaco-vscode-api": "41.0.0",
+    "@codingame/monaco-vscode-configuration-service-override": "41.0.0",
+    "@codingame/monaco-vscode-css-default-extension": "41.0.0",
+    "@codingame/monaco-vscode-explorer-service-override": "41.0.0",
+    "@codingame/monaco-vscode-extensions-service-override": "41.0.0",
+    "@codingame/monaco-vscode-files-service-override": "41.0.0",
+    "@codingame/monaco-vscode-html-default-extension": "41.0.0",
+    "@codingame/monaco-vscode-javascript-default-extension": "41.0.0",
+    "@codingame/monaco-vscode-json-default-extension": "41.0.0",
+    "@codingame/monaco-vscode-languages-service-override": "41.0.0",
+    "@codingame/monaco-vscode-markdown-basics-default-extension": "41.0.0",
+    "@codingame/monaco-vscode-markdown-language-features-default-extension": "41.0.0",
+    "@codingame/monaco-vscode-model-service-override": "41.0.0",
+    "@codingame/monaco-vscode-python-default-extension": "41.0.0",
+    "@codingame/monaco-vscode-shellscript-default-extension": "41.0.0",
+    "@codingame/monaco-vscode-textmate-service-override": "41.0.0",
+    "@codingame/monaco-vscode-theme-defaults-default-extension": "41.0.0",
+    "@codingame/monaco-vscode-theme-service-override": "41.0.0",
+    "@codingame/monaco-vscode-typescript-basics-default-extension": "41.0.0",
+    "@codingame/monaco-vscode-workbench-service-override": "41.0.0",
+    "@codingame/monaco-vscode-yaml-default-extension": "41.0.0",
     "@earendil-works/pi-coding-agent": "1.7.0",
     "@earendil-works/pi-tui": "1.7.0",
-    "@octokit/auth-oauth-device": "^8.0.5",
+    "chart.js": "^4.6.3",
     "commander": "^15.1.0",
+    "diff": "^9.0.0",
     "dirsql": "^0.4.183",
+    "idiomorph": "^0.8.0",
+    "marked": "^18.4.0",
+    "mermaid": "^12.4.1",
     "pi-claude-bridge": "0.13.1",
     "pi-subagents": "0.90.0",
     "smol-toml": "^1.9.1",
-    "twilight-gh": "link:../gh",
-    "twilight-state-machine": "link:../state-machines/state-machine",
-    "typebox": "1.3.27",
-    "undici": "^8.13.0",
-    "yaml": "^2.9.1",
-    "zod": "^4.6.7",
     "twilight-agent-machine": "link:../state-machines/agent",
+    "twilight-gh": "link:../gh",
     "twilight-issue-machine": "link:../state-machines/issue",
     "twilight-pull-request-machine": "link:../state-machines/pull-request",
-    "twilight-system-machine": "link:../state-machines/system"
+    "twilight-scheduled-machine": "link:../state-machines/scheduled",
+    "twilight-state-machine": "link:../state-machines/state-machine",
+    "twilight-system-machine": "link:../state-machines/system",
+    "twilight-train-machine": "link:../state-machines/train",
+    "typebox": "1.3.27",
+    "undici": "^8.13.0",
+    "vite": "^8.4.1",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
@@ -43,9 +72,12 @@
   "repository": "https://github.com/thekevinscott/twilightfactory",
   "files": [
     ".claude-plugin/",
+    ".dirsql.toml",
     "dist/",
     "docs/",
-    "mod/"
+    "mod/",
+    "review-dist/",
+    "review-site/"
   ],
   "wireit": {
     "build": {
@@ -57,7 +89,10 @@
         "../state-machines/agent:build",
         "../state-machines/issue:build",
         "../state-machines/pull-request:build",
-        "../state-machines/system:build"
+        "../state-machines/scheduled:build",
+        "../state-machines/system:build",
+        "../state-machines/train:build",
+        "build:workbench"
       ],
       "files": [
         "src/**/*.ts",
@@ -65,6 +100,19 @@
       ],
       "output": [
         "dist/**"
+      ],
+      "packageLocks": [
+        "pnpm-lock.yaml"
+      ]
+    },
+    "build:workbench": {
+      "command": "vite build --config review-workbench.config.js",
+      "files": [
+        "review-site/files.js",
+        "review-workbench.config.js"
+      ],
+      "output": [
+        "review-dist/**"
       ],
       "packageLocks": [
         "pnpm-lock.yaml"
@@ -78,7 +126,9 @@
         "../state-machines/agent:build",
         "../state-machines/issue:build",
         "../state-machines/pull-request:build",
-        "../state-machines/system:build"
+        "../state-machines/scheduled:build",
+        "../state-machines/system:build",
+        "../state-machines/train:build"
       ],
       "files": [
         "src/**/*.ts",

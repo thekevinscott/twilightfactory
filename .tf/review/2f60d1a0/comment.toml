@@ -1,0 +1,9 @@
+target = "file"
+commit = "573383cc"
+file = "packages/twilight-factory/review-site/mod-pane-mount.js"
+line = 1
+column = 1
+level = 3
+comment = "Merging main moved the review site's tf pane out of the chat column into the right column, and added the settings and scheduled views to it. An issue you open from the pane now shows there too, below the status row, with the settings and robot buttons still working. The half-window scroll cap on an open issue is gone: it only existed to keep the chat below in view, and the chat is no longer below. Flagged because both were merge choices made without you. If wrong, a long issue pushes the review files further down the right column. Check that an open issue reads well in the right column."
+source = "pr #2142"
+created = 2026-12-09T15:46:35Z

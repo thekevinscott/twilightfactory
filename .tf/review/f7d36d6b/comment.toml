@@ -1,0 +1,9 @@
+target = "file"
+commit = "96c54098"
+file = "packages/twilight-factory/src/claim.ts"
+line = 1
+column = 1
+level = 0
+comment = "The issue asked for an issue machine change at level 0. The fix lives in `tf claim` instead: with the issue's agent complete and its PR open, it comments on the PR, which starts the PR's agent. No machine diff."
+source = "issue #1668"
+created = 2026-12-08T14:08:37Z

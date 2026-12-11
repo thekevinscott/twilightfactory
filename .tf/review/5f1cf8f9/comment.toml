@@ -1,0 +1,9 @@
+target = "file"
+commit = "0a5aa349"
+file = "packages/twilight-factory/src/train.ts"
+line = 51
+column = 1
+level = 3
+comment = "A run-ci pull request is no longer a feeder, so tf sets it to auto-merge and the train never takes it. Known gap: once `setUpTrainRules` runs, main requires \"Train tests\", which `train-tests.yml` reports only for `train` and `train-fix-*` heads, so GitHub would still hold the fix. That needs the workflow to report it for `run-ci` pull requests too; left for its own issue."
+source = "issue #1863"
+created = 2026-12-08T22:38:35Z

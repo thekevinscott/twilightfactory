@@ -1,0 +1,10 @@
+target = "pr"
+commit = "5dd57888"
+level = 1
+comment = """
+No agent change for #1500. Both asks live in `.claude/hooks/signing-guard.mjs`: a path for a signed-off change to `.lefthook/install-pre-push.sh` to go through tf, and the fix for the heredoc false positive. Under #1286 any change to the guard or the hook install needs Kevin's sign-off, and the guard denies it for agents (#1337). An agent that edited the guard to let itself through would work around that decision.
+
+Kevin's action, in a session of his own: either land #1306's change to `install-pre-push.sh` with its staged red spec (`.worktrees/issue-1306`), or change the guard to allow changes from issues he has signed off on. The heredoc fix can go with either: `writesHookFile` splits on newlines, so a commit message heredoc that names a hook path has lines that are not read-only commands, and the guard denies it.
+"""
+source = "issue #1500"
+created = 2026-12-08T02:20:46Z

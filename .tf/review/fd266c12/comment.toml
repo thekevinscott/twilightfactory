@@ -1,0 +1,9 @@
+target = "file"
+commit = "63149520"
+file = "biome.jsonc"
+line = 9
+column = 1
+level = 2
+comment = "Formatter style picked without Kevin: single quotes, 160 columns, `a => b`, the closest fit to today's code (528 of 794 files still differ). Files take it when first touched, not in one repo-wide reformat, so open branches don't all conflict at once."
+source = "issue #1831"
+created = 2026-12-08T21:56:34Z

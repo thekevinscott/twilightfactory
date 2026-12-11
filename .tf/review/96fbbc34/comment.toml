@@ -1,0 +1,9 @@
+target = "file"
+commit = "0a2c3287"
+file = "packages/twilight-factory/src/system-view.ts"
+line = 1
+column = 1
+level = 2
+comment = "The system tab now shows a circle, in a Working column left of Queued, for each open issue that has tf's worktree and no pull request yet (#2568). Flagged because 'tf is working on it' is my reading: the worktree existing, which is how tf itself finds an issue's agent after a restart. An issue that is blocked or iceboxed keeps its worktree, so it still shows there. Check that the column matches the issues you think of as in progress."
+source = "issue #2568"
+created = 2026-12-10T14:59:24Z

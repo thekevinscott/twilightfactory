@@ -1,0 +1,9 @@
+target = "file"
+commit = "2c3ae7c4"
+file = "packages/twilight-factory/review-site/mod-pane-views.js"
+line = 143
+column = 1
+level = 2
+comment = "On the review, files or system tab, pressing the status row's run menu, robot or gear now switches to the mod tab and opens that view there (#2420). Before, the press opened the view inside the hidden mod tab, so nothing seemed to happen. Flagged because switching tabs was my pick: the other way was to open the views as a dropdown under the row on every tab, which moves them out of the mod pane and changes its existing specs. If you would rather stay on the page you were on, that dropdown is the follow-up. The release button already acts on every tab, but the toast that confirms it still shows only on the mod tab. Check that jumping to the mod tab feels right from the files tab."
+source = "issue #2420"
+created = 2026-12-10T04:01:00Z

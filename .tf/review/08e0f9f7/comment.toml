@@ -1,0 +1,13 @@
+target = "file"
+commit = "2c9186c9"
+file = "tests/budget/memory.test.ts"
+line = 14
+column = 1
+level = 2
+comment = """The memory budget now fails above 180 MB instead of 250 MB, reads the median of its samples instead of the peak, and starts reading after 30 seconds instead of 10 (#2373). The budget job takes about 20 seconds longer.
+
+Why: #2373 asked for a ceiling from CI numbers and a steady reading. A CI run of the fixed loop logged 165 MB, flat over a minute; one sample in that run caught a child mid-fork holding 28 MB of the loop's own pages, which a peak would have counted.
+
+Flagged because 180 MB is a guess made without Kevin: 15 MB of headroom over one CI run. Too tight and a Node or runner image update fails a train; too loose and a real regression slips under. The median also ignores a spike that lasts under half the window. Check the budget job's logged median over the next few trains and ratchet it."""
+source = "issue #2373"
+created = 2026-12-09T21:41:26Z

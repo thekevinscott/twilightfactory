@@ -1,0 +1,9 @@
+target = "file"
+commit = "33aaf045"
+file = "packages/twilight-factory/review-site/chat.js"
+line = 1
+column = 1
+level = 3
+comment = "The review site's chat column now resizes by dragging its right border, and either side snaps shut at your 5% and 20% points (#2174). Flagged because two choices were made alone. The border only drags with a mouse or touch, with no keyboard way to move it. And the chat's width is kept per browser as a share of the window, so a saved collapsed chat from before this change opens at the default width once. Check that dragging feels right on the screens you use."
+source = "issue #2174"
+created = 2026-12-09T16:00:59Z

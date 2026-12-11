@@ -1,0 +1,9 @@
+target = "file"
+commit = "f2a452b5"
+file = "packages/gh/src/event-streams.ts"
+line = 26
+column = 1
+level = 3
+comment = "Event stream subscriptions now start 4 at a time. With thousands of open pull requests the first ones listen at once and the rest over minutes; the polls cover them meanwhile. 4 was picked without Kevin."
+source = "pr #1713"
+created = 2026-12-08T17:16:45Z

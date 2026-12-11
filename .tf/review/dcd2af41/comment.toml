@@ -1,0 +1,9 @@
+target = "file"
+commit = "ff284153"
+file = "packages/twilight-factory/review-site/system.css"
+line = 1
+column = 1
+level = 4
+comment = "On the system tab, main is now a tall line down the right edge instead of a card, green while main passes and red while it fails (#2628). Flagged because two details were picked without you: the line is 4px wide, and the states that are neither passing nor failing (tests running is green, fixing is orange, tests due is blue) use the same colours the trains use. The words under the line are unchanged. Nothing to check, for the record."
+source = "issue #2628"
+created = 2026-12-10T15:30:42Z

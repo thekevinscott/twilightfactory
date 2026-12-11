@@ -1,0 +1,11 @@
+target = "file"
+commit = "a2c31a97"
+file = "packages/gh/src/runs.ts"
+line = 95
+column = 1
+level = 2
+comment = """tf counts a train run as waiting for a runner only while GitHub shows the whole run queued, before any of its jobs starts (#2330). A run with some jobs running and the rest queued counts as moving, so tf can start one run too many before it holds back.
+
+Flagged because it is a guess made without Kevin: reading each run's jobs would be exact but costs a GitHub call per train per tick. If runs often start a few jobs and queue the rest, the queue could still grow by one run at a time. Check the queue in the Actions tab once trains pile up."""
+source = "issue #2330"
+created = 2026-12-09T18:56:37Z

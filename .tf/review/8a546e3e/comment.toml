@@ -1,0 +1,9 @@
+target = "file"
+commit = "017e5f9e"
+file = "packages/state-machines/issue/README.md"
+line = 34
+column = 1
+level = 0
+comment = "The issue machine's COMMENT on a red issue no longer asks for Kevin, and AGENTS.md and context.md drop the fixer's phase `question` exception, as #1481 asks."
+source = "issue #1481"
+created = 2026-12-08T02:41:23Z

@@ -1,0 +1,14 @@
+target = "file"
+commit = "ad49c602"
+file = "package.json"
+line = 15
+column = 1
+level = 0
+comment = """
+Changed: The repo root now lists typescript as a dev dependency, and just typecheck runs it over tests/.
+Why: Nothing type-checked tests/, so a spec helper missing an import passed locally and failed on a train (#3103).
+Risk: It adds a package to the root package.json. The version matches the one every package already uses.
+Check: nothing, for the record.
+"""
+source = "issue #3103"
+created = 2026-12-11T07:39:00Z

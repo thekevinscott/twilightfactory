@@ -1,0 +1,9 @@
+target = "file"
+commit = "85807b53"
+file = "packages/twilight-factory/src/system-view.ts"
+line = 92
+column = 1
+level = 3
+comment = "The system tab no longer asks GitHub for a failed fix train's comments on every poll once main has moved past it (#2634). It uses only the comments the loop's train tick last read. Flagged because when the tick hasn't read them yet, the tab counts the pull request as not answered, so it can still mark it the culprit for a while after its agent replied. The issue's own guess, that the main card's red-issue read was the cause, was not what the spec showed; that path was left alone. Check that a culprit's mark clears on the system tab once its agent answers and the train tick has run."
+source = "issue #2634"
+created = 2026-12-10T15:50:02Z

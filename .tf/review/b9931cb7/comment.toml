@@ -1,0 +1,9 @@
+target = "file"
+commit = "1ed43372"
+file = "packages/twilight-factory/src/review-files.ts"
+line = 86
+column = 1
+level = 1
+comment = "Mark reviewed pushes `review-<hash>` from the review server and opens a PR with auto-merge on, built on the checkout's origin/main with a scratch index. A stale origin/main only means the PR's base is older; it adds one line to one file."
+source = "pr #1460"
+created = 2026-12-08T01:25:39Z

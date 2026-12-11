@@ -1,0 +1,9 @@
+target = "file"
+commit = "ad2692cb"
+file = "packages/twilight-factory/mod/hooks/register.tsx"
+line = 1
+column = 1
+level = 3
+comment = "register.tsx is 310 lines on main and fails noExcessiveLinesPerFile, so the pre-commit hook refused this PR's merge of main. Added a file-level biome-ignore-all instead of splitting the file in an unrelated PR. Drop it when the file is split."
+source = "pr #1631"
+created = 2026-12-08T19:21:40Z

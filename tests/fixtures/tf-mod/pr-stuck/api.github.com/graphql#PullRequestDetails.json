@@ -1,0 +1,47 @@
+{
+  "data": {
+    "repository": {
+      "pr92": {
+        "number": 92,
+        "title": "Open pull request",
+        "body": "Fixes #91",
+        "headRefOid": "sha92",
+        "isDraft": false,
+        "mergeable": "MERGEABLE",
+        "mergeStateStatus": "BLOCKED",
+        "autoMergeRequest": {
+          "enabledAt": "2026-11-24T23:00:00Z"
+        },
+        "closingIssuesReferences": {
+          "nodes": [
+            {
+              "number": 91
+            }
+          ]
+        },
+        "commits": {
+          "nodes": [
+            {
+              "commit": {
+                "committedDate": "2026-11-24T22:00:00Z",
+                "statusCheckRollup": {
+                  "contexts": {
+                    "nodes": [
+                      {
+                        "__typename": "CheckRun",
+                        "name": "Main is green",
+                        "conclusion": "SUCCESS",
+                        "completedAt": "2026-11-24T23:05:00Z",
+                        "isRequired": true
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

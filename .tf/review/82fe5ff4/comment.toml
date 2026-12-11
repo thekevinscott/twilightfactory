@@ -1,0 +1,9 @@
+target = "file"
+commit = "a3c8fe86"
+file = "tests/specs/twilight-factory/trains/culprit.test.ts"
+line = 191
+column = 1
+level = 2
+comment = "The held-culprit spec now waits for the culprit's agent to start before it changes what the fake GitHub returns. Nothing tf does changes. Changed because this PR's train failed on that spec on Actions, while it passed on Actions and locally at the same head: on a slow runner the agent's task was still being read when the spec swapped the fake GitHub, so the start never landed. The PR itself only touches the review site. Flagged because it edits an existing spec without an issue asking for it. No assertion is weakened: the later check that only #12's agent ever starts stays. Check that this spec stops failing on trains."
+source = "pr #2576"
+created = 2026-12-10T16:24:23Z

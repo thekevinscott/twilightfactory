@@ -1,0 +1,7 @@
+target = "file"
+commit = "e60518a6"
+file = "packages/twilight-factory/src/implementors/pull-request.ts"
+level = 2
+comment = "The issue asks for \"run-ci whose issue is labeled red\" and \"main failing\". I used the run-ci label alone for both: only a red issue's PR gets it, and reading the issue's labels or main's state per refresh would mean new GitHub reads in the PR tick."
+source = "issue #1663"
+created = 2026-12-08T14:08:55Z

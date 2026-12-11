@@ -1,0 +1,6 @@
+target = "pr"
+commit = "9c6154db"
+level = 3
+comment = "A merge the agent makes during its run is covered only by the prompt telling it to rerun `worktree_setup`; tf runs it again itself only when START_AGENT fast-forwards. A git post-merge hook would be mechanical, but hook changes are guarded by #1286."
+source = "issue #1426"
+created = 2026-12-08T02:16:16Z

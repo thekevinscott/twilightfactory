@@ -1,0 +1,6 @@
+target = "pr"
+commit = "fa89190b"
+level = 1
+comment = "tf's loop now pushes and deletes `tf-test/<sha>-<rand>` branches on origin for `tf test`, from the main checkout's git credentials. A crash between push and delete leaves the branch behind; nothing sweeps stale ones yet."
+source = "issue #1650"
+created = 2026-12-08T13:15:11Z

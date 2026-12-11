@@ -1,0 +1,9 @@
+target = "file"
+commit = "620ed12c"
+file = "packages/twilight-factory/review-site/pane-issue.js"
+line = 3
+column = 1
+level = 2
+comment = "When the browser pane can't read an issue, it now shows `tf crashed`, the mod's label for a failed read, instead of the loop's error text (#2285, following #835). Flagged because the browser only sees that the loop failed, not why, so it always picks `crashed` where the mod could also say `timed out` or `read-only`. The start agent button's failure in the same file still shows the loop's error text; #2285 asked only about the read. Check whether the start failure should get a fixed label too."
+source = "issue #2285"
+created = 2026-12-09T17:32:35Z

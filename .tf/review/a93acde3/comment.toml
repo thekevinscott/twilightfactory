@@ -1,0 +1,6 @@
+target = "pr"
+commit = "6936c11f"
+level = 2
+comment = "The spec calls the guard hook directly with a fake agent list: a nested spawn through the fake model is unordered against the main session's own requests, since Claude Code runs agents in the background and the proxy answers by request order. The test-run pattern (just test, vitest, pnpm/npx vitest or test) is a guess at what counts as running the suite."
+source = "issue #1645"
+created = 2026-12-08T13:22:48Z

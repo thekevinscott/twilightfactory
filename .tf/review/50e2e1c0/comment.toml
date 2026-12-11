@@ -1,0 +1,9 @@
+target = "file"
+commit = "fce556a9"
+file = "packages/twilight-factory/mod/hooks/keys.ts"
+line = 23
+column = 1
+level = 3
+comment = "Up from an empty prompt now opens tf's pane before it reads anything, so a busy machine no longer lets the key slip through to the prompt. The train for #2096 failed on exactly that. Flagged because the pane now knows whether the prompt is empty from the prompt's own edits rather than asking for it each time. If an edit ever goes unseen, Up could open the pane while you have text typed, or recall history when the prompt is empty. Check that Up with text typed still moves in the prompt."
+source = "pr #2096"
+created = 2026-12-09T06:47:55Z

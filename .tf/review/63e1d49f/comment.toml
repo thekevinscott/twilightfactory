@@ -1,0 +1,9 @@
+target = "file"
+commit = "c4fb699c"
+file = "biome.jsonc"
+line = 30
+column = 1
+level = 3
+comment = "Formatter turned off for packages/docs/internals/*.md and mod/worker/tf-worker.md: Biome's markdown formatter breaks their YAML frontmatter."
+source = "issue #1849"
+created = 2026-12-08T22:21:56Z

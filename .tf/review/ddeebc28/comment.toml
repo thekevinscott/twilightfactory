@@ -1,0 +1,6 @@
+target = "pr"
+commit = "25eada98"
+level = 0
+comment = "While a train is testing, tf no longer starts another train because three pull requests are waiting behind it. It starts one only once a waiting pull request has waited over 30 minutes, and that train carries every pull request waiting at that point (#2618). Kevin asked for this after seeing six trains testing at once, each with one to three pull requests on a runner of its own. Flagged because it changes the train machine. If it is wrong, a burst of pull requests waits up to 30 minutes plus the run in flight before it is tested, so pull requests land later than before. Check that the system tab shows one or two trains at a time, not a fan of small fix trains."
+source = "issue #2618"
+created = 2026-12-10T15:23:51Z

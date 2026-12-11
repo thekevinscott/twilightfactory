@@ -1,0 +1,9 @@
+target = "file"
+commit = "29f35699"
+file = "tests/specs/twilight-factory/review/review-site-look.test.ts"
+line = 32
+column = 1
+level = 3
+comment = "No browser in the test setup, so the spec checks card markup from `card.js` and reads `style.css` as text for the level and dimmed rules. It proves the rules exist, not how they paint."
+source = "issue #1473"
+created = 2026-12-08T01:36:50Z
