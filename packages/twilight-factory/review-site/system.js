@@ -1,8 +1,7 @@
-import { escapeHtml } from '/html.js';
+import { escapeHtml, morph } from '/html.js';
 import { countdown, runCountdowns, tickCountdowns } from './countdown.js';
 import { mainCard } from './system-main.js';
 import { animate, snapshot, still } from './system-motion.js';
-import { redraw } from './system-redraw.js';
 
 const NO_RIDERS = 'No open pull request rides it.';
 const NO_TRAIN = 'No train is open.';
@@ -201,7 +200,7 @@ export const mountSystem = view => {
     const html = systemView(body);
     if (html !== drawn) {
       const before = drawn === undefined || still() ? undefined : snapshot(main);
-      redraw(main, html);
+      morph(main, html);
       tickCountdowns(main);
       drawn = html;
       if (before) {
