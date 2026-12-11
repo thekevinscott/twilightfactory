@@ -58,14 +58,10 @@ async function closeScheduled($: EngineInterface) {
   refocus($, 'scheduled');
 }
 
-export async function scheduledOpen($: EngineInterface) {
-  return (await read($, scheduled)).open;
-}
-
 // The key goes on unanswered after 50 ms, so closeScheduled is not awaited.
 export function scheduledKeys(on: Parameters<Register>[0]) {
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'escape' }, async ($, e, next) => {
-    if (!(await scheduledOpen($))) {
+    if (session.over !== 'scheduled') {
       return next(e);
     }
     void closeScheduled($);

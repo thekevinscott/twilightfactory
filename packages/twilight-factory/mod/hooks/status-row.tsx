@@ -13,13 +13,11 @@ import { cut } from './release';
 import { kindOf } from './table';
 import type { Arrow } from './table';
 import { openReview } from './review';
-import { openScheduled, scheduledOpen } from './scheduled';
-import { openSettings, settingsOpen } from './settings';
-import type { Opened, Release, Review, RunMenu, Snapshot } from '../types';
+import { openScheduled } from './scheduled';
+import { openSettings } from './settings';
+import type { Release, RunMenu, Snapshot } from '../types';
 
 const menu = atom({ plugin: 'tf', key: 'menu' } as const, { open: false } as RunMenu, { shape: 'menu-1' });
-const reviewView = atom({ plugin: 'tf', key: 'review' } as const, { open: false, url: '' } as Review, { shape: 'review-1' });
-const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' });
 
 const GAP = 2;
 
@@ -201,21 +199,11 @@ async function closeMenu($: EngineInterface) {
   await $.ui.focus({ requestId: PANE, key: 'status' }).catch(() => undefined);
 }
 
-// The menu stays open behind an issue or the review, where Escape belongs to them.
-async function menuShown($: EngineInterface) {
-  return (
-    (await read($, menu)).open &&
-    (await read($, opened)).number === 0 &&
-    !(await read($, reviewView)).open &&
-    !(await settingsOpen($)) &&
-    !(await scheduledOpen($))
-  );
-}
-
 // The key goes on unanswered after 50 ms, so closeMenu is not awaited.
 export function menuEscape(on: Parameters<Register>[0]) {
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'escape' }, async ($, e, next) => {
-    if (!(await menuShown($))) {
+    // The menu stays open behind an issue or the review, where Escape belongs to them.
+    if (session.over !== 'menu') {
       return next(e);
     }
     void closeMenu($);

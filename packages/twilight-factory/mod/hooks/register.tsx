@@ -399,6 +399,8 @@ export const register: Register = on => {
       listShown = !over;
       start = over?.start;
       reviewRow = over?.row ?? [];
+      session.over = over?.kind;
+      session.searching = false;
       if (over) {
         drawn = [];
         table = [];
@@ -407,9 +409,11 @@ export const register: Register = on => {
       }
       const popover = await popovers($, ui, e.props.bodyColumns);
       modal = popover?.modal ?? [];
+      session.over = popover?.kind;
       barFor = e.props.isFocused ? session.ringed : undefined;
       const commands = await ringedCommands($, shown, barFor);
       const [live, open, withClosed, searching] = [await read($, agents), await read($, expanded), await read($, closedShown), await searchOpen($)];
+      session.searching = searching;
       const room = listRoom(e.props.scroll.bodyRows, shown, searching, commands !== undefined);
       const { shown: listed, faded } = await searched($, shown, await read($, fading));
       const { table: keys, cells, revealed } = scrollList(rowKeys(listed, faded, open, withClosed), room, searching ? [SEARCH] : []);
