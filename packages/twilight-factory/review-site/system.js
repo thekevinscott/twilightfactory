@@ -1,5 +1,6 @@
 import { escapeHtml } from '/html.js';
 import { countdown, runCountdowns, tickCountdowns } from './countdown.js';
+import { agentLine } from './system-agent.js';
 import { mountPicking } from './system-drag.js';
 import { mainCard } from './system-main.js';
 import { animate, snapshot, still } from './system-motion.js';
@@ -85,13 +86,13 @@ const lineageOf = ({ origin, chain, leftOut }) => {
 
 // What a running train's run is doing, else how it ended (#2574).
 // It links the running job, else the run (#2724).
-const lane = ({ branch, number, url, state, doing, runUrl, riders, lineage }) => {
+const lane = ({ branch, number, url, state, doing, runUrl, riders, agent, lineage }) => {
   const shown = span('state', doing ?? state);
   const run = runUrl ? link(runUrl, shown, 'run') : `<span class="run">${shown}</span>`;
   const header = [link(url, escapeHtml(branch), 'branch'), span('pull', numbered(number)), run].join(' ');
   const body = riders.length > 0 ? cells(riders) : empty(NO_RIDERS);
   const from = lineage ? lineageOf(lineage) : '';
-  return `<section class="lane" data-branch="${escapeHtml(branch)}" data-pull="${number}" data-state="${escapeHtml(state)}"><header>${header}</header>${from}${body}</section>`;
+  return `<section class="lane" data-branch="${escapeHtml(branch)}" data-pull="${number}" data-state="${escapeHtml(state)}"><header>${header}</header>${from}${agentLine(agent)}${body}</section>`;
 };
 
 const RUNNERS_FULL = 'The runners are full: it starts once they have room.';
@@ -273,6 +274,11 @@ export const mountSystem = view => {
     onDrop: pulls => ask(pulls, () => main.querySelector('button.start-train')),
   });
   main.addEventListener('click', async event => {
+    const agent = event.target.closest('button[data-agent]');
+    if (agent) {
+      globalThis.dispatchEvent(new CustomEvent('tf:agent', { detail: agent.dataset.agent }));
+      return;
+    }
     const button = event.target.closest('button.start-train');
     if (!button || button.disabled) {
       return;
