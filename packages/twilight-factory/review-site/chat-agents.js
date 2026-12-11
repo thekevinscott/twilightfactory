@@ -31,15 +31,21 @@ export const mountAgents = list => {
     const log = element('div', 'chat-agent-log');
     log.hidden = true;
     item.append(button, log);
-    const entry = { item, button, activity, log, shown: undefined };
-    button.addEventListener('click', () => {
-      const opening = button.getAttribute('aria-expanded') !== 'true';
+    const entry = { item, button, activity, log, shown: undefined, name: agent.name };
+    const expand = opening => {
       button.setAttribute('aria-expanded', String(opening));
       log.hidden = !opening;
       if (opening) {
         void load(agent.id, entry);
       }
-    });
+    };
+    entry.open = () => {
+      if (button.getAttribute('aria-expanded') !== 'true') {
+        expand(true);
+      }
+      item.scrollIntoView({ block: 'nearest' });
+    };
+    button.addEventListener('click', () => expand(button.getAttribute('aria-expanded') !== 'true'));
     return entry;
   };
 
@@ -65,6 +71,11 @@ export const mountAgents = list => {
     }
     list.hidden = agents.length === 0;
   };
+
+  // The system tab's card opens its culprit's agent by name (#2870).
+  globalThis.addEventListener('tf:agent', event => {
+    [...drawn.values()].find(({ name }) => name === event.detail)?.open();
+  });
 
   show([]);
   return { show, reset: () => show([]) };
