@@ -29,7 +29,7 @@ const ringed = (term: ReturnType<typeof startClaude>) => () =>
 const reviewRepo = () => {
   const cwd = gitRepo();
   mkdirSync(path.join(cwd, '.tf'), { recursive: true });
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   return cwd;
 };
 
