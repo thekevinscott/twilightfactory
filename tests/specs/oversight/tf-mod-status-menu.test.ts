@@ -53,6 +53,17 @@ const settle = () =>
     setTimeout(resolve, 300);
   });
 
+// Up until the ring is on the status row. Up there stays put, so a press that seemed lost is typed again rather than
+// waited on: a loaded runner can drop one, and the ring then never moves (#3349).
+const upToStatusRow = async (term: ReturnType<typeof startClaude>) => {
+  const onRow = () => ringsStatus(term)() || ringsSettings(term)();
+  for (let tries = 0; tries < 10 && !onRow(); tries += 1) {
+    term.write('\x1b[A');
+    await until(onRow, 3000).catch(() => undefined);
+  }
+  await until(onRow, 15_000);
+};
+
 // ctrl+x tab rings the first issue; Up rings the status, and Enter on that opens its menu. On a loaded runner the mod
 // can miss the Up, and Claude Code's own move rings ⚙ instead, where Up stays put; Left walks back to the status (#3349).
 const openMenu = async (term: ReturnType<typeof startClaude>) => {
@@ -60,7 +71,7 @@ const openMenu = async (term: ReturnType<typeof startClaude>) => {
   term.write('\x18');
   term.write('\t');
   await until(holdsFocus(term, '#91 Open and in review'));
-  await pressUntil(term, '\x1b[A', () => ringsStatus(term)() || ringsSettings(term)(), { timeout: 15_000 });
+  await upToStatusRow(term);
   await pressUntil(term, '\x1b[D', ringsStatus(term), { timeout: 15_000 });
   term.write('\r');
   await expectTerminal(term.getByText('trigger plain run')).toBeVisible();
