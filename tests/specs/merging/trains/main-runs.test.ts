@@ -3,8 +3,7 @@
  * green train moves main. That reverses #1924, which ran nothing on main under trains. These specs watch only the
  * dispatches tf sends GitHub (#2367).
  */
-import { test } from 'curtaincall/vitest';
-import { describe, expect, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { env, fixture, repo, trainRepo } from './train-harness.ts';
 
 const isDispatch = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches');
@@ -60,10 +59,10 @@ describe('Tests on main under trains', () => {
    * Main moved to `bbb` while a run on `aaa` was in progress. tf starts no second run beside it. Once that run ends,
    * tf dispatches one run on main, which tests its newest head, so every commit on main is checked or being checked.
    */
-  test("It runs main's tests one at a time under trains, and tests main's newest head once the run in flight ends", async ({ terminal }) => {
+  test("It runs main's tests one at a time under trains, and tests main's newest head once the run in flight ends", async () => {
     const { cwd, heads } = trainRepo([]);
     const requests = await proxyRequests();
-    await startTf(terminal, { fixture: fixture(heads, { files: mainFiles('in_progress') }), log: requests.log, cwd, env });
+    runTf({ fixture: fixture(heads, { files: mainFiles('in_progress') }), log: requests.log, cwd, env });
 
     await ticked(requests.log);
     expect(dispatched(requests.log)).toEqual([]);

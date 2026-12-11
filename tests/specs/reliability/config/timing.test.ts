@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { test } from 'curtaincall/vitest';
+import { test } from 'vitest';
 
 const repoWith = (config: string) => {
   const repo = mkdtempSync(path.join(tmpdir(), 'tf-timing-repo-'));
@@ -20,9 +20,9 @@ const isAutoMerge = ({ method, url, body }: { method: string; url: string; body:
   method === 'POST' && url.endsWith('/graphql') && body.includes('enablePullRequestAutoMerge');
 
 /** With `poll_ms = 50`, tf polls pull requests fast enough to turn on auto-merge within the test. */
-test('poll_ms sets how often tf polls pull requests', async ({ terminal }) => {
+test('poll_ms sets how often tf polls pull requests', async () => {
   const requests = await proxyRequests();
-  await startTf(terminal, { fixture: 'auto-merge/opened', log: requests.log, cwd: repoWith('poll_ms = 50\n'), env: { GH_TOKEN: 'gho_auto_merge' } });
+  runTf({ fixture: 'auto-merge/opened', log: requests.log, cwd: repoWith('poll_ms = 50\n'), env: { GH_TOKEN: 'gho_auto_merge' } });
   await requests.next(isAutoMerge);
 });
 
@@ -30,9 +30,9 @@ test('poll_ms sets how often tf polls pull requests', async ({ terminal }) => {
  * Main's inputs come from a GH polled at the watch interval (#1390), so a refresh shows as the GO tick's reads of the head's
  * statuses, one per tick. Ten of them means the 200ms setting took.
  */
-test('refresh_ms sets how often tf refreshes its status', async ({ terminal }) => {
+test('refresh_ms sets how often tf refreshes its status', async () => {
   const requests = await proxyRequests();
-  await startTf(terminal, { fixture: 'state/tests-due', log: requests.log, cwd: repoWith('refresh_ms = 200\n'), env: { GH_TOKEN: 'gho_footer' } });
+  runTf({ fixture: 'state/tests-due', log: requests.log, cwd: repoWith('refresh_ms = 200\n'), env: { GH_TOKEN: 'gho_footer' } });
   let marks = 0;
   await requests.next(({ method, url }) => {
     if (method === 'GET' && url.includes('/commits/bbb/statuses')) {
@@ -43,9 +43,9 @@ test('refresh_ms sets how often tf refreshes its status', async ({ terminal }) =
 });
 
 /** The env var wins over the file, so a spec or a one-off run can speed tf up without editing config. */
-test('TF_POLL_MS overrides poll_ms', async ({ terminal }) => {
+test('TF_POLL_MS overrides poll_ms', async () => {
   const requests = await proxyRequests();
-  await startTf(terminal, {
+  runTf({
     fixture: 'auto-merge/opened',
     log: requests.log,
     cwd: repoWith('poll_ms = 600000\n'),
