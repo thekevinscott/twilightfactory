@@ -158,6 +158,7 @@ export interface ScheduledAgent {
   name: string;
   cron: string;
   next?: string;
+  last?: string;
   // False for an agent whose cron starts nothing until Kevin turns it on (#2347).
   active?: boolean;
 }
