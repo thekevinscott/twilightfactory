@@ -7,7 +7,7 @@ import { failedJobsSection } from '../failed-jobs.js';
 import type { Action, GitHub } from './action.js';
 
 export interface SystemContext {
-  // The checkout, whose store holds the job logs the fixer's issue quotes (#3393).
+  // The checkout, whose store holds the job logs and annotations the fixer's issue quotes (#3393, #3394).
   cwd: string;
   github: GitHub;
   // Dispatches tests.yml, as the GitHub App when one is set up.
