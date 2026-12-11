@@ -97,6 +97,38 @@ describe('The system tab under merge = train', () => {
   }, 120_000);
 
   /**
+   * The review server can start before tf's loop answers, as on a fresh boot or a loop restart. The address it prints
+   * must still let the page write: one printed without the loop's key left every write a 403, and Start a train now
+   * did nothing (#3147, #3104, #3110).
+   */
+  test('A review server started before the loop still starts a train when Start a train now is clicked', async () => {
+    const { checkout, author, heads } = repos([12, 13, 14]);
+    appendFileSync(path.join(checkout, '.twilightfactory.toml'), '\n[review.server]\nport = 0\n');
+    const train = buildBranch(author, 'train', [12], heads);
+    const fixture = github([...[12, 13, 14].map(number => feeder(number, heads[number] ?? '')), { number: 40, ref: 'train', sha: train, autoMerge: true }]);
+    fixture.runs(train, trainRun(9, train, null, 'in_progress'));
+    fixture.write('pulls.json', listed({ number: 41, ref: 'train-2', sha: '' }));
+    const runtime = runtimeDir();
+    const url = await serve(checkout, { ...process.env, XDG_RUNTIME_DIR: runtime });
+    const loop = await runLoop(checkout, fixture.dir, { runtime });
+    const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+    onTestFinished(() => page.close());
+    await page.goto(url);
+    await page.locator('nav.pages').getByRole('link', { name: 'system', exact: true }).click();
+    await page.locator('section.lane[data-branch="train"]').waitFor({ timeout: WAIT_MS });
+    await expect.poll(() => loop.ticks(), { timeout: WAIT_MS }).toBeGreaterThanOrEqual(2);
+    const button = page.getByRole('button', { name: 'Start a train now' });
+    await expect.poll(() => button.isEnabled(), { timeout: WAIT_MS }).toBe(true);
+    await button.click();
+
+    await expect
+      .poll(() => opened(loop.sent()), { timeout: WAIT_MS })
+      .toEqual([['train-2', 'Train 2']])
+      .catch(() => undefined);
+    expect(opened(loop.sent()), await showed(page, loop)).toEqual([['train-2', 'Train 2']]);
+  }, 120_000);
+
+  /**
    * A click is a press and a release. The tab redraws whenever what it shows changes, here because #15 opened, and a
    * redraw that replaced the button between the two lost the click: no train started, and the spec above failed on
    * trains whose pull requests never touched the tab (#3017).
