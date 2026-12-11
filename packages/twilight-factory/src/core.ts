@@ -6,7 +6,7 @@ import { requestAgent } from './agent-requests.js';
 import { closeAgentTable } from './agent-table.js';
 import { entities, listen } from './entity.js';
 import { githubRepo } from './github-repo.js';
-import { onStoredSubIssues } from './issue-files.js';
+import { issueFiles, onStoredSubIssues } from './issue-files.js';
 import { issueMachines } from './issue-machines.js';
 import { boundedTick, boundedTrainTick } from './main-tick-bound.js';
 import { pullRequestEvents } from './pull-request-events.js';
@@ -100,7 +100,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   const trainRun = (runId: number) => trainRuns.get()?.of(runId);
   const runIssues = async (every: number, refresh: number, poll: number): Promise<void> => {
     const found = await signedIn().catch(() => undefined);
-    if (stopped || !agentRequests) {
+    if (stopped) {
       return;
     }
     if (!found) {
@@ -113,6 +113,15 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     const client = clientFor(token);
     const trainRunMs = Number(process.env.TF_TRAIN_RUN_MS);
     const events = new gh.GH({ github: client, repo, interval: every, onError: failed, ...(trainRunMs ? { intervals: { train_run: trainRunMs } } : {}) });
+    // With no agents, as under Pi, no issue machine runs, but the pane still reads epics' sub-issues from the copy (#3399).
+    if (!agentRequests) {
+      const stopFiles = issueFiles(events, cwd, failed, { github: client, repo });
+      stopIssues = () => {
+        stopFiles();
+        void events.stop();
+      };
+      return;
+    }
     const stopBlockers = blockerMap.keep(gh.issueBlockers(events, () => void Promise.all([machines.pane(), machines.state()])));
     const stopTrainRuns = trainRuns.keep(gh.trainActivity(events));
     const issues = issueMachines({
