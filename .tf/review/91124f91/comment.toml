@@ -1,0 +1,11 @@
+target = "pr"
+commit = "5af9eeae"
+level = 3
+comment = """
+Changed: Lineage covers only trains tf builds from now on. There is no backfill of older trains, and the chain shows no run minutes.
+Why: The design builds both from the synced runs (#2688), which have not landed yet (#2720).
+Risk: Trains built while tf was down, or before this lands, show no lineage line. A chain's earlier builds show how they ended but not how long their runs took.
+Check: That a follow-up adds the backfill and run minutes once the synced runs land.
+"""
+source = "issue #2720"
+created = 2026-12-10T20:51:52Z
