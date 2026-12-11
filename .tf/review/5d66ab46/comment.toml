@@ -1,0 +1,14 @@
+target = "file"
+commit = "bb321507"
+file = "packages/twilight-factory/src/review-server.ts"
+line = 236
+column = 7
+level = 3
+comment = """
+Changed: Every review server now builds the page's libraries the same way, with or without a GitHub repo, so servers on one machine stop deleting each other's copy.
+Why: A server in a checkout with no GitHub repo rebuilt and deleted the shared copy while another server's page was loading it, so that page never asked tf for the pane and pane-blocked-nesting timed out on a train (#3278). An Actions run showed the page's request failing with "Outdated Optimize Dep".
+Risk: Servers still share one copy per install. Two that start cold together, right after an install, can still swap it under each other for an instant, and a future change that gives servers different plugins brings the flake back. The new spec only fails under a loaded runner, so it did not go red alone on Actions.
+Check: That pane-blocked-nesting and the other review-site specs stop timing out on trains.
+"""
+source = "issue #3278"
+created = 2026-12-11T13:44:36Z
