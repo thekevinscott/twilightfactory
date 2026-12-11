@@ -55,6 +55,8 @@ export interface SystemLane {
   failures?: { name: string; message: string }[];
   // Its running job on GitHub Actions, else its run (#2724).
   runUrl?: string;
+  // When a running run should end, by how long recent green train runs took (#2725, #2952).
+  due?: SystemDeparture;
   riders: SystemCell[];
   agent?: SystemAgent;
   lineage?: SystemLineage;
