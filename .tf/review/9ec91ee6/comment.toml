@@ -1,0 +1,14 @@
+target = "file"
+commit = "808764765"
+file = "packages/twilight-factory/src/closed-pull-requests.ts"
+line = 1
+column = 1
+level = 2
+comment = """
+Changed: tf now learns that a pull request merged or closed, to stop its agent, from its local copy of pull requests instead of asking GitHub on every pull-request tick.
+Why: #3388 and #3273 ask that every GitHub read come from the local copy.
+Risk: The local copy of pull requests catches up with GitHub only every five minutes, so an agent on a merged pull request can keep working that much longer than before (#1836 said within one tick). Its later commits still go to a follow-up pull request, so no work is lost.
+Check: That the delay is acceptable, or ask gh to refresh the copy when it sees a pull request close.
+"""
+source = "issue #3388"
+created = 2026-12-11T17:34:53Z
