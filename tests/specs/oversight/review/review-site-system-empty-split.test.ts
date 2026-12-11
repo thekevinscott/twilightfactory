@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { RECORDS_OPERATION, recordsFromDetails } from '../../../pull-request-records.ts';
 
 const WAIT_MS = 20_000;
 const REPO = 'thekevinscott/twilightfactory';
@@ -118,12 +119,13 @@ test('A split none of whose pull requests still ride it shows no lane, and its o
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-system-empty-split-'));
   const repo = `repos/${REPO}`;
   const titles: Record<number, string> = { 11: 'Ride the train', 16: 'Fix the tests', 20: 'Train', 21: 'Split of #19, half a' };
-  write(dir, `${repo}/pulls.json`, [
+  const pulls = [
     pull(11, titles[11] ?? '', 'issue-11', first),
     pull(16, titles[16] ?? '', 'issue-16', fixed),
     pull(20, titles[20] ?? '', 'train', train),
     pull(21, titles[21] ?? '', 'split-19-a', split),
-  ]);
+  ];
+  write(dir, `${repo}/pulls.json`, pulls);
   const details = Object.fromEntries(
     Object.entries(titles).map(([number, title]) => [
       `pr${number}`,
@@ -137,6 +139,8 @@ test('A split none of whose pull requests still ride it shows no lane, and its o
     ]),
   );
   write(dir, 'graphql#PullRequestDetails.json', { data: { repository: details } });
+  // The system tab reads them from tf's store, which this query fills (#3390).
+  write(dir, `${RECORDS_OPERATION}.json`, recordsFromDetails(REPO, pulls, details));
   write(dir, `${repo}/actions/workflows/train-tests.yml/runs?head_sha=${train}.json`, run(train, 'in_progress', null));
   write(dir, `${repo}/actions/workflows/train-tests.yml/runs?head_sha=${split}.json`, run(split, 'completed', 'failure'));
 
