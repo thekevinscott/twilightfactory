@@ -226,9 +226,10 @@ export const trainsOn = (cwd: string) =>
   );
 
 // The release the button offers, cut only while it is still the one offered: main may have moved since.
-export const cutRelease = async (cwd: string, sha: string, connect: typeof signedIn = signedIn) => {
+// `timedOut` reads the loop's copy of the runs; only the loop opens it (#1474).
+export const cutRelease = async (cwd: string, sha: string, connect: typeof signedIn = signedIn, timedOut?: gh.TimedOut) => {
   const { github, repo } = await connect(cwd);
-  const candidate = await gh.releaseCandidate(github, repo, undefined, undefined, await trainsOn(cwd));
+  const candidate = await gh.releaseCandidate(github, repo, undefined, undefined, await trainsOn(cwd), timedOut);
   if (!isDue(candidate) || candidate.sha !== sha) {
     throw new Error(`no release due at ${sha.slice(0, 7)}`);
   }

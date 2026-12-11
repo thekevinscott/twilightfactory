@@ -1,4 +1,5 @@
 import type { Octokit } from '@octokit/rest';
+import { asEvent } from './request-path.js';
 
 const split = (repo: string) => {
   const [owner = '', name = ''] = repo.split('/');
@@ -7,6 +8,7 @@ const split = (repo: string) => {
 
 export interface FailedJob {
   name: string;
+  conclusion: string;
   step: string;
   testsRan: boolean;
   error?: string | undefined;
@@ -95,7 +97,7 @@ export const failedJobs = async (github: Octokit, repo: string, runId: number): 
       const steps = (job.steps ?? []).map(({ name, conclusion }) => ({ name, conclusion }));
       const failedAt = steps.findIndex(({ conclusion }) => conclusion !== null && STEP_FAILED.has(conclusion));
       const failedStep = steps[failedAt]?.name ?? 'unknown';
-      const failed: FailedJob = { name: job.name, step: failedStep, testsRan: true };
+      const failed: FailedJob = { name: job.name, conclusion: job.conclusion ?? '', step: failedStep, testsRan: true };
       const log = await jobLog(github, repo, job.id).catch(() => '');
       if (failedAt < 0 || !skippedTests(steps, failedAt)) {
         const tests = failingTests(log);
@@ -107,24 +109,6 @@ export const failedJobs = async (github: Octokit, repo: string, runId: number): 
       failed.testsRan = false;
       failed.error = errorLine(log, failedStep);
       return failed;
-    }),
-  );
-};
-
-export interface JobAnnotations {
-  job: string;
-  conclusion: string;
-  annotations: string[];
-}
-
-// A failed job's annotations tell a test failure from a timeout, a cancel or a lost runner.
-export const failedJobAnnotations = async (github: Octokit, repo: string, runId: number): Promise<JobAnnotations[]> => {
-  const { data } = await github.rest.actions.listJobsForWorkflowRun({ ...split(repo), run_id: runId, filter: 'latest', per_page: 100 });
-  const jobs = data.jobs.filter(job => job.conclusion !== null && STEP_FAILED.has(job.conclusion));
-  return Promise.all(
-    jobs.map(async job => {
-      const { data: annotations } = await github.rest.checks.listAnnotations({ ...split(repo), check_run_id: job.id, per_page: 100 });
-      return { job: job.name, conclusion: job.conclusion ?? '', annotations: annotations.map(({ message }) => message ?? '').filter(Boolean) };
     }),
   );
 };
@@ -170,7 +154,15 @@ export interface RunJob {
   step?: string;
   error?: string | undefined;
   failures?: FailingTest[];
+  // Its annotations, which tell a test failure from a timeout, a cancel or a lost runner.
+  annotations?: string[];
 }
+
+// They fill tf's copy of the run, which gh keeps current, so they go as event reads, not plain ones (#3394).
+const jobAnnotations = async (github: Octokit, repo: string, jobId: number): Promise<string[]> => {
+  const { data } = await asEvent(() => github.rest.checks.listAnnotations({ ...split(repo), check_run_id: jobId, per_page: 100 }), 'runs annotations');
+  return data.map(({ message }) => message ?? '').filter(Boolean);
+};
 
 // Every job of a run's latest attempt, and for each failed one its log's reason or failing tests (#2688).
 export const runJobDetails = async (github: Octokit, repo: string, runId: number): Promise<RunJob[]> => {
@@ -191,6 +183,7 @@ export const runJobDetails = async (github: Octokit, repo: string, runId: number
       const steps = (job.steps ?? []).map(({ name, conclusion }) => ({ name, conclusion }));
       const failedAt = steps.findIndex(({ conclusion }) => conclusion !== null && STEP_FAILED.has(conclusion));
       found.step = steps[failedAt]?.name ?? 'unknown';
+      found.annotations = await jobAnnotations(github, repo, job.id).catch(() => []);
       const log = await jobLog(github, repo, job.id).catch(() => '');
       if (failedAt >= 0 && skippedTests(steps, failedAt)) {
         found.error = errorLine(log, found.step);

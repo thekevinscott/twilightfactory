@@ -1,5 +1,5 @@
 import type { Octokit } from '@octokit/rest';
-import { lastCompletedRun, type Run } from './index.js';
+import { lastCompletedRun, type Run, type TimedOut } from './index.js';
 import { headSha } from './runs.js';
 
 export interface ReleaseCandidate {
@@ -33,9 +33,10 @@ export const releaseCandidate = async (
   completed?: () => Promise<Run | null>,
   head?: () => Promise<string>,
   trains = false,
+  timedOut?: TimedOut,
 ): Promise<ReleaseCandidate | null> => {
   if (!trains) {
-    const run = await (completed ?? (() => lastCompletedRun(github, repo)))();
+    const run = await (completed ?? (() => lastCompletedRun(github, repo, timedOut)))();
     if (run?.conclusion !== 'success') {
       return null;
     }

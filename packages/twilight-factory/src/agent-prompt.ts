@@ -29,12 +29,12 @@ const writeFailedRunLog = async (github: GitHub, repo: string, run: gh.Run, work
 };
 
 // A failed train run, with its failed jobs.
-const failedRunText = async (github: GitHub, repo: string, run: gh.Run, worktree?: string) =>
+const failedRunText = async (github: GitHub, repo: string, run: gh.Run, cwd?: string, worktree?: string) =>
   [
     `${gh.WORKFLOW} run ${run.id} failed at ${run.headSha}: ${run.url}`,
     `Conclusion: ${run.conclusion}`,
     ...(worktree === undefined ? [] : await writeFailedRunLog(github, repo, run, worktree)),
-    ...(await failedJobsSection(github, repo, run.id)),
+    ...(await failedJobsSection(github, repo, run.id, cwd)),
   ].join('\n\n');
 
 // Under merge = "train", the failed train run that names this pull request its culprit (#1856), even once main has moved
@@ -50,7 +50,7 @@ const pullRequestPrompt = async (github: GitHub, repo: string, number: number, c
   const { comments, ...pr } = await gh.pullRequestThread(github, repo, number);
   const worktree = cwd === undefined ? undefined : await agentWorktree(cwd, pr.head);
   const run = await culpritRun(github, repo, number, cwd);
-  const failed = run ? await failedRunText(github, repo, run, worktree) : undefined;
+  const failed = run ? await failedRunText(github, repo, run, cwd, worktree) : undefined;
   return { head: pr.head, prompt: pullRequestAgentPrompt(pr, comments, failed) };
 };
 
