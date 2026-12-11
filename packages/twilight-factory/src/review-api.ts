@@ -110,9 +110,10 @@ const answerLoopWrite = async (reads: LoopReads | undefined, res: ServerResponse
     json(res, 200, await reads.release(url.searchParams.get('sha') ?? ''));
     return true;
   }
-  // POST `/train/start` is the system tab's "Start a train now" (#2732).
+  // POST `/train/start?pulls=<a>,<b>` is the system tab's "Start a train now" (#2732), or its new-train drop (#2872).
   if (top === 'train' && rest.join('/') === 'start' && reads?.startTrain) {
-    json(res, 200, await reads.startTrain());
+    const pulls = (url.searchParams.get('pulls') ?? '').split(',').filter(Boolean).map(Number).filter(Number.isInteger);
+    json(res, 200, await reads.startTrain(pulls));
     return true;
   }
   return false;
@@ -124,6 +125,14 @@ const streamNotices = (notices: NonNullable<LoopReads['notices']>, req: Incoming
   req.on('close', stop);
   res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
   res.write(`retry: ${STREAM_RETRY_MS}\n\n`);
+};
+
+// Server-sent events, each the whole system: every machine with its state and the inputs it decided from (#2533).
+const streamMachines = (machines: NonNullable<LoopReads['machines']>, req: IncomingMessage, res: ServerResponse) => {
+  res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
+  res.flushHeaders();
+  const stop = machines(all => res.write(`data: ${JSON.stringify({ machines: all })}\n\n`));
+  req.on('close', stop);
 };
 
 // How soon a page reconnects once the loop that served it exits.
@@ -170,6 +179,10 @@ export const answerReviewSite = async (reads: LoopReads | undefined, req: Incomi
   const [hash = '', name = ''] = rest;
   if (top === 'notices' && rest.length === 0 && reads?.notices && method === 'GET') {
     streamNotices(reads.notices, req, res);
+    return true;
+  }
+  if (top === 'machines' && rest.length === 0 && reads?.machines && method === 'GET') {
+    streamMachines(reads.machines, req, res);
     return true;
   }
   if (top === 'system' && hash === 'stream' && rest.length === 1 && reads?.system && reads.systemChanges && method === 'GET') {

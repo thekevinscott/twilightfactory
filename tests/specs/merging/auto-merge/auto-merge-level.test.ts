@@ -1,6 +1,5 @@
 /** tf turning on auto-merge for pull requests that were already open when it started (#434). */
-import { expect, vi } from 'vitest';
-import { test } from 'curtaincall/vitest';
+import { expect, test, vi } from 'vitest';
 
 const isMutation =
   (name: string) =>
@@ -15,9 +14,9 @@ const idOf = (request: { body?: unknown }) => JSON.parse(request.body as string)
  * the mutation, and #36 is marked ready before it gets it, since no pull request waits on Kevin (#1233). #34 never gets it,
  * across several refreshes.
  */
-test('It turns on auto-merge for an open pull request that was opened before tf started', async ({ terminal }) => {
+test('It turns on auto-merge for an open pull request that was opened before tf started', async () => {
   const requests = await proxyRequests();
-  await startTf(terminal, { fixture: 'auto-merge/before-start', log: requests.log, env: { GH_TOKEN: 'gho_auto_merge_level', TF_WATCH_MS: '200' } });
+  runTf({ fixture: 'auto-merge/before-start', log: requests.log, env: { GH_TOKEN: 'gho_auto_merge_level', TF_WATCH_MS: '200' } });
   const mutation = await requests.next(isEnable);
   expect(JSON.parse(mutation.body as string).variables).toEqual({ pullRequestId: 'PR_node35', mergeMethod: 'MERGE' });
   const isList = ({ method, url }: { method: string; url: string }) => method === 'GET' && url.includes('/pulls?') && url.includes('state=open');
