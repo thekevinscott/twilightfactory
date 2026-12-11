@@ -1,0 +1,14 @@
+target = "file"
+commit = "dbd10e8ee"
+file = "packages/twilight-factory/src/train.ts"
+line = 83
+column = 1
+level = 2
+comment = """
+Changed: Each train batch now gets a new pull request, but its branch is still named `train`.
+Why: The issue asks for a fresh branch and pull request per batch (#3510); splits take their names from the pull request, so a fresh pull request is enough for them to name their batch.
+Risk: The issue's title asks for a fresh branch too. Renaming would touch the CI workflow's branch filter, the run watcher, the system tab and many train specs, all of which know the regular train by the name `train`.
+Check: That splits on the system tab now name the batch that failed, and whether you still want the branch renamed.
+"""
+source = "issue #3510"
+created = 2026-12-11T19:47:57Z
