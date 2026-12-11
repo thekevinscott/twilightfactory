@@ -71,8 +71,8 @@ const stepDoing = (step: string, progress: gh.TestsProgress | undefined) => {
   if (step === 'Specs') {
     return progress ? `running specs, ${progress.done} of ${progress.total}` : 'running specs';
   }
-  if (step === 'Timing budgets') {
-    return 'running timing budgets';
+  if (step === 'Timing budgets' || step === 'Spec prose') {
+    return `running ${step.toLowerCase()}`;
   }
   return step.startsWith('Post ') || step === 'Complete job' ? 'finishing' : 'setting up';
 };
