@@ -32,8 +32,8 @@ const SPENT = ['input', 'output', 'cacheRead', 'cacheWrite'];
 const SPENT_HEADERS = ['input', 'output', 'cache read', 'cache write'];
 
 // The tokens tf's agents spent this week, per day and per issue or pull request, as `tf throughput` prints them (#3213).
-const spentTable = (rows, key, label) => {
-  const header = [label, ...SPENT_HEADERS].map(th).join('');
+const spentTable = (rows, key, heading) => {
+  const header = [heading, ...SPENT_HEADERS].map(th).join('');
   const row = entry => {
     const cells = SPENT.map(kind => `<td data-kind="${kind}">${escapeHtml(String(entry[kind]))}</td>`).join('');
     return `<tr data-${key}="${escapeHtml(entry[key])}"><td>${escapeHtml(entry[key])}</td>${cells}</tr>`;
@@ -123,23 +123,49 @@ const label = (name, zoom, totals, starts) => {
   return `${name} per ${zoom}: ${points.length > 0 ? points.join(', ') : 'none'}`;
 };
 
+// The queue at each bucket's end, or now in the last, with the pull requests opened and landed in it (#3245).
+const queueSeries = (pulls, starts, now) => {
+  const ends = starts.map((_, index) => starts[index + 1] ?? now);
+  const times = (pulls ?? []).map(({ openedAt, closedAt, mergedAt }) => ({
+    opened: Date.parse(openedAt),
+    closed: closedAt === null ? Number.POSITIVE_INFINITY : Date.parse(closedAt),
+    landed: mergedAt === null ? null : Date.parse(mergedAt),
+  }));
+  const within = (at, index) => at !== null && at >= starts[index] && at < ends[index];
+  return {
+    open: ends.map(end => times.filter(({ opened, closed }) => opened <= end && closed > end).length),
+    opened: starts.map((_, index) => times.filter(({ opened }) => within(opened, index)).length),
+    landed: starts.map((_, index) => times.filter(({ landed }) => within(landed, index)).length),
+  };
+};
+
+const QUEUE = ['open', 'opened', 'landed'];
+
+const queueLabel = (zoom, queue, starts) => {
+  const counts = index => QUEUE.map(kind => [kind, queue[kind][index]].join(' ')).join(' ');
+  const points = starts.flatMap((start, index) => (QUEUE.every(kind => queue[kind][index] === 0) ? [] : [`${localTime(start)} ${counts(index)}`]));
+  return `queue per ${zoom}: ${points.length > 0 ? points.join('; ') : 'none'}`;
+};
+
 const series = (events, zoom, now) => {
   const starts = buckets(zoom, now);
   return { starts, metrics: METRICS.map(([name, value]) => ({ name, totals: sums(value, events ?? [], starts) })) };
 };
 
-const charts = (events, zoom, now) => {
+const charts = (events, pulls, zoom, now) => {
   const { starts, metrics } = series(events, zoom, now);
+  const queue = queueSeries(pulls, starts, now);
   const buttons = ORDER.map(name => `<button type="button" data-zoom="${name}"${name === zoom ? ' aria-pressed="true"' : ''}>${name}</button>`).join('');
   const figure = ({ name, totals }) =>
     `<figure data-metric="${name}"><figcaption>${name}</figcaption><div class="plot"><canvas role="img" aria-label="${escapeHtml(label(name, zoom, totals, starts))}"></canvas></div></figure>`;
-  return `<div class="zoom">${buttons}</div>${metrics.map(figure).join('')}`;
+  const queueFigure = `<figure data-metric="queue"><figcaption>open pull requests, opened and landed</figcaption><div class="plot"><canvas role="img" aria-label="${escapeHtml(queueLabel(zoom, queue, starts))}"></canvas></div></figure>`;
+  return `<div class="zoom">${buttons}</div>${queueFigure}${metrics.map(figure).join('')}`;
 };
 
 const onScreen = [];
 
 // Draws each metric's bars in `view`, replacing the ones drawn before.
-const drawCharts = async (view, events, zoom, now) => {
+const drawCharts = async (view, { events, queue: pulls }, zoom, now) => {
   const Chart = await chartJs();
   for (const chart of onScreen.splice(0)) {
     chart.destroy();
@@ -149,6 +175,33 @@ const drawCharts = async (view, events, zoom, now) => {
   const muted = style.getPropertyValue('--muted') || 'gray';
   const rule = style.getPropertyValue('--rule') || 'gray';
   const axis = { ticks: { color: muted }, grid: { color: rule } };
+  const scales = { x: { ...axis, ticks: { ...axis.ticks, autoSkip: true, maxRotation: 0 } }, y: { ...axis, beginAtZero: true } };
+  const tooltip = { callbacks: { title: ([item]) => localTime(starts[item.dataIndex]) } };
+  const queueCanvas = view.querySelector('figure[data-metric="queue"] canvas');
+  if (queueCanvas) {
+    const queue = queueSeries(pulls, starts, now);
+    const ink = style.getPropertyValue('--ink') || 'black';
+    const landed = style.getPropertyValue('--claude') || ink;
+    onScreen.push(
+      new Chart(queueCanvas, {
+        type: 'bar',
+        data: {
+          labels: starts.map(TICKS[zoom]),
+          datasets: [
+            { type: 'line', label: 'open', data: queue.open, borderColor: ink, backgroundColor: ink, pointRadius: 0, stepped: 'after' },
+            { label: 'opened', data: queue.opened, backgroundColor: muted },
+            { label: 'landed', data: queue.landed, backgroundColor: landed },
+          ],
+        },
+        options: {
+          animation: false,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: true, labels: { color: muted } }, tooltip },
+          scales,
+        },
+      }),
+    );
+  }
   for (const { name, totals } of metrics) {
     const canvas = view.querySelector(`figure[data-metric="${name}"] canvas`);
     if (canvas) {
@@ -162,8 +215,8 @@ const drawCharts = async (view, events, zoom, now) => {
           options: {
             animation: false,
             maintainAspectRatio: false,
-            plugins: { legend: { display: false }, tooltip: { callbacks: { title: ([item]) => localTime(starts[item.dataIndex]) } } },
-            scales: { x: { ...axis, ticks: { ...axis.ticks, autoSkip: true, maxRotation: 0 } }, y: { ...axis, beginAtZero: true } },
+            plugins: { legend: { display: false }, tooltip },
+            scales,
           },
         }),
       );
@@ -171,12 +224,12 @@ const drawCharts = async (view, events, zoom, now) => {
   }
 };
 
-export const analyticsView = ({ throughput, events, tokens }, zoom = 'hour', now = Date.now()) =>
-  `<section class="card"><h2>throughput</h2>${charts(events, zoom, now)}${throughputTable(throughput)}</section>${tokensCard(tokens)}`;
+export const analyticsView = ({ throughput, events, queue, tokens }, zoom = 'hour', now = Date.now()) =>
+  `<section class="card"><h2>throughput</h2>${charts(events, queue, zoom, now)}${throughputTable(throughput)}</section>${tokensCard(tokens)}`;
 
 // The cards' shape until the first read answers, which can take many seconds, so the tab never reads as broken (#3326).
 const bone = kind => `<div class="bone ${kind}"></div>`;
-const SKELETON = `<div class="skeleton" aria-busy="true" aria-label="loading"><section class="card"><h2>throughput</h2>${bone('zoom')}${METRICS.map(() => bone('chart')).join('')}${bone('table')}</section><section class="card"><h2>tokens</h2>${bone('table')}</section></div>`;
+const SKELETON = `<div class="skeleton" aria-busy="true" aria-label="loading"><section class="card"><h2>throughput</h2>${bone('zoom')}${['queue', ...METRICS].map(() => bone('chart')).join('')}${bone('table')}</section><section class="card"><h2>tokens</h2>${bone('table')}</section></div>`;
 
 // The numbers move only when something merges, so a slow poll is enough; a zoom redraws from the last read.
 export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
@@ -188,7 +241,7 @@ export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
       view.innerHTML = html;
       drawn = html;
       if (body) {
-        drawCharts(view, body.events, zoom, now).catch(() => undefined);
+        drawCharts(view, body, zoom, now).catch(() => undefined);
       }
     }
   };
