@@ -1,0 +1,14 @@
+target = "file"
+commit = "1241677c"
+file = "packages/gh/src/runs-watcher.ts"
+line = 131
+column = 1
+level = 3
+comment = """
+Changed: A waiting `tf test` now hears its run end from the repository's 100 newest runs, read once a minute, instead of from pr-tests.yml's own runs list read every 5 seconds.
+Why: Eighteen waiting `tf test`s helped run the shared token dry (#2932); waiting now adds no reads of its own, and each finished run's jobs and logs are read once instead of twice.
+Risk: A run must still be among the 100 newest when it ends. The busiest hour that night had 139 runs, so a test run longer than about 40 minutes could drop out and its `tf test` would wait out its 30 minutes. A run's end is also heard up to a minute later than before.
+Check: That `tf test` still reports runs on a busy night.
+"""
+source = "issue #2932"
+created = 2026-12-11T03:01:05Z

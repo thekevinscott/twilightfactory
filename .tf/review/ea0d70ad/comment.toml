@@ -1,0 +1,14 @@
+target = "file"
+commit = "fadc6a9f"
+file = "packages/twilight-factory/review-site/review-page.js"
+line = 82
+column = 1
+level = 3
+comment = """
+Changed: The review site no longer redraws a card when its diff or pull request arrives and the card would look the same.
+Why: The redraw swapped the card out from under the review-card prose spec, which then read a detached body and failed the train for pr #2572.
+Risk: Anything that relied on a redraw to reset a card's page state, such as typed text or an opened section, now keeps it when the card's HTML is unchanged.
+Check: That a review card still updates after marking it and after its diff loads.
+"""
+source = "pr #2572"
+created = 2026-12-11T02:57:02Z

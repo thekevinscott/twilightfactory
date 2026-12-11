@@ -6,7 +6,7 @@ const GROW_MS = 600;
 const LAND_MS = 1200;
 const SPLIT_MS = 900;
 const EASE = 'cubic-bezier(0.45, 0, 0.25, 1)';
-const CELLS = 'ul li.cell';
+const CELLS = 'ul li.cell[data-pull]';
 const LANES = '.trains > section.lane';
 
 export const still = () => globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches;

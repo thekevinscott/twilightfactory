@@ -12,6 +12,7 @@ import { git, hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train
 import { type Day, throughput } from './throughput.js';
 import { regularTrainPulls } from './train-suspects.js';
 import { trainAsked } from './train-ask.js';
+import { agentWork, queueReason, unpaired, WAITING } from './system-queue.js';
 
 // The review site's system tab (#1926): each open train pull request as a lane of its riders, and every other open
 // pull request apart with why. Read with the loop's held client and git's refs as the train tick last fetched them.
@@ -34,6 +35,13 @@ export interface SystemCell {
 export interface SystemDeparture {
   ends: string;
   totalMs: number;
+}
+
+// An issue tf's agent works on with no pull request yet (#2568).
+export interface SystemIssue {
+  number: number;
+  title: string;
+  url: string;
 }
 
 export interface SystemLane {
@@ -129,8 +137,6 @@ const runActivity = (found: gh.Run | null, run: keyof typeof STATES, trainRun: (
   return run === 'running' ? { ...doing(found, trainRun(found.id)), ...failures(trainRun(found.id)) } : { runUrl: found.url };
 };
 
-const WAITING = 'waiting for the next train';
-
 // While the train tests, the next one leaves once a pull request waiting for it has waited NEXT_AFTER_MS since its
 // head was committed, as the train machine counts it (#2217, #2618).
 const departure = async (cwd: string, heads: string[]): Promise<SystemDeparture | undefined> => {
@@ -138,6 +144,11 @@ const departure = async (cwd: string, heads: string[]): Promise<SystemDeparture 
   const first = Math.min(...committed.filter(Number.isFinite));
   return Number.isFinite(first) ? { ends: new Date(first * 1000 + NEXT_AFTER_MS).toISOString(), totalMs: NEXT_AFTER_MS } : undefined;
 };
+
+// A split whose pull requests have all moved on is about to close (#2867).
+const closingSplit = (open: gh.OpenPull, members: number[]) => members.length === 0 && open.head !== TRAIN_BRANCH;
+
+const breaksOf = (cwd: string, finished: gh.FinishedTrainRun[] | undefined) => (finished ? trainBreaks(cwd, finished).catch(() => undefined) : undefined);
 
 // The regular train first, then the others by pull request.
 const laneOrder = ({ head, number }: gh.OpenPull) => (head === TRAIN_BRANCH ? -1 : number);
@@ -153,20 +164,21 @@ export const systemView = async (
 ): Promise<{
   lanes: SystemLane[];
   apart: SystemCell[];
+  working: SystemIssue[];
   nextTrain: SystemNextTrain;
   main?: SystemMain;
   throughput?: Day[];
   breaks?: TrainBreaks;
 }> => {
   const health = mainState(github, repo, main);
+  const issues = agentWork(cwd, held, repo);
   // What `tf throughput` prints for its default week, read the same way (#2826).
   const perDay = throughput(cwd, new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10)).then(
     ({ days }) => days,
     () => undefined,
   );
   // Before gh's watch has read the runs, the first ask starts it, and main's card goes without the counts.
-  const finished = finishedTrainRuns();
-  const breaks = finished ? trainBreaks(cwd, finished).catch(() => undefined) : undefined;
+  const breaks = breaksOf(cwd, finishedTrainRuns());
   const listed = await gh.openPulls(github, repo);
   // In GitHub's order, as tf's state read asks, so the held client answers it.
   const details = new Map(
@@ -201,6 +213,9 @@ export const systemView = async (
   for (const open of trains) {
     const ref = `refs/remotes/origin/${open.head}`;
     const members = (await hasRef(cwd, ref)) ? await membersOf(cwd, ref, feeders) : [];
+    if (closingSplit(open, members)) {
+      continue;
+    }
     // Comments only as the train tick last read them, so a poll sends none (#2634).
     const answers = (_: GitHub, at: string, number: number) => comments(held, at, number).catch(() => []);
     const { input, run: found } = await fixTrainInput(cwd, github, repo, ref, members, open.headSha, undefined, false, answers).catch(() => ({
@@ -230,24 +245,7 @@ export const systemView = async (
       feeders.map(({ number, headSha }) => ({ number, head: headSha })),
     ).catch(() => feeders.map(({ number }) => number)),
   );
-  const reason = (pull: gh.OpenPull) => {
-    if (pull.draft) {
-      return 'a draft';
-    }
-    if (pull.base !== 'main') {
-      return `into ${pull.base}`;
-    }
-    if (details.get(pull.number)?.conflicted) {
-      return 'conflicts with main';
-    }
-    if (leftOut.has(pull.headSha)) {
-      return 'left out of the last build';
-    }
-    if (!regular.has(pull.number)) {
-      return 'held off the train';
-    }
-    return WAITING;
-  };
+  const reason = (pull: gh.OpenPull) => queueReason(pull, details.get(pull.number)?.conflicted === true, leftOut, regular);
   const queued = pulls.filter(pull => !(isTrain(pull) || riding.has(pull.number))).map(pull => ({ pull, reason: reason(pull) }));
   const testing = lanes.some(({ branch, state }) => branch === TRAIN_BRANCH && (state === STATES.running || state === STATES.none));
   const departs = testing
@@ -257,10 +255,14 @@ export const systemView = async (
       )
     : undefined;
   const apart = queued.map(({ pull, reason: why }) => cell(pull, { reason: why, ...(departs && why === WAITING ? { departs } : {}) }));
+  // An issue's agent works while tf's worktree issue-<N> exists; once a pull request names the issue, its circle shows it.
+  const paired = new Set(pulls.flatMap(pull => issueOf(pull).issue?.number ?? []));
+  const working = unpaired(await issues, paired);
   const [shown, week, broke] = await Promise.all([health, perDay, breaks]);
   return {
     lanes,
     apart,
+    working,
     nextTrain: { asked: await trainAsked(cwd), runnersFull },
     ...(shown ? { main: shown } : {}),
     ...(week ? { throughput: week } : {}),
