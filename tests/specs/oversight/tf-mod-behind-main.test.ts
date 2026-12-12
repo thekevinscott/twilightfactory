@@ -1,8 +1,5 @@
 /** The status row warns when main lags origin/main, which means tf's pulls are failing (#706). */
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -12,7 +9,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
 
 // origin/main is `ahead` commits past main, the last made `minutes` ago. The repo tracks no branch, so tf can't pull.
 const behindRepo = (ahead: number, minutes: number) => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'tf-mod-behind-'));
+  const dir = gitRepo();
   const date = new Date(Date.now() - minutes * 60_000).toISOString();
   const git = (...args: string[]) =>
     execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], {
@@ -20,10 +17,6 @@ const behindRepo = (ahead: number, minutes: number) => {
       encoding: 'utf8',
       env: { ...process.env, GIT_COMMITTER_DATE: date },
     }).trim();
-  git('init', '-q', '-b', 'main');
-  git('config', 'protocol.https.allow', 'never');
-  git('remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');
-  git('commit', '-q', '--allow-empty', '-m', 'init');
   const main = git('rev-parse', 'HEAD');
   for (let i = 0; i < ahead; i += 1) {
     git('commit', '-q', '--allow-empty', '-m', `merged ${i}`);

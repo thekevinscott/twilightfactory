@@ -1,17 +1,10 @@
 /** The retired `[agents]` config table (#810). */
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'curtaincall/vitest';
 
-const git = (cwd: string, ...args: string[]) =>
-  execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
-
 const repoWith = (config: string) => {
-  const repo = mkdtempSync(path.join(tmpdir(), 'tf-config-repo-'));
-  git(repo, 'init', '-q', '-b', 'main');
-  git(repo, 'remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');
+  const repo = gitRepo();
   writeFileSync(path.join(repo, '.twilightfactory.toml'), config);
   mkdirSync(path.join(repo, 'src'));
   return path.join(repo, 'src');

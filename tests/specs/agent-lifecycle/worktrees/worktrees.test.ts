@@ -7,13 +7,26 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
+import { copiedRepos } from '../../../fixture-copy.ts';
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
-// A repo whose origin/main already holds each branch's commit, as after a fetch of the merged PR.
-const repoWith = (...branches: string[]) => {
-  const repo = mkdtempSync(path.join(tmpdir(), 'tf-worktrees-'));
+// A repo whose origin/main already holds each branch's commit, as after a fetch of the merged PR. An empty bare repo
+// sits beside it for `upstreamAhead`.
+const repoWith = (...branches: string[]) =>
+  path.join(
+    copiedRepos(`worktrees.test:${branches.join(',')}`, 'tf-worktrees-', () => buildRepoWith(branches)),
+    'repo',
+  );
+
+const buildRepoWith = (branches: string[]) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'tf-worktrees-template-'));
+  const repo = path.join(root, 'repo');
+  const bare = path.join(root, 'upstream.git');
+  mkdirSync(repo);
+  mkdirSync(bare);
+  git(bare, 'init', '-q', '--bare', '-b', 'main');
   git(repo, 'init', '-q', '-b', 'main');
   git(repo, 'commit', '-q', '--allow-empty', '-m', 'init');
   git(repo, 'remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');
@@ -23,24 +36,21 @@ const repoWith = (...branches: string[]) => {
     git(path.join(repo, '.worktrees', branch), 'commit', '-q', '--allow-empty', '-m', branch);
     git(repo, 'update-ref', 'refs/remotes/origin/main', branch);
   }
-  return repo;
+  return root;
 };
 
 const hasBranch = (repo: string, branch: string) => git(repo, 'branch', '--list', branch) !== '';
 
-// Points main's upstream at a local bare repo one commit ahead, so `git pull` works without a network.
+// Points main's upstream at the bare repo beside it, one commit ahead, so `git pull` works without a network.
 const upstreamAhead = (repo: string) => {
-  const bare = mkdtempSync(path.join(tmpdir(), 'tf-upstream-'));
-  git(bare, 'init', '-q', '--bare', '-b', 'main');
+  const bare = path.join(repo, '..', 'upstream.git');
   git(repo, 'push', '-q', bare, 'main');
-  const clone = mkdtempSync(path.join(tmpdir(), 'tf-clone-'));
-  git(clone, 'clone', '-q', bare, '.');
-  git(clone, 'commit', '-q', '--allow-empty', '-m', 'merged upstream');
-  git(clone, 'push', '-q', 'origin', 'main');
+  const ahead = git(bare, 'commit-tree', 'main^{tree}', '-p', 'main', '-m', 'merged upstream');
+  git(bare, 'update-ref', 'refs/heads/main', ahead);
   git(repo, 'remote', 'add', 'upstream', bare);
   git(repo, 'config', 'branch.main.remote', 'upstream');
   git(repo, 'config', 'branch.main.merge', 'refs/heads/main');
-  return git(clone, 'rev-parse', '--short', 'HEAD');
+  return git(bare, 'rev-parse', '--short', ahead);
 };
 
 // A worktree that changed within TF_HUNG_MS may have a Claude Code subagent at work in it (#687); these worktrees are all fresh.

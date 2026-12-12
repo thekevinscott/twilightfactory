@@ -2,20 +2,13 @@
  * Reading `.twilightfactory.toml`, found at the repo root even when tf starts in a subdirectory, and how its problems show in the
  * status row.
  */
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test, type TerminalFactory } from 'curtaincall/vitest';
 
-const git = (cwd: string, ...args: string[]) =>
-  execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
-
 // tf starts in a subdirectory, so the file is found at the repo root, not the cwd.
 const repoWith = (config?: string) => {
-  const repo = mkdtempSync(path.join(tmpdir(), 'tf-config-repo-'));
-  git(repo, 'init', '-q', '-b', 'main');
-  git(repo, 'remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');
+  const repo = gitRepo();
   if (config !== undefined) {
     writeFileSync(path.join(repo, '.twilightfactory.toml'), config);
   }
