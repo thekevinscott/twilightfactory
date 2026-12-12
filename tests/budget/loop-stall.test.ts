@@ -5,11 +5,10 @@
  * costs more the bigger the loop grows, and the loop started git once per closed pull request on every tick. Kevin wants
  * tf "blazing fast", with most of it answering "in under .1s" (#3679).
  */
-import { execFile, execFileSync, spawn } from 'node:child_process';
+import { type ChildProcess, execFile, execFileSync, spawn } from 'node:child_process';
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { expect, onTestFinished, test } from 'vitest';
@@ -19,8 +18,6 @@ import { pullRequestRecords, RECORDS_OPERATION } from '../pull-request-records.j
 const CLOSED_PULLS = 300;
 const REFRESH_MS = 1000;
 const MEASURED_MS = 5000;
-// Past start-up and the first reads of the pull request list.
-const WARM_UP_MS = 3 * REFRESH_MS;
 // An idle loop reads a few refs a tick, not one per pull request that ever closed. Set without a CI number; ratchet it
 // from the count the CI log keeps.
 const GIT_PER_SECOND = 20;
@@ -57,6 +54,20 @@ const countingGit = () => {
   return { bin: path.join(dir, 'bin'), starts: () => readFileSync(log, 'utf8').split('\n').filter(Boolean) };
 };
 
+// Under `--ticks` the loop prints a `settled:` line once it goes quiet: every watch has answered its first poll and no
+// machine runs (#3681). The window starts there rather than after a set warm-up (#3742).
+const settled = (loop: ChildProcess) =>
+  new Promise<void>((resolve, reject) => {
+    let output = '';
+    loop.stdout?.on('data', (chunk: Buffer) => {
+      output += chunk.toString();
+      if (/^settled: \d+ state reads$/m.test(output)) {
+        resolve();
+      }
+    });
+    loop.once('exit', code => reject(new Error(`tf's loop exited with ${code} before it settled`)));
+  });
+
 const tf = async (cwd: string, env: NodeJS.ProcessEnv, args: string[]) => {
   const started = performance.now();
   await promisify(execFile)(cli[0], [...cli.slice(1), ...args], { cwd, env, encoding: 'utf8' });
@@ -77,7 +88,12 @@ test(`tf's idle loop starts at most ${GIT_PER_SECOND} git processes a second and
     TF_POLL_MS: String(REFRESH_MS),
     XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
   };
-  const loop = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...env, PATH: `${git.bin}:${process.env.PATH}` }, stdio: 'ignore' });
+  const loop = spawn(cli[0], [...cli.slice(1), 'run', '--ticks'], {
+    cwd,
+    env: { ...env, PATH: `${git.bin}:${process.env.PATH}` },
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
+  const quiet = settled(loop);
   onTestFinished(() => {
     loop.kill('SIGKILL');
   });
@@ -88,7 +104,7 @@ test(`tf's idle loop starts at most ${GIT_PER_SECOND} git processes a second and
       () => false,
     );
   }
-  await sleep(WARM_UP_MS);
+  await quiet;
   const before = git.starts().length;
   const started = performance.now();
   const answers: number[] = [];
