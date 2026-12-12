@@ -10,15 +10,23 @@ const readRepo = async (cwd: string): Promise<string> => {
   return match.groups.name;
 };
 
-const repos = new Map<string, Promise<string>>();
+const readToplevel = async (cwd: string): Promise<string> => (await promisify(execFile)('git', ['rev-parse', '--show-toplevel'], { cwd })).stdout.trim();
 
 // One git call per directory. A failure is not kept, so the next call tries again.
-export const githubRepo = (cwd: string): Promise<string> => {
-  let repo = repos.get(cwd);
-  if (!repo) {
-    repo = readRepo(cwd);
-    repos.set(cwd, repo);
-    repo.catch(() => repos.delete(cwd));
-  }
-  return repo;
+const perDirectory = (read: (cwd: string) => Promise<string>) => {
+  const known = new Map<string, Promise<string>>();
+  return (cwd: string): Promise<string> => {
+    let value = known.get(cwd);
+    if (!value) {
+      value = read(cwd);
+      known.set(cwd, value);
+      value.catch(() => known.delete(cwd));
+    }
+    return value;
+  };
 };
+
+export const githubRepo = perDirectory(readRepo);
+
+// A command's answer must not wait on git, and a directory's checkout never moves (#3679).
+export const gitToplevel = perDirectory(readToplevel);

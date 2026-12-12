@@ -1,0 +1,14 @@
+target = "file"
+commit = "1b54f09b4"
+file = "packages/twilight-factory/src/github-repo.ts"
+line = 32
+column = 1
+level = 3
+comment = """
+Changed: The loop now asks git for each checkout's root folder once and remembers it, instead of asking on every config read and worktree listing.
+Why: Each git call sat in front of a command's answer (#3679).
+Risk: This is in-memory state, though it is only a cache of something that never changes for a folder. If a checkout were moved while tf runs, tf would keep using the old path until it restarts.
+Check: Nothing, for the record.
+"""
+source = "issue #3679"
+created = 2026-12-12T06:30:00Z
