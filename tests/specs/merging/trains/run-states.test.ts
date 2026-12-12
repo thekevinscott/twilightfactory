@@ -5,7 +5,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { describe, expect, test, vi } from 'vitest';
-import { branch, closedPulls, contains, env, fixture, git, opened, otherTrains, pushed, repo, TRAIN_PR, trainRepo } from './train-harness.ts';
+import { branch, closedPulls, contains, env, fixture, git, opened, otherTrains, pushed, TRAIN_PR, trainRepo } from './train-harness.ts';
 
 // A train pushed as tf builds one, but dated long ago, so tf's own rebuild on the same main can never share its sha.
 const oldTrain = (cwd: string, main: string, heads: Map<number, string>, name = 'train') => {
@@ -36,17 +36,14 @@ const longWaiting = (pulls: number[]) => {
   }
 };
 
-// Each train tick reads main's rulesets once, so their count in the log counts ticks.
-const rulesetReads = (log: string) =>
-  requestLog(log).filter(({ method, url }) => method === 'GET' && new URL(url).pathname === `/repos/${repo}/rulesets`).length;
-
-// Resolves once tf has run `count` more train ticks, so a spec can tell that something did not happen.
-const ticks = async (log: string, count = 4) => {
-  const start = rulesetReads(log);
+// Resolves once tf has run `count` more train ticks, from the loop's own tick lines, so a spec can tell that something
+// did not happen. Ticks read main's rulesets from tf's copy, so a ruleset read no longer counts them (#3398).
+const ticks = async (loop: ReturnType<typeof runTf>, count = 4) => {
+  const start = loop.ticks();
   await vi.waitFor(
     () => {
-      if (rulesetReads(log) < start + count) {
-        throw new Error(`only ${rulesetReads(log) - start} train ticks since the wait began`);
+      if (loop.ticks() < start + count) {
+        throw new Error(`only ${loop.ticks() - start} train ticks since the wait began`);
       }
     },
     { timeout: 15_000, interval: 100 },
@@ -68,7 +65,7 @@ describe('A train whose run was cancelled', () => {
     const train = oldTrain(cwd, main, heads);
     const requests = await proxyRequests();
     const runs = { [train]: { status: 'completed' as const, conclusion: 'cancelled' as const } };
-    runTf({ fixture: fixture(heads, { train, runs }), log: requests.log, cwd, env });
+    const loop = runTf({ fixture: fixture(heads, { train, runs }), log: requests.log, cwd, env });
 
     const rebuilt = await pushed(origin, 'train', head => head !== train);
     expect([contains(origin, main, rebuilt), contains(origin, heads.get(12) ?? '', rebuilt), contains(origin, heads.get(15) ?? '', rebuilt)]).toEqual([
@@ -76,7 +73,7 @@ describe('A train whose run was cancelled', () => {
       true,
       true,
     ]);
-    await ticks(requests.log);
+    await ticks(loop);
     expect(otherTrains(origin)).toEqual([]);
     expect(opened(requests.log)).toEqual([]);
   }, 45_000);
@@ -90,11 +87,11 @@ describe('A train whose run was cancelled', () => {
     const train = oldTrain(cwd, main, heads);
     const requests = await proxyRequests();
     const runs = { [train]: { status: 'completed' as const, conclusion: 'cancelled' as const } };
-    runTf({ fixture: fixture(heads, { train, runs }), log: requests.log, cwd, env });
+    const loop = runTf({ fixture: fixture(heads, { train, runs }), log: requests.log, cwd, env });
 
     const rebuilt = await pushed(origin, 'train', head => head !== train);
     expect(contains(origin, heads.get(12) ?? '', rebuilt)).toBe(true);
-    await ticks(requests.log);
+    await ticks(loop);
     expect(otherTrains(origin)).toEqual([]);
     expect(opened(requests.log)).toEqual([]);
   }, 45_000);
@@ -111,7 +108,7 @@ describe('A train whose run was cancelled', () => {
       fixTrains: [{ number: 42, branch: 'split-40-b', sha: fixTrain }],
       runs: { [fixTrain]: { status: 'completed' as const, conclusion: 'cancelled' as const, branch: 'split-40-b' } },
     };
-    runTf({ fixture: fixture(heads, options), log: requests.log, cwd, env });
+    const loop = runTf({ fixture: fixture(heads, options), log: requests.log, cwd, env });
 
     const rebuilt = await pushed(origin, 'split-40-b', head => head !== fixTrain);
     expect([contains(origin, main, rebuilt), contains(origin, heads.get(12) ?? '', rebuilt), contains(origin, heads.get(15) ?? '', rebuilt)]).toEqual([
@@ -119,7 +116,7 @@ describe('A train whose run was cancelled', () => {
       true,
       true,
     ]);
-    await ticks(requests.log);
+    await ticks(loop);
     expect(otherTrains(origin)).toEqual(['split-40-b']);
     expect(opened(requests.log)).toEqual([]);
   }, 45_000);
@@ -147,9 +144,9 @@ describe('A train run waiting for a runner', () => {
       fixTrains: [{ number: 42, branch: 'train-2', sha: fixTrain }],
       runs: { [fixTrain]: { status: 'queued' as const, branch: 'train-2' } },
     };
-    runTf({ fixture: fixture(heads, options), log: requests.log, cwd, env });
+    const loop = runTf({ fixture: fixture(heads, options), log: requests.log, cwd, env });
 
-    await ticks(requests.log);
+    await ticks(loop);
     expect(otherTrains(origin)).toEqual(['train-2']);
     expect(branch(origin, 'train-2')).toBe(fixTrain);
     expect(branch(origin, 'train')).toBe(train);
@@ -168,9 +165,9 @@ describe('A train run waiting for a runner', () => {
       fixTrains: [{ number: 42, branch: 'train-2', sha: fixTrain }],
       runs: { [fixTrain]: { status: 'queued' as const, branch: 'train-2' } },
     };
-    runTf({ fixture: fixture(heads, options), log: requests.log, cwd, env });
+    const loop = runTf({ fixture: fixture(heads, options), log: requests.log, cwd, env });
 
-    await ticks(requests.log);
+    await ticks(loop);
     expect(branch(origin, 'train')).toBe('');
     expect(opened(requests.log)).toEqual([]);
   }, 45_000);
@@ -184,9 +181,9 @@ describe('A train run waiting for a runner', () => {
     const train = oldTrain(cwd, main, new Map([[12, heads.get(12) ?? '']]));
     const requests = await proxyRequests();
     const runs = { [train]: { status: 'queued' as const } };
-    runTf({ fixture: fixture(heads, { train, runs }), log: requests.log, cwd, env });
+    const loop = runTf({ fixture: fixture(heads, { train, runs }), log: requests.log, cwd, env });
 
-    await ticks(requests.log);
+    await ticks(loop);
     expect(otherTrains(origin)).toEqual([]);
     expect(branch(origin, 'train')).toBe(train);
     expect(opened(requests.log)).toEqual([]);
@@ -221,11 +218,11 @@ describe('An empty train', () => {
     const { cwd, origin, main, heads } = trainRepo([12]);
     const train = oldTrain(cwd, main, heads);
     const requests = await proxyRequests();
-    runTf({ fixture: fixture(heads, { train, failed: '2099-01-01T01:00:00Z', closed: [12] }), log: requests.log, cwd, env });
+    const loop = runTf({ fixture: fixture(heads, { train, failed: '2099-01-01T01:00:00Z', closed: [12] }), log: requests.log, cwd, env });
 
     await vi.waitFor(() => expect(closedPulls(requests.log)).toContain(TRAIN_PR), { timeout: 15_000 });
     expect(await pushed(origin, 'train', head => head === main)).toBe(main);
-    await ticks(requests.log);
+    await ticks(loop);
     expect(opened(requests.log)).toEqual([]);
   }, 45_000);
 
@@ -241,11 +238,11 @@ describe('An empty train', () => {
     const merged = git(cwd, 'rev-parse', 'HEAD');
     const requests = await proxyRequests();
     const runs = { [train]: { status: 'completed' as const, conclusion: 'cancelled' as const } };
-    runTf({ fixture: fixture(heads, { train, runs }), log: requests.log, cwd, env });
+    const loop = runTf({ fixture: fixture(heads, { train, runs }), log: requests.log, cwd, env });
 
     await vi.waitFor(() => expect(closedPulls(requests.log)).toContain(TRAIN_PR), { timeout: 15_000 });
     expect(await pushed(origin, 'train', head => head === merged)).toBe(merged);
-    await ticks(requests.log);
+    await ticks(loop);
     expect(opened(requests.log)).toEqual([]);
   }, 45_000);
 
@@ -253,9 +250,9 @@ describe('An empty train', () => {
   test('It builds and opens no train when no pull request can ride one', async () => {
     const { cwd, origin, heads } = trainRepo([12]);
     const requests = await proxyRequests();
-    runTf({ fixture: fixture(heads, { conflicting: [12] }), log: requests.log, cwd, env });
+    const loop = runTf({ fixture: fixture(heads, { conflicting: [12] }), log: requests.log, cwd, env });
 
-    await ticks(requests.log);
+    await ticks(loop);
     expect(branch(origin, 'train')).toBe('');
     expect(opened(requests.log)).toEqual([]);
   }, 45_000);

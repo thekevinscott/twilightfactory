@@ -6,7 +6,7 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expect as expectTerminal } from 'curtaincall';
 import { createTerminalFactory, type TerminalFactory } from 'curtaincall/vitest';
-import { afterAll, beforeAll, beforeEach, onTestFinished } from 'vitest';
+import { afterAll, beforeAll, beforeEach, onTestFinished, vi } from 'vitest';
 
 // The version is pinned in package.json; the binary comes in the package for this platform.
 const packageJson = createRequire(import.meta.url).resolve('@anthropic-ai/claude-code/package.json');
@@ -240,13 +240,18 @@ export const claudeSession = <Session>(start: (terminal: TerminalFactory) => Pro
   };
 };
 
-const answered = async (ready: () => boolean, tries = 150): Promise<void> => {
-  if (tries === 0 || ready()) {
-    return;
-  }
-  await sleep(100);
-  return answered(ready, tries - 1);
-};
+// Gives up quietly after `tries` polls; the caller says what failed.
+const answered = (ready: () => boolean, tries = 150) =>
+  vi
+    .waitFor(
+      () => {
+        if (!ready()) {
+          throw new Error('not yet');
+        }
+      },
+      { timeout: tries * 100, interval: 100 },
+    )
+    .catch(() => undefined);
 
 interface ReadOnlyOptions {
   mod: string;

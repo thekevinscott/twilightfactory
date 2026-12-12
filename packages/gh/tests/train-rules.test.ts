@@ -75,7 +75,7 @@ const writes = (requests: Request[]) => requests.filter(({ method }) => method !
  */
 test("It updates main's ruleset to require the train check, not up to date, in place of Main is green, and writes no classic protection", async () => {
   const { fetch, requests } = fakeGitHub([mainRuleset]);
-  await gh.setUpTrainRules(gh.client('gho_user', { request: { fetch } }), repo, 'train');
+  await gh.setUpTrainRules(gh.client('gho_user', { request: { fetch } }), repo, 'train', [mainRuleset]);
   const { id: _id, source_type: _type, source: _source, ...ruleset } = mainRuleset;
   expect(writes(requests)).toEqual([
     {
@@ -128,7 +128,7 @@ test('It drops Main is green from a ruleset that already requires the train chec
     ],
   } as typeof mainRuleset;
   const { fetch, requests } = fakeGitHub([inPlace]);
-  await gh.setUpTrainRules(gh.client('gho_user', { request: { fetch } }), repo, 'train');
+  await gh.setUpTrainRules(gh.client('gho_user', { request: { fetch } }), repo, 'train', [inPlace]);
   const put = writes(requests).find(({ method }) => method === 'PUT');
   const body = put?.body as { rules: { type: string; parameters?: { required_status_checks?: unknown } }[] } | undefined;
   expect(body?.rules.find(({ type }) => type === 'required_status_checks')?.parameters?.required_status_checks).toEqual([{ context: 'train' }]);
@@ -137,7 +137,7 @@ test('It drops Main is green from a ruleset that already requires the train chec
 /** A repository with no ruleset on main gets a new one. */
 test('It creates a ruleset for main when none targets it', async () => {
   const { fetch, requests } = fakeGitHub([]);
-  await gh.setUpTrainRules(gh.client('gho_user', { request: { fetch } }), repo, 'train');
+  await gh.setUpTrainRules(gh.client('gho_user', { request: { fetch } }), repo, 'train', []);
   expect(writes(requests)[0]).toEqual({
     method: 'POST',
     url: `${api}/repos/${repo}/rulesets`,
@@ -181,7 +181,7 @@ test('It turns off up-to-date branches on a ruleset that otherwise has the train
     ],
   } as typeof mainRuleset;
   const { fetch, requests } = fakeGitHub([strict]);
-  await gh.setUpTrainRules(gh.client('gho_user', { request: { fetch } }), repo, 'train');
+  await gh.setUpTrainRules(gh.client('gho_user', { request: { fetch } }), repo, 'train', [strict]);
   const put = writes(requests).find(({ method }) => method === 'PUT');
   const body = put?.body as { rules: { type: string; parameters?: { strict_required_status_checks_policy?: boolean } }[] } | undefined;
   expect(body?.rules.find(({ type }) => type === 'required_status_checks')?.parameters?.strict_required_status_checks_policy).toBe(false);

@@ -22,6 +22,7 @@ import type { Host, Reactions } from './core-host.js';
 import { loopClients } from './loop-clients.js';
 import { mainSources } from './main-sources.js';
 import { pullRequestRuns } from './pull-request-runs.js';
+import { stopCopyingRulesets } from './ruleset-files.js';
 import { releaseFiles } from './release-files.js';
 import { whileWatched } from './while-watched.js';
 
@@ -283,6 +284,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           }
           hub.stop();
           stopIssues?.();
+          stopCopyingRulesets(cwd);
         };
         return githubToken(signIn).then(token =>
           pullRequestEvents(

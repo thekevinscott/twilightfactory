@@ -1,0 +1,11 @@
+target = "pr"
+commit = "c07af490d"
+level = 3
+comment = """
+Changed: The agents dropdown spec now prints what the page and its review server saw when the board never draws, instead of only a 15 second timeout.
+Why: It failed on main's run 48930912827 after the shared library race fix (#3647) had landed, and it passes locally, so the cause can't be seen without the next failure's details (#3689).
+Risk: This doesn't fix the flake, so main can fail on it again. Separately, tests/vitest.config.ts sets globalSetup twice, so tests/global-setup.ts never runs and tsc fails on it; both warm-up scripts do the same job, so it looked harmless and was left out of this change.
+Check: The next failure of this spec, for the cause it names, and that the duplicate globalSetup gets its own issue.
+"""
+source = "issue #3689"
+created = 2026-12-12T04:59:02Z

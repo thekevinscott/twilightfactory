@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
-import { claudeSession, startClaude } from '../../claude-code.ts';
+import { claudeSession, clickable, startClaude } from '../../claude-code.ts';
 import { pressUntil } from '../../press-until.ts';
 
 const COLS = 160;
@@ -42,11 +42,6 @@ const until = (check: () => boolean) =>
     },
     { timeout: 15_000 },
   );
-
-const settle = () =>
-  new Promise(resolve => {
-    setTimeout(resolve, 300);
-  });
 
 const withSettings = (settings?: Record<string, unknown>) => {
   const cwd = gitRepo();
@@ -135,7 +130,7 @@ test('With no settings yet, the settings popover shows auto-pickup off, and Ente
     .toEqual({ 'auto-pickup': true });
   await expectTerminal(term.getByText(/auto-pickup +━● on/)).toBeVisible({ timeout: 15_000 });
   await until(ringHolds(term, /on$/));
-  await settle();
+  await clickable(Date.now());
   term.write('\r');
   await expectTerminal(term.getByText(/auto-pickup +◯━ off/)).toBeVisible({ timeout: 15_000 });
   await closeSettings(term);
@@ -167,20 +162,21 @@ test('A value edited in the settings popover is written to state.json', async ({
   const term = start(terminal, cwd, log);
   await openSettings(term);
   await expectTerminal(term.getByText('light')).toBeVisible({ timeout: 15_000 });
+  // Each edit waits for the field to draw it: the value, or its cursor, one reversed cell.
   term.write('\x7f'.repeat('light'.length));
-  await settle();
+  await expectTerminal(term.getByText('light')).notToBeVisible({ timeout: 15_000 });
   term.write('drak');
-  await settle();
+  await expectTerminal(term.getByText('drak')).toBeVisible({ timeout: 15_000 });
   term.write(LEFT);
-  await settle();
+  await until(ringHolds(term, /k$/));
   term.write(LEFT);
-  await settle();
+  await until(ringHolds(term, /a$/));
   term.write('\x7f');
-  await settle();
+  await expectTerminal(term.getByText('dak')).toBeVisible({ timeout: 15_000 });
   term.write(RIGHT);
-  await settle();
+  await until(ringHolds(term, /k$/));
   term.write('r');
-  await settle();
+  await expectTerminal(term.getByText('dark')).toBeVisible({ timeout: 15_000 });
   term.write('\r');
   await expect.poll(() => JSON.parse(readFileSync(path.join(cwd, '.twilightfactory/state.json'), 'utf8')), { timeout: 15_000 }).toEqual({ theme: 'dark' });
 }, 60_000);

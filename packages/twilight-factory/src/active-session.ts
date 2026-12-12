@@ -1,19 +1,21 @@
 import { execFile } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, statSync, watch } from 'node:fs';
-import { createServer, type IncomingMessage, type RequestListener, request, type Server } from 'node:http';
+import type { IncomingMessage, RequestListener, Server } from 'node:http';
 import { connect } from 'node:net';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { paneRead } from './pane-read.js';
-import { githubRepo } from './github-repo.js';
 import { answerWarnings } from './main-label.js';
 import { Missing } from './missing.js';
+import { socketPath, unitName } from './loop-socket.js';
 import { BUILD_MS, latest } from './latest-build.js';
 import { LOOP_HOST, listenPort, portFor } from './loop-port.js';
 import { answerReviewSite } from './review-api.js';
 import { answerSessionChat } from './session-chat.js';
 import type { LoopReads } from './loop-reads.js';
+
+// Not an ESM import, which loads undici and slows the loop's start (#3659).
+const { createServer } = process.getBuiltinModule('node:http');
 
 // One Claude Code session per repository writes: the oldest whose tf-session unit runs. tf's loop answers
 // for it over HTTP on a Unix socket, and derives it from systemd on every call, so a restart changes nothing.
@@ -21,10 +23,6 @@ import type { LoopReads } from './loop-reads.js';
 
 // Calls the mod makes before it changes anything.
 const WRITES = new Set(['agent', 'release', 'dispatch', 'review', 'close', 'claim']);
-
-const unitName = (repo: string) => repo.replaceAll(/[^A-Za-z0-9]+/g, '-');
-
-export const socketPath = (repo: string) => path.join(process.env.XDG_RUNTIME_DIR || tmpdir(), 'twilightfactory', `${unitName(repo)}.sock`);
 
 export const loopUrl = (repo: string) => `http://${LOOP_HOST}:${portFor(socketPath(repo))}/`;
 
@@ -54,6 +52,7 @@ export const activeSession = async (repo: string): Promise<string | undefined> =
 };
 
 export type { LoopReads } from './loop-reads.js';
+export { askLoop, fromLoop, socketPath } from './loop-socket.js';
 
 // A page on another site may not write through the port. The review site's own page may, at any name for the machine (#3228).
 const sameOrigin = (req: IncomingMessage) => {
@@ -353,44 +352,4 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
     return handler(req, res);
   };
   return listenBoth(file, handler, fromPort);
-};
-
-export const askLoop = (repo: string, method: 'GET' | 'POST', pathname: string) =>
-  new Promise<{ status: number; body: Record<string, unknown> }>((resolve, reject) => {
-    const req = request({ socketPath: socketPath(repo), method, path: pathname }, res => {
-      let data = '';
-      res.on('data', (chunk: Buffer) => {
-        data += chunk.toString();
-      });
-      res.on('end', () => resolve({ status: res.statusCode ?? 0, body: JSON.parse(data) }));
-    });
-    req.on('error', reject);
-    req.end();
-  });
-
-const NO_LOOP = "tf's loop did not answer: start it with `tf run`";
-// The loop answers at once from its last read; with none yet it answers once its first read ends or passes its
-// deadline (BUILD_MS). So a loop that is up is waited for, never timed out: a busy one is slow, not missing (#1462).
-const NO_READ = "tf's loop could not read GitHub";
-
-// The loop's answer to a read. It throws when no loop runs, or when the loop's read failed with nothing to answer with.
-export const fromLoop = async (
-  cwd: string,
-  pathname:
-    | `/${'state' | 'status' | 'settings' | 'pane' | 'openings' | 'bug-issues'}`
-    | `/agents${string}`
-    | `/${'state' | 'pane' | 'issue' | 'issues' | 'prompt' | 'settings' | 'failing' | 'flakes'}?${string}`,
-  method: 'GET' | 'POST' = 'GET',
-) => {
-  const answer = await askLoop(await githubRepo(cwd), method, pathname).catch(() => undefined);
-  if (!answer) {
-    throw new Error(NO_LOOP);
-  }
-  if (answer.status === 404 && typeof answer.body.error === 'string') {
-    throw new Missing(answer.body.error);
-  }
-  if (answer.status !== 200) {
-    throw new Error(NO_READ);
-  }
-  return answer.body;
 };

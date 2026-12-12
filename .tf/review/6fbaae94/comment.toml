@@ -1,0 +1,11 @@
+target = "pr"
+commit = "8af80dc9"
+level = 3
+comment = """
+Changed: Nothing yet: bundling tf's dist into one file cut the loop's start from about 157 to 125 ms on this box, but I left it out.
+Why: #3659 names bundling as one way to cut load time.
+Risk: The code version hash, hot reload and the subagent files all read dist as separate files, so a bundle would break them unless each is reworked. The loop's start stays about 30 ms slower than it could be.
+Check: Whether that 20% is worth its own issue.
+"""
+source = "issue #3659"
+created = 2026-12-11T12:00:00Z
