@@ -1,7 +1,7 @@
 import { type ChildProcessByStdio, execFile, spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
@@ -29,6 +29,30 @@ interface Shell {
 let fromShell = false;
 let shell: Shell | undefined;
 let next = 0;
+
+// A start no longer blocks the loop, so nothing else holds back a burst of git: hundreds at once ran CI's runner out of
+// processes, and every spec beside it failed to start one (EAGAIN).
+const MAX_RUNNING = availableParallelism();
+let running = 0;
+const queued: (() => void)[] = [];
+// A finished command hands its slot straight to the next one waiting.
+const slot = async () => {
+  if (running < MAX_RUNNING) {
+    running += 1;
+    return;
+  }
+  await new Promise<void>(resolve => {
+    queued.push(resolve);
+  });
+};
+const release = () => {
+  const waiting = queued.shift();
+  if (waiting === undefined) {
+    running -= 1;
+  } else {
+    waiting();
+  }
+};
 
 const QUOTED_QUOTE = "'\\''";
 const quote = (word: string) => `'${word.replaceAll("'", QUOTED_QUOTE)}'`;
@@ -96,7 +120,20 @@ const direct = (file: string, args: string[], { cwd, env, input }: Options) =>
     }
   });
 
-const throughShell = async (file: string, args: string[], { cwd, env = process.env, input }: Options): Promise<Output<Buffer>> => {
+// Only git waits for a slot: an agent's setup or a build through sh can run for minutes, and must not hold git back.
+const throughShell = async (file: string, args: string[], options: Options): Promise<Output<Buffer>> => {
+  if (file !== 'git') {
+    return inShell(file, args, options);
+  }
+  await slot();
+  try {
+    return await inShell(file, args, options);
+  } finally {
+    release();
+  }
+};
+
+const inShell = async (file: string, args: string[], { cwd, env = process.env, input }: Options): Promise<Output<Buffer>> => {
   shell ??= openShell();
   const opened = shell;
   next += 1;
