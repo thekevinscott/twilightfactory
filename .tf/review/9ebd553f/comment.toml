@@ -1,0 +1,14 @@
+target = "file"
+commit = "b636a88f0"
+file = "packages/twilight-factory/src/current-state.ts"
+line = 143
+column = 1
+level = 1
+comment = """
+Changed: tf reads main's statuses into its store only once main has something to do, and refuses to dispatch tests on main's head when GitHub's list of that commit's statuses could not be read.
+Why: Reading them from the start cost an idle tf a call per poll, and a GO that could not see its earlier mark dispatched again on every tick (#3396).
+Risk: It decides when tests are dispatched on main. If GitHub's statuses list keeps failing, main is not tested until it reads again, as before the store.
+Check: That main still gets one run per new head.
+"""
+source = "pr #3421"
+created = 2026-12-11T20:02:09Z

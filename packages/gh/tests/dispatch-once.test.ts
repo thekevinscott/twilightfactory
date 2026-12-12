@@ -5,9 +5,18 @@ import * as gh from '../src/index.js';
 const repo = 'owner/name';
 const sha = 'bbb';
 
-// GitHub lists a commit's new status only a moment after it took the write, as its reads can lag its writes (#1706).
-const laggingGitHub = (lag: number) => {
-  const statuses: { context: string; state: string; created_at: string; description: string }[] = [];
+// tf's store shows a mark only a moment after it is put, as dirsql picks up the file it was written to (#1706, #3396).
+const laggingStore = (lag: number): gh.CommitStatusStore => {
+  const marks: { status: gh.CommitStatus; at: number }[] = [];
+  return {
+    lastTestsMark: async () => marks.find(({ status, at }) => status.context === gh.TESTS_STATUS && Date.now() - at >= lag)?.status,
+    put: async (_, statuses) => {
+      marks.unshift(...statuses.map(status => ({ status, at: Date.now() })));
+    },
+  };
+};
+
+const gitHub = () => {
   const dispatches: string[] = [];
   const fetch = async (url: string, init: RequestInit) => {
     const method = init.method ?? 'GET';
@@ -18,23 +27,19 @@ const laggingGitHub = (lag: number) => {
     }
     if (method === 'POST' && url.endsWith(`/statuses/${sha}`)) {
       const { context, state, description } = JSON.parse(init.body as string);
-      const status = { context, state, description, created_at: new Date().toISOString() };
-      statuses.unshift(status);
-      return json(status, 201);
-    }
-    if (method === 'GET' && url.includes(`/commits/${sha}/statuses`)) {
-      return json(statuses.filter(({ created_at }) => Date.now() - new Date(created_at).getTime() >= lag));
+      return json({ id: dispatches.length, context, state, description, created_at: new Date().toISOString() }, 201);
     }
     return json({ message: 'Not Found' }, 404);
   };
   return { fetch, dispatches };
 };
 
-/** GitHub's status list lags its writes, so a second GO right after the first can miss the mark. It must still not start a second run. */
-test("Two GOs in a row on one head dispatch one run while GitHub's list lags the mark (#1706)", async () => {
-  const { fetch, dispatches } = laggingGitHub(1500);
+/** The store lags the mark put in it, so a second GO right after the first can miss the mark. It must still not start a second run. */
+test('Two GOs in a row on one head dispatch one run while the store lags the mark (#1706)', async () => {
+  const { fetch, dispatches } = gitHub();
   const github = gh.client('token-1706', { request: { fetch } });
-  await gh.dispatchOnce(github, github, repo, sha, 'plain');
-  await gh.dispatchOnce(github, github, repo, sha, 'plain');
+  const store = laggingStore(1500);
+  await gh.dispatchOnce(github, github, repo, sha, 'plain', store);
+  await gh.dispatchOnce(github, github, repo, sha, 'plain', store);
   expect(dispatches).toHaveLength(1);
 }, 20_000);
