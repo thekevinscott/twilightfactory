@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { Argument, Command } from 'commander';
 import type { CreateAgentSessionRuntimeFactory } from '@earendil-works/pi-coding-agent';
 import { stageClaudeExecutable } from './claude-executable.js';
+import { registerStopProcesses } from './stop-processes-command.js';
 import { registerThroughput } from './throughput-command.js';
 import { registerStateCommands } from './state-commands.js';
 
@@ -43,6 +44,7 @@ program
   });
 
 registerThroughput(program);
+registerStopProcesses(program);
 
 program
   .command('review-server')
