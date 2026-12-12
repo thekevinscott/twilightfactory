@@ -114,8 +114,6 @@ export interface IssueDetail {
   body: string;
   comments: { author: string; createdAt: string; body: string }[];
   pullRequest?: IssuePullRequest;
-  // The URL of the newest open or merged pull request that closes the issue.
-  closingPullRequest?: string;
 }
 
 // The review view: open until back, showing the review site's URL once its server answers (#1400).

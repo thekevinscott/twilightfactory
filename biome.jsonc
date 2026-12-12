@@ -227,14 +227,17 @@
         // Reads Claude Code's project folder once, not a checkout (#3219).
         "!packages/twilight-factory/src/agent-starts.ts",
         "!packages/twilight-factory/src/train-lineage.ts",
+        "!packages/twilight-factory/src/flakes.ts",
         "!packages/twilight-factory/src/filed.ts",
         "!packages/twilight-factory/src/pull-request-files.ts",
         "!packages/twilight-factory/src/release-files.ts",
         "!packages/twilight-factory/src/issue-files.ts",
         "!packages/twilight-factory/src/merge-states.ts",
         "!packages/twilight-factory/src/train-breaks.ts",
+        "!packages/twilight-factory/src/run-annotations.ts",
         "!packages/twilight-factory/src/system-store.ts",
-        "!packages/twilight-factory/src/actions-runs.ts"
+        "!packages/twilight-factory/src/actions-runs.ts",
+        "!packages/twilight-factory/src/closed-pull-requests.ts"
       ],
       "linter": {
         "rules": {

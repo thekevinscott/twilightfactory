@@ -1,0 +1,14 @@
+target = "file"
+commit = "f2a2bcdb"
+file = "packages/twilight-factory/src/train.ts"
+line = 201
+column = 1
+level = 2
+comment = """
+Changed: A train tick still asks GitHub for a train's test run when tf's local copy of the runs has none for that train yet.
+Why: Reading only the copy stopped every failed train from splitting in the train specs, whose GitHub serves train runs only through that per-commit read (#3387, failed train run 48857900435).
+Risk: GitHub is still read while the copy lacks a train's run, such as right after a train is pushed, so the reads drop but don't reach zero. A run the copy holds but has stale stays stale until the copy updates.
+Check: Whether a follow-up should move the train specs' fixtures to the runs listing so this read can go.
+"""
+source = "pr #3405"
+created = 2026-12-11T20:32:46Z

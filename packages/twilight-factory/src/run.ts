@@ -12,6 +12,7 @@ import { githubRepo } from './github-repo.js';
 import { followMachines } from './machine-states.js';
 import { type IssueQuery, issueBackend } from './issue-backend.js';
 import { orMissing } from './missing.js';
+import { storeTimedOut } from './run-annotations.js';
 import { PAUSED } from './rate-limit.js';
 import { cutRelease, dispatch, report, snapshot } from './state.js';
 import { closedIssues } from './pane-issues.js';
@@ -197,7 +198,7 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       await (await import('./close.js')).closeIssue(cwd, number, pullRequests, async () => core.gitHub());
       return { number };
     },
-    release: async (sha: string) => ({ message: await cutRelease(cwd, sha, async () => core.gitHub()) }),
+    release: async (sha: string) => ({ message: await cutRelease(cwd, sha, async () => core.gitHub(), storeTimedOut(cwd)) }),
     startTrain: async (pulls: number[]) => {
       await (await import('./train-ask.js')).askForTrain(cwd, pulls);
       void core.machines.train();
@@ -251,6 +252,7 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
         filed: issues,
       };
     },
+    flakes: async since => (await import('./flakes.js')).flakes(cwd, since),
     openings: async () => ({ openings: await (await import('./issue-files.js')).issueOpenings(cwd) }),
     bugIssues: async () => ({ issues: await (await import('./issue-files.js')).bugIssues(cwd) }),
     systemChanges: onRan,

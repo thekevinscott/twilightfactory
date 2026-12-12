@@ -3,8 +3,28 @@
  * one sends that pull request back to its agent with the failure (#1856). Before, both waited forever. Driven through
  * `tf run` against a local origin and fixture GitHub, with the spec answering agent starts as the mod would (#2370).
  */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { expect, test } from 'vitest';
 import { branchHead, buildBranch, feeder, fixTrains, github, landOnMain, repo, repos, runLoop, trainRun } from './train-loop.ts';
+
+// Run `id` at `sha` as tf keeps it in the checkout, with its failed job's annotation, which tf reads from there (#3394).
+const storeFailedRun = (checkout: string, id: number, sha: string) => {
+  const dir = path.join(checkout, '.twilightfactory', 'runs');
+  mkdirSync(dir, { recursive: true });
+  const job = {
+    id: 70,
+    name: 'test (1)',
+    status: 'completed',
+    conclusion: 'failure',
+    startedAt: '',
+    completedAt: '',
+    step: 'Run tests',
+    annotations: ['expected 1 to be 2'],
+  };
+  const run = { id, workflow: 'train-tests.yml', branch: 'train', sha, status: 'completed', conclusion: 'failure', attempt: 1, jobs: [job] };
+  writeFileSync(path.join(dir, `${id}.json`), `${JSON.stringify(run, null, 2)}\n`);
+};
 
 // GitHub after the train's tests failed: the feeders without auto-merge, the train's pull request #40 with it.
 const failedTrain = (pulls: number[], run = 900) => {
@@ -39,11 +59,13 @@ test('Under merge = train, a failed train of two pull requests splits even when 
 
 /**
  * A train of one names its pull request as the culprit. Its agent starts once, and its task links the failed run and
- * carries its failure messages, so it can fix the right thing without reading GitHub itself.
+ * carries its failure messages, so it can fix the right thing without reading GitHub itself. The failed job's annotation
+ * comes from tf's copy of the run (#3394).
  */
 test("Under merge = train, a failed one-member train starts its pull request's agent once, whose task carries the failure", async () => {
-  const { checkout, fixture } = failedTrain([12], 7);
+  const { checkout, fixture, train } = failedTrain([12], 7);
   fixture.failedJob(7);
+  storeFailedRun(checkout, 7, train);
   const loop = await runLoop(checkout, fixture.dir, { mod: true });
   await expect.poll(() => loop.starts(12), { timeout: 30_000 }).toBe(1);
   const ticks = loop.ticks();
