@@ -1,0 +1,14 @@
+target = "file"
+commit = "2141e1a89"
+file = "tests/vitest.config.ts"
+line = 30
+column = 1
+level = 3
+comment = """
+Changed: The specs' global setup runs again. It now builds the copied git repos once a run, and it also brings back the review-page warm-up.
+Why: #3743 asks for one build per run in global setup. A merge on main (#3727) had dropped the global setup line, so the warm-up from #3644 and #3647 no longer ran either.
+Risk: Bringing back the warm-up is a fix to main inside this change. One template now serves every repo name: each copy rewrites the name in its git config, and the push origin's folder is renamed to match. If a spec reads a path or config this misses, it sees `tf-template/tf-template`.
+Check: That specs with a repo of their own, such as the second-repo and train specs, still pass on the train.
+"""
+source = "issue #3743"
+created = 2026-12-12T09:49:50Z
