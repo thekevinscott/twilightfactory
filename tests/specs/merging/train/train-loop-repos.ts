@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { copiedRepos } from '../../../fixture-copy.ts';
@@ -30,23 +30,12 @@ export const pushPull = (author: string, number: number, head: string) => {
   git(author, 'push', '-q', '--force', 'origin', `${head}:refs/pull/${number}/head`, `${head}:refs/heads/issue-${number}`);
 };
 
-// origin's path ends in github.com/<repo>.git, so tf reads its repo from the remote as it does from GitHub's. Specs that
-// age the heads set GIT_COMMITTER_DATE, so whether it is set is part of the template's key.
-export const repos = (pulls: number[], merge = 'train') => {
-  const key = `train-loop:${merge}:${pulls.join(',')}:${process.env.GIT_COMMITTER_DATE === undefined ? 'now' : 'aged'}`;
-  const root = copiedRepos(key, 'tf-train-', () => buildRepos(key, pulls, merge));
-  const { main, heads } = built.get(key) ?? { main: '', heads: {} };
-  const origin = path.join(root, 'github.com', `${repo}.git`);
-  return { root, origin, author: path.join(root, 'author'), checkout: path.join(root, 'checkout'), main, heads: { ...heads } };
-};
-
 const built = new Map<string, { main: string; heads: Record<number, string> }>();
 
-const buildRepos = (key: string, pulls: number[], merge: string) => {
-  const root = mkdtempSync(path.join(tmpdir(), 'tf-train-template-'));
+// A bare origin and an author repo with main and one branch per pull request, in `root`.
+const buildOrigin = (root: string, pulls: number[]) => {
   const origin = path.join(root, 'github.com', `${repo}.git`);
   const author = path.join(root, 'author');
-  const checkout = path.join(root, 'checkout');
   mkdirSync(origin, { recursive: true });
   mkdirSync(author);
   git(origin, 'init', '-q', '--bare', '-b', 'main');
@@ -61,9 +50,63 @@ const buildRepos = (key: string, pulls: number[], merge: string) => {
     pushPull(author, number, heads[number]);
   }
   git(author, 'checkout', '-q', 'main');
+  return { origin, author, main, heads };
+};
+
+const cloneCheckout = (root: string, origin: string, checkout: string) => {
   git(root, 'clone', '-q', origin, checkout);
   git(checkout, 'config', 'commit.gpgsign', 'false');
+};
+
+const buildRepos = (key: string, pulls: number[], merge: string) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'tf-train-template-'));
+  const { origin, main, heads } = buildOrigin(root, pulls);
+  const checkout = path.join(root, 'checkout');
+  cloneCheckout(root, origin, checkout);
   writeFileSync(path.join(checkout, '.twilightfactory.toml'), `merge = "${merge}"\n`);
   built.set(key, { main, heads });
   return root;
+};
+
+// A checkout a shared loop already runs in, brought to origin as a fresh clone would be: tf's worktrees, branches and
+// files from the last test go (#3669).
+const resetCheckout = (checkout: string) => {
+  git(checkout, 'fetch', '-q', '--prune', 'origin', '+refs/heads/*:refs/remotes/origin/*');
+  git(checkout, 'checkout', '-q', '-f', '-B', 'main', 'origin/main');
+  git(checkout, 'clean', '-qffdx');
+  git(checkout, 'worktree', 'prune');
+  for (const branch of git(checkout, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/').split('\n')) {
+    if (branch !== 'main') {
+      git(checkout, 'branch', '-q', '-D', branch);
+    }
+  }
+};
+
+// Origin and author rebuilt in a root a shared loop runs in; its checkout, where the loop runs, is kept and reset.
+const reposIn = (root: string, pulls: number[], merge: string) => {
+  rmSync(path.join(root, 'github.com'), { recursive: true, force: true });
+  rmSync(path.join(root, 'author'), { recursive: true, force: true });
+  const { origin, author, main, heads } = buildOrigin(root, pulls);
+  const checkout = path.join(root, 'checkout');
+  if (existsSync(checkout)) {
+    resetCheckout(checkout);
+  } else {
+    cloneCheckout(root, origin, checkout);
+  }
+  writeFileSync(path.join(checkout, '.twilightfactory.toml'), `merge = "${merge}"\n`);
+  return { root, origin, author, checkout, main, heads };
+};
+
+// origin's path ends in github.com/<repo>.git, so tf reads its repo from the remote as it does from GitHub's. Specs that
+// age the heads set GIT_COMMITTER_DATE, so whether it is set is part of the template's key. In `root` when given,
+// rebuilt there, as for a loop shared by a file's tests (#3669).
+export const repos = (pulls: number[], merge = 'train', shared?: string) => {
+  if (shared !== undefined) {
+    return reposIn(shared, pulls, merge);
+  }
+  const key = `train-loop:${merge}:${pulls.join(',')}:${process.env.GIT_COMMITTER_DATE === undefined ? 'now' : 'aged'}`;
+  const root = copiedRepos(key, 'tf-train-', () => buildRepos(key, pulls, merge));
+  const { main, heads } = built.get(key) ?? { main: '', heads: {} };
+  const origin = path.join(root, 'github.com', `${repo}.git`);
+  return { root, origin, author: path.join(root, 'author'), checkout: path.join(root, 'checkout'), main, heads: { ...heads } };
 };

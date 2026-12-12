@@ -159,7 +159,7 @@ export default function tfExtension(pi: ExtensionAPI) {
     }),
   );
   pi.on('session_shutdown', async () => {
-    core?.stop();
+    void core?.stop();
     core = undefined;
     for (const agent of agents) {
       agent.dispose();

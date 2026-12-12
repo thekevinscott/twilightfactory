@@ -8,7 +8,7 @@ import { entities, listen } from './entity.js';
 import { githubRepo } from './github-repo.js';
 import { issueFiles, onStoredSubIssues } from './issue-files.js';
 import { issueMachines } from './issue-machines.js';
-import { boundedTick, boundedTrainTick } from './main-tick-bound.js';
+import { boundedTick, boundedTrainTick, trainTickMs } from './main-tick-bound.js';
 import { pullRequestEvents } from './pull-request-events.js';
 import { addComment, stopAgentEndWatches } from './pull-request-tick.js';
 import { pausedLine, unlessRateLimit } from './rate-limit.js';
@@ -49,6 +49,20 @@ export const tfCore = ({
     screen.signIn(undefined);
     return { token, repo };
   };
+  // The machines' runs in flight, so a stop waits for them before a paused loop's repo and GitHub change under it (#3669).
+  const inFlight = new Set<Promise<unknown>>();
+  const track = (run: Promise<unknown>) => {
+    inFlight.add(run);
+    void run.finally(() => inFlight.delete(run)).catch(() => undefined);
+    return run;
+  };
+  const tracked =
+    <Result>(run: () => Promise<Result>) =>
+    async () => {
+      if (!stopped) {
+        await track(run());
+      }
+    };
   // A held read waits for the loop's first state read, so it finds that read's answers (#1391).
   const stateRead = Promise.withResolvers<void>();
 
@@ -94,12 +108,13 @@ export const tfCore = ({
   };
 
   // The other machines leave a failed sign-in to main, so the status shows it once.
-  const whenSignedIn = (run: (token: string, repo: string) => Promise<unknown>) => async () => {
-    const found = await signedIn().catch(() => undefined);
-    if (found) {
-      await run(found.token, found.repo);
-    }
-  };
+  const whenSignedIn = (run: (token: string, repo: string) => Promise<unknown>) =>
+    tracked(async () => {
+      const found = await signedIn().catch(() => undefined);
+      if (found && !stopped) {
+        await run(found.token, found.repo);
+      }
+    });
 
   // One issue machine per issue, from GitHub's events (#781). The timer stands for worktrees and agents' processes.
   let stopIssues: (() => void) | undefined;
@@ -149,7 +164,7 @@ export const tfCore = ({
       config,
     });
     const stopPullRequestMap = pullRequestMap.keep(gh.issuePullRequestMap(events, client, repo));
-    const timer = setInterval(() => void issues.tick(), refresh);
+    const timer = setInterval(() => void track(issues.tick()), refresh);
     stopIssues = () => {
       clearInterval(timer);
       issues.stop();
@@ -180,7 +195,7 @@ export const tfCore = ({
     pullRequests: () => pullRequest(),
     ...entities(
       {
-        main: boundedTick(runMain, seconds => screen.state(`error: main's tick did not finish in ${seconds}s`)),
+        main: boundedTick(tracked(runMain), seconds => screen.state(`error: main's tick did not finish in ${seconds}s`)),
         pane: whenSignedIn((token, repo) =>
           paneIssues(clientFor(token), repo, cwd, blockers).then(
             screen.issues,
@@ -340,7 +355,8 @@ export const tfCore = ({
     // A restart reruns every machine once.
     show: () => Promise.all(Object.values(machines).map(rerun => rerun())),
     start,
-    stop: () => {
+    // Settles once the machines' runs in flight have ended, or after a train tick's bound when one hangs.
+    stop: async () => {
       stopped = true;
       stopListening?.();
       stopListening = undefined;
@@ -349,6 +365,10 @@ export const tfCore = ({
       mainSource.stop();
       tests.stop();
       closeAgentTable(cwd);
+      const bound = Promise.withResolvers<void>();
+      const timer = setTimeout(bound.resolve, trainTickMs());
+      await Promise.race([Promise.allSettled(inFlight), bound.promise]);
+      clearTimeout(timer);
     },
   };
 };

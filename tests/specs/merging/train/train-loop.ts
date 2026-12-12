@@ -200,33 +200,20 @@ export const pathOf = ({ url }: Sent) => new URL(url).pathname.replace(`/repos/$
 export const mutation = (request: Sent, field: string) =>
   pathOf(request) === '/graphql' && String(bodyOf(request).query ?? '').includes(field) ? (bodyOf(request).variables as Record<string, unknown>) : undefined;
 
-// `refresh` is how often the loop ticks without a change on GitHub; the open list is polled every half second.
-// With `mod`, the spec answers each agent start as the Claude Code mod would, so the loop counts the agent as running.
-export const runLoop = async (checkout: string, fixture: string, { refresh = 2000, mod = false, runtime = runtimeDir() } = {}) => {
-  const requests = await proxyRequests();
-  const env = {
-    ...process.env,
-    ...proxyEnv(fixture, requests.log),
-    GH_TOKEN: 'gho_train',
-    XDG_RUNTIME_DIR: runtime,
-    TF_WATCH_MS: '500',
-    TF_REFRESH_MS: String(refresh),
-    TF_POLL_MS: HOUR_MS,
-  };
+// `tf run --ticks` in `checkout`. With `mod` on, it answers each agent start as the Claude Code mod would, so the loop
+// counts the agent as running. Each `from` reads only what the loop printed since that offset.
+export const spawnLoop = (checkout: string, env: NodeJS.ProcessEnv, mod: () => boolean) => {
   const child = spawn(cli[0], [...cli.slice(1), 'run', '--ticks'], { cwd: checkout, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
   let output = '';
   let answered = 0;
   child.stdout.on('data', (chunk: Buffer) => {
     output += chunk.toString();
-    if (!mod) {
-      return;
-    }
     const complete = output.slice(0, output.lastIndexOf('\n') + 1);
     const text = complete.slice(answered);
     answered = complete.length;
+    if (!mod()) {
+      return;
+    }
     for (const [, request] of text.matchAll(/^agent: start (?<request>.*)$/gm)) {
       const { stateFile } = JSON.parse(request ?? '{}') as { stateFile: string };
       const state = (() => {
@@ -239,15 +226,39 @@ export const runLoop = async (checkout: string, fixture: string, { refresh = 200
       writeFileSync(stateFile, `${JSON.stringify({ ...state, state: 'working', pid: process.pid })}\n`);
     }
   });
-  const sent = () => requestLog(requests.log) as Sent[];
-  return {
-    env,
-    output: () => output,
-    sent,
-    starts: (number: number) => [...output.matchAll(/^agent: start (?<request>.*)$/gm)].filter(([, request]) => json(request ?? '').number === number).length,
-    // How many ticks of the train have finished so far, from the loop's own tick lines (#2757).
-    ticks: () => output.match(/^tick: train \d+$/gm)?.length ?? 0,
-    prompt: async (number: number) =>
-      (await promisify(execFile)(cli[0], [...cli.slice(1), 'prompt', 'pr', String(number)], { cwd: checkout, env, encoding: 'utf8' })).stdout,
-  };
+  return { child, printed: () => output.length, from: (offset: number) => () => output.slice(offset) };
+};
+
+// What a spec reads of a running loop: what it printed and sent, its agent starts and ticks, and its prompts.
+export const loopView = (checkout: string, env: NodeJS.ProcessEnv, log: string, output: () => string) => ({
+  env,
+  output,
+  sent: () => requestLog(log) as Sent[],
+  starts: (number: number) => [...output().matchAll(/^agent: start (?<request>.*)$/gm)].filter(([, request]) => json(request ?? '').number === number).length,
+  // How many ticks of the train have finished so far, from the loop's own tick lines (#2757).
+  ticks: () => output().match(/^tick: train \d+$/gm)?.length ?? 0,
+  prompt: async (number: number) =>
+    (await promisify(execFile)(cli[0], [...cli.slice(1), 'prompt', 'pr', String(number)], { cwd: checkout, env, encoding: 'utf8' })).stdout,
+});
+
+export const loopEnv = (fixture: string, log: string, refresh: number, runtime: string) => ({
+  ...process.env,
+  ...proxyEnv(fixture, log),
+  GH_TOKEN: 'gho_train',
+  XDG_RUNTIME_DIR: runtime,
+  TF_WATCH_MS: '500',
+  TF_REFRESH_MS: String(refresh),
+  TF_POLL_MS: HOUR_MS,
+});
+
+// `refresh` is how often the loop ticks without a change on GitHub; the open list is polled every half second.
+// With `mod`, the spec answers each agent start as the Claude Code mod would, so the loop counts the agent as running.
+export const runLoop = async (checkout: string, fixture: string, { refresh = 2000, mod = false, runtime = runtimeDir() } = {}) => {
+  const requests = await proxyRequests();
+  const env = loopEnv(fixture, requests.log, refresh, runtime);
+  const { child, from } = spawnLoop(checkout, env, () => mod);
+  onTestFinished(() => {
+    child.kill('SIGKILL');
+  });
+  return loopView(checkout, env, requests.log, from(0));
 };
