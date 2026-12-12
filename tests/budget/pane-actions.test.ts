@@ -3,11 +3,10 @@
  * functions in tf, including those that depend on external endpoints, should resolve in under .1s." Opening an issue
  * reads it from tf's loop, which answers from its local store, so GitHub's latency should not sit on the path either.
  */
-import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import { startClaude } from '../claude-code.ts';
 
 const BUDGET_MS = 100;
@@ -70,13 +69,15 @@ const focused = async (terminal: Parameters<typeof startClaude>[0], times: Recor
   const press = async (name: string, key: string, changed: () => boolean) => {
     const started = performance.now();
     term.write(key);
-    while (!changed()) {
-      if (performance.now() - started > WAIT_MS) {
-        // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the screen.
-        throw new Error(`no change after ${name}; ringed: ${ringRows(term).join(' | ') || 'nothing'}\n${term._getScreenText()}`);
-      }
-      await sleep(1);
-    }
+    await vi.waitFor(
+      () => {
+        if (!changed()) {
+          // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the screen.
+          throw new Error(`no change after ${name}; ringed: ${ringRows(term).join(' | ') || 'nothing'}\n${term._getScreenText()}`);
+        }
+      },
+      { timeout: WAIT_MS, interval: 1 },
+    );
     times[name] = [...(times[name] ?? []), Math.round(performance.now() - started)];
   };
   await press('ctrl+x tab: focus the pane', '\x18\t', holdsFocus(term, '#91 Open and in review'));

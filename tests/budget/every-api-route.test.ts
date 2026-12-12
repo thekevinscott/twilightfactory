@@ -7,9 +7,8 @@
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { freeReviewPort, serveReview } from '../review-server.ts';
 
 const BUDGET_MS = 100;
@@ -87,13 +86,14 @@ const site = async () => {
   const env = startLoop(cwd, { ...process.env, ...proxyEnv(dir), GH_TOKEN: 'gho_budget', XDG_CONFIG_HOME: mkdtempSync(path.join(tmpdir(), 'tf-config-')) });
   const url = await serveReview(cwd, env);
   // Timed only once the loop has read GitHub and offers the release.
-  const started = performance.now();
-  while (((await (await fetch(`${url}api/state`)).json()) as { release?: { due?: boolean } }).release?.due !== true) {
-    if (performance.now() - started > 30_000) {
-      throw new Error('the loop never offered the release');
-    }
-    await sleep(100);
-  }
+  await vi.waitFor(
+    async () => {
+      if (((await (await fetch(`${url}api/state`)).json()) as { release?: { due?: boolean } }).release?.due !== true) {
+        throw new Error('the loop never offered the release');
+      }
+    },
+    { timeout: 30_000, interval: 100 },
+  );
   return url;
 };
 
