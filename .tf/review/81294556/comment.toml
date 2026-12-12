@@ -1,0 +1,11 @@
+target = "pr"
+commit = "0adb9a2f"
+level = 3
+comment = """
+Changed: Some routes in the /api timing spec answer with an error in its fixture: the chat routes need a Claude Code session, and marking a review reviewed needs its pull request.
+Why: Every route is timed (#3660), and building those states was out of scope.
+Risk: Those routes' times are for their error answer, which can be faster than the real one.
+Check: Nothing, for the record.
+"""
+source = "issue #3660"
+created = 2026-12-12T11:30:00Z

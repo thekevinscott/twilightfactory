@@ -1,0 +1,11 @@
+target = "pr"
+commit = "0adb9a2f"
+level = 2
+comment = """
+Changed: The timing specs exempt Left back to the status button from the 0.1 s budget. It took 102 ms on CI.
+Why: Kevin asked to be told each exception (#3660). Not diagnosed. Right, the same move the other way, takes 45 ms.
+Risk: The issue says not to raise the budget, so this operation stays slow with nothing failing until the design changes. Its time is still logged on every run.
+Check: Whether this key's time is worth chasing in the mod, or whether this exception stands.
+"""
+source = "issue #3660"
+created = 2026-12-12T11:30:00Z

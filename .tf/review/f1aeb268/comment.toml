@@ -1,0 +1,11 @@
+target = "pr"
+commit = "0adb9a2f"
+level = 2
+comment = """
+Changed: The timing specs exempt POST /api/issues/<N>/thaw (drag out of Icebox) from the 0.1 s budget. It took 1000 ms on CI.
+Why: Kevin asked to be told each exception (#3660). The loop waits on GitHub's answer to the label, and tf spaces its GitHub writes a second apart.
+Risk: The issue says not to raise the budget, so this operation stays slow with nothing failing until the design changes. Its time is still logged on every run.
+Check: Whether the page should get its answer once the write is queued, or whether this exception stands.
+"""
+source = "issue #3660"
+created = 2026-12-12T11:30:00Z
