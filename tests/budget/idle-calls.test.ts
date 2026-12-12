@@ -15,7 +15,6 @@ const CALLS_PER_REFRESH = 3;
 // Octokit sends at most one GraphQL query a second per token, so a refresh this long lets the queue show what a refresh
 // asks for: at one second, every tf would pass.
 const REFRESH_MS = 5000;
-const WARM_UP_MS = 2 * REFRESH_MS;
 const MEASURED_MS = 3 * REFRESH_MS;
 
 const OWNER = 'thekevinscott';
@@ -27,6 +26,20 @@ const GRAPHQL = 'api.github.com/graphql';
 // open, waiting on main.
 const ISSUES = [11, 12, 13, 14, 15, 16];
 const PULLS = ISSUES.map(issue => ({ number: issue + 10, issue }));
+
+// Under `--ticks` the loop prints a `settled:` line once it goes quiet: every watch has answered its first poll and no
+// machine runs (#3681). The window starts there rather than after a set warm-up (#3722).
+const settled = (loop: ChildProcess) =>
+  new Promise<void>((resolve, reject) => {
+    let output = '';
+    loop.stdout?.on('data', (chunk: Buffer) => {
+      output += chunk.toString();
+      if (/^settled: \d+ state reads$/m.test(output)) {
+        resolve();
+      }
+    });
+    loop.once('exit', code => reject(new Error(`tf's loop exited with ${code} before it settled`)));
+  });
 
 const started: ChildProcess[] = [];
 afterEach(() => {
@@ -171,9 +184,9 @@ test(`an idle tf costs at most ${CALLS_PER_REFRESH} GitHub calls a refresh`, { t
     TF_WATCH_MS: String(REFRESH_MS / 4),
     TF_POLL_MS: String(REFRESH_MS),
   };
-  const loop = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env, stdio: 'ignore' });
+  const loop = spawn(cli[0], [...cli.slice(1), 'run', '--ticks'], { cwd, env, stdio: ['ignore', 'pipe', 'ignore'] });
   started.push(loop);
-  await sleep(WARM_UP_MS);
+  await settled(loop);
   const log = requestLog(requests.log);
   const from = log.length;
   await sleep(MEASURED_MS);
