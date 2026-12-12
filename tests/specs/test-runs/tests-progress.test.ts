@@ -178,3 +178,47 @@ describe("A train's progress lands on its head, with each failure's message (#27
     expect(JSON.parse(readFileSync(file, 'utf8')).failed).toEqual(['a > fails\n  AssertionError: expected 1 to be 2']);
   });
 });
+
+/**
+ * A train retries a failed spec (#3532), so a flake passes without a trace. The reporter prints each test that failed
+ * and then passed on a retry into the job's log, so tf can read it there and file a bug for it (#3541).
+ */
+describe('The reporter names each test that passed on a retry in the log (#3541)', () => {
+  /** One block per flaky test: `FLAKY file > name`, the failed attempt's error with its location, then a rule. */
+  test('A test that failed and then passed on a retry is printed with its first error; others print nothing', () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'tests-progress-')), 'progress.json');
+    const printed: string[] = [];
+    const reporter = new ProgressReporter(file, text => {
+      printed.push(text);
+    });
+    const module = { relativeModuleId: 'tests/specs/pane.test.ts' };
+    const error = {
+      name: 'AssertionError',
+      message: 'expected "idle" to be "testing"',
+      stacks: [{ file: join(process.cwd(), 'tests/specs/pane.test.ts'), line: 12, column: 5 }],
+    };
+    const flaky = {
+      type: 'test',
+      fullName: 'The pane > shows the train',
+      module,
+      result: () => ({ state: 'passed', errors: [error] }),
+      diagnostic: () => ({ retryCount: 1, flaky: true }),
+    };
+    const steady = {
+      type: 'test',
+      fullName: 'The pane > draws',
+      module,
+      result: () => ({ state: 'passed' }),
+      diagnostic: () => ({ retryCount: 0, flaky: false }),
+    };
+    reporter.onTestCaseResult(steady as never);
+    reporter.onTestCaseResult(flaky as never);
+    expect(printed.join('').split('\n')).toEqual([
+      'FLAKY tests/specs/pane.test.ts > The pane > shows the train',
+      'AssertionError: expected "idle" to be "testing"',
+      ' ❯ tests/specs/pane.test.ts:12:5',
+      '⎯⎯⎯⎯⎯⎯⎯⎯',
+      '',
+    ]);
+  });
+});
