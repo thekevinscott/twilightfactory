@@ -2,7 +2,7 @@
  * Issue rows whose pull request merged turn purple, hold, then fade out, so Kevin sees what landed before it leaves
  * the list (#367).
  */
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test, type TerminalFactory } from 'curtaincall/vitest';
 
@@ -73,11 +73,9 @@ test('A merged issue row holds at full purple, then fades out', async ({ termina
   const { term, merge } = await pane(terminal, { hold, fade });
   merge();
   await expectTerminal(term.getByText(/#41\s+✅\s+Merges second/)).toBeVisible();
-  // Past the whole fade, but still inside the hold.
-  await new Promise(resolve => {
-    setTimeout(resolve, fade + 200);
-  });
-  await expectTerminal(term.getByText(/#41\s+✅\s+Merges second/)).toBeVisible();
+  const shown = Date.now();
   await expectTerminal(term.getByText('Merges second')).toHaveFgColor(MERGED_PURPLE);
   await expectTerminal(term.getByText('Merges second')).notToBeVisible({ timeout: (hold + fade) * 3 });
+  // Shown past the whole fade, so it held first.
+  expect(Date.now() - shown).toBeGreaterThan(fade + 200);
 }, 30_000);
