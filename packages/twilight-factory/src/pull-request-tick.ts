@@ -51,6 +51,8 @@ export interface PullRequestTick {
   requests?: AgentRequests;
   // Runs the pull request's machine again once its agent's state file says complete, so delivery skips the wait (#1186).
   onAgentEnd?: (number: number) => void;
+  // Hears that the pull request's agent end is watched, so a spec can end its agent knowing tf will see it (#3681).
+  onEndWatched?: (number: number) => void;
   // Each pull request's comments, read once and then kept up by `addComment` from gh's events (#1387). Without it,
   // each tick reads them.
   comments?: Map<number, Comment[]>;
@@ -190,6 +192,9 @@ export const tickPullRequest = async (given: PullRequestTick, pr: OpenPullReques
   decided('pull-request', pr.number, state, input);
   await pullRequestImplementor({ github, repo, pr, agent: agentOf(tick, pr, input) })[state]();
   await watchEnd(tick.cwd, tick.onAgentEnd, pr);
+  if (tick.onAgentEnd) {
+    tick.onEndWatched?.(pr.number);
+  }
   return state;
 };
 

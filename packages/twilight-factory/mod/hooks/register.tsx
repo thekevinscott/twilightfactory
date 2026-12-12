@@ -170,16 +170,19 @@ export const register: Register = on => {
       }
     };
     // A tick reads GitHub only to retry a failed read or one half way to stale (#1238); changes come from the loop (#749).
+    // Says whether it drew a state read.
     const refreshOnce = async (github: boolean) => {
       await loop().catch(() => undefined);
       const shown = await read($, snapshot);
-      if (github || shown.failure || shown.error || shown.restarting !== undefined || snapshotAge(shown) >= STALE_MS / 2) {
+      const reading = github || shown.failure || shown.error || shown.restarting !== undefined || snapshotAge(shown) >= STALE_MS / 2;
+      if (reading) {
         await readGithub();
       }
       const after = await read($, snapshot);
       if (!(after.failure || after.error)) {
         await rereadCrashedIssue($).catch(() => undefined);
       }
+      return Boolean(reading);
     };
     const refresh = async (reason: 'tick' | 'github') => {
       again = again === 'github' ? again : reason;
@@ -187,14 +190,19 @@ export const register: Register = on => {
         return;
       }
       refreshing = true;
+      let drewRead = false;
       try {
         while (again) {
           const github = again === 'github';
           again = undefined;
-          await refreshOnce(github);
+          drewRead = (await refreshOnce(github)) || drewRead;
         }
       } finally {
         refreshing = false;
+      }
+      // A spec waits on this, not a set time, before it checks what the pane drew (#3681).
+      if (drewRead) {
+        $.ui.log('tf: drew the newest state read', { to: 'debug' });
       }
     };
     await $.command.register({ name: 'twilightfactory', description: 'Show twilight factory: the state of main and the issues' });

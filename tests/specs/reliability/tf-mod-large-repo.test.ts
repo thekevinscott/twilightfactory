@@ -2,13 +2,13 @@
  * The pane must still draw in a repository with thousands of open issues and pull requests (#1437). Claude Code skips a
  * render whose tree passes 20000 nodes, which once left the pane blank (#870).
  */
-import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import { claudeVersion, startClaude } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -70,10 +70,16 @@ const largeFixture = () => {
   return dir;
 };
 
-const settle = () =>
-  new Promise(resolve => {
-    setTimeout(resolve, 3000);
-  });
+// The mod's debug line once its pane holds the state read it asked for last, with none asked after it (#3681).
+const drawn = (debugFile: string) =>
+  vi.waitFor(
+    () => {
+      if (!(existsSync(debugFile) && readFileSync(debugFile, 'utf8').includes('tf: drew the newest state read'))) {
+        throw new Error('the mod has not drawn a state read yet');
+      }
+    },
+    { timeout: 15_000 },
+  );
 
 /**
  * The issue-table fixture with 2000 issues and 2000 pull requests; 400 of each fit under the cap even with every row
@@ -81,10 +87,11 @@ const settle = () =>
  */
 test('With thousands of issues and pull requests, the pane draws and no render is skipped', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv(largeFixture(), log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
+  const debugFile = path.join(mkdtempSync(path.join(tmpdir(), 'tf-large-repo-debug-')), 'debug.log');
+  const term = startClaude(terminal, { mod, env: { ...proxyEnv(largeFixture(), log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo(), debugFile });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#\d+ Issue number \d+/)).toBeVisible({ timeout: 15_000 });
-  await settle();
+  await drawn(debugFile);
   expect(term.getByText('skipped').cells).toHaveLength(0);
 });

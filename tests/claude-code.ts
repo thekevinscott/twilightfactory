@@ -121,6 +121,8 @@ interface StartOptions {
   loopWatch?: string;
   // Runs Claude Code on one core beside busy loops, as a loaded runner starves it (#2855).
   loaded?: boolean;
+  // Claude Code's debug log, where the mod's debug lines go, such as its mark once it has drawn a state read (#3681).
+  debugFile?: string;
 }
 
 const LOAD_CORE = '0';
@@ -136,17 +138,17 @@ const burnCore = () => {
   }
 };
 
-const command = (mod: string, argv0?: string, parent?: string, loaded?: boolean): string[] => {
+const command = (args: string[], argv0?: string, parent?: string, loaded?: boolean): string[] => {
   if (loaded) {
-    return ['taskset', '-c', LOAD_CORE, ...command(mod, argv0, parent)];
+    return ['taskset', '-c', LOAD_CORE, ...command(args, argv0, parent)];
   }
   if (parent) {
-    return ['bash', '-c', `'exec -a "${parent}" bash -c "${binary} --plugin-dir ${mod}; exit"'`];
+    return ['bash', '-c', `'exec -a "${parent}" bash -c "${[binary, ...args].join(' ')}; exit"'`];
   }
   if (argv0) {
-    return ['bash', '-c', `'exec -a "${argv0}" ${binary} --plugin-dir ${mod}'`];
+    return ['bash', '-c', `'exec -a "${argv0}" ${[binary, ...args].join(' ')}'`];
   }
-  return [binary, '--plugin-dir', mod];
+  return [binary, ...args];
 };
 
 // Claude Code drops a click on a Button mounted under 300 ms ago (its mountSettleMs), as meant for what was drawn there
@@ -179,7 +181,7 @@ const spaced = <Term extends { write: (text: string) => void }>(term: Term) => {
 // repository, a loop of the spec's own answers the mod's `tf state` (#1159).
 export const startClaude = (
   terminal: TerminalFactory,
-  { mod, env, cols = 120, cwd = mkdtempSync(path.join(tmpdir(), 'tf-claude-cwd-')), argv0, parent, loopWatch, loaded }: StartOptions,
+  { mod, env, cols = 120, cwd = mkdtempSync(path.join(tmpdir(), 'tf-claude-cwd-')), argv0, parent, loopWatch, loaded, debugFile }: StartOptions,
 ) => {
   if (loaded) {
     burnCore();
@@ -189,7 +191,7 @@ export const startClaude = (
   const systemd = env.TF_SYSTEMD_LOG ?? path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   const shared = startLoop(cwd, { TF_SYSTEMD_LOG: systemd, ...env, PATH: `${stubBin()}:${env.PATH ?? process.env.PATH}` }, { watch: loopWatch });
   return spaced(
-    terminal(['env', '-C', cwd, ...command(mod, argv0, parent, loaded)].join(' '), {
+    terminal(['env', '-C', cwd, ...command(['--plugin-dir', mod, ...(debugFile ? ['--debug-file', debugFile] : [])], argv0, parent, loaded)].join(' '), {
       cols,
       rows: 40,
       env: { ...shared, CLAUDE_CONFIG_DIR: configDir(cwd), ANTHROPIC_API_KEY: API_KEY, ANTHROPIC_BASE_URL: API_URL },
