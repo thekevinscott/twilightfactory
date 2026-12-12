@@ -1,0 +1,11 @@
+target = "pr"
+commit = "c7f77583"
+level = 4
+comment = """
+Changed: Nothing. The failing discuss-key spec on main at 87408a0 is already fixed on main.
+Why: Its walk to #90 gave up after one second on a loaded runner (#3630); main's 1cf6fe500 (#3602) gave that walk and the #91 focus wait 15 seconds.
+Risk: None beyond the earlier fix. If the spec fails again with 15 seconds, the cause is not the wait budget.
+Check: nothing, for the record.
+"""
+source = "issue #3630"
+created = 2026-12-12T01:56:18Z
