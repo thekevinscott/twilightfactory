@@ -3,10 +3,8 @@
  * `/api/machines`: the whole set on connect, and again after each tick that changes it. A live view of tf's system as
  * state diagrams draws from it (#2533). The spec reads the stream the way a browser does, through `tf review-server`.
  */
-import { type ChildProcess, spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
-import path from 'node:path';
-import { expect, onTestFinished, test } from 'vitest';
+import { beforeAll, expect, test } from 'vitest';
+import { freeReviewPort, serveReview } from '../../../review-server.ts';
 
 interface Machine {
   machine: string;
@@ -14,23 +12,6 @@ interface Machine {
   state: string;
   input: Record<string, unknown>;
 }
-
-const serve = (cwd: string, env: Record<string, string | undefined>) => {
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
-  });
-};
 
 // Reads events off the stream until one holds every machine `wanted` names, or the stream ends.
 const followUntil = async (url: string, wanted: (machines: Machine[]) => boolean) => {
@@ -64,16 +45,19 @@ const followUntil = async (url: string, wanted: (machines: Machine[]) => boolean
   return { type, first: seen[0], last: seen.at(-1) };
 };
 
+let site: string;
+beforeAll(async () => {
+  const cwd = gitRepo();
+  freeReviewPort(cwd);
+  const { log } = await proxyRequests();
+  const env = startLoop(cwd, { ...process.env, ...proxyEnv('machine-states/repo', log), GH_TOKEN: 'gho_machine_states' });
+  site = (await serveReview(cwd, env)).replace(/k\/[0-9a-f]+\/$/, '');
+});
+
 const named = (machines: Machine[], machine: string, id: string) => machines.find(each => each.machine === machine && each.id === id);
 
 /** On connect the stream sends the whole system at once, then again as ticks decide: main's system machine, each issue's and each pull request's machine, each with its state and inputs (#2533). */
 test("tf's loop streams every machine's state and inputs over /api/machines", async () => {
-  const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('machine-states/repo', log), GH_TOKEN: 'gho_machine_states' });
-  const site = (await serve(cwd, env)).replace(/k\/[0-9a-f]+\/$/, '');
-
   const { type, first, last } = await followUntil(
     `${site}api/machines`,
     each => named(each, 'system', 'main') !== undefined && named(each, 'issue', '55') !== undefined && named(each, 'pull-request', '101') !== undefined,
@@ -89,12 +73,6 @@ test("tf's loop streams every machine's state and inputs over /api/machines", as
 
 /** The review site's state diagram reads one machine on `/api/machine`. It answers from the same record the stream sends, so a diagram and the live view never disagree on a machine's state or inputs, and tf keeps one copy of them (#2706). */
 test('/api/machine answers the state and inputs /api/machines streams', async () => {
-  const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('machine-states/repo', log), GH_TOKEN: 'gho_machine_states' });
-  const site = (await serve(cwd, env)).replace(/k\/[0-9a-f]+\/$/, '');
-
   const { last } = await followUntil(
     `${site}api/machines`,
     each => named(each, 'issue', '55') !== undefined && named(each, 'pull-request', '101') !== undefined,
