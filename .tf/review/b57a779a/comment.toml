@@ -1,0 +1,14 @@
+target = "file"
+commit = "df135e172"
+file = "packages/twilight-factory/src/run-file.ts"
+line = 155
+column = 1
+level = 3
+comment = """
+Changed: Each git the loop starts is handed off so the system, not the loop's helper shell, cleans it up when it ends.
+Why: The helper shell never cleaned up its finished commands, and on CI they piled up until the runner could start no more processes (train run 48960738706).
+Risk: It relies on the machine's init or systemd to clean up. In a container whose first process doesn't, finished commands would pile up there instead.
+Check: That a long-running tf loop's process count stays flat.
+"""
+source = "pr #3706"
+created = 2026-12-12T10:24:15Z

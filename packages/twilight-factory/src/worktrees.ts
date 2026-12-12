@@ -1,17 +1,15 @@
-import { execFile } from 'node:child_process';
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import type { RecentPullRequest } from 'twilight-gh';
 import { hungMs, idle, issueBranch, SCHEDULED_BRANCH_PREFIX } from './agent-worktree.js';
 import { loadConfig } from './config.js';
 import { clearStaleRefLocks } from './ref-locks.js';
 import { inside, processIn, workingAgent } from './worktree-processes.js';
+import { runFile } from './run-file.js';
 
 export { processesIn } from './worktree-processes.js';
 
-const git = async (cwd: string, ...args: string[]) =>
-  (await promisify(execFile)('git', args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();
+const git = async (cwd: string, ...args: string[]) => (await runFile('git', args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();
 
 const failure = (error: unknown) => ((error as { stderr?: string }).stderr?.trim() || (error instanceof Error ? error.message : String(error))).split('\n')[0];
 
@@ -197,7 +195,7 @@ const afterPull = async (cwd: string): Promise<{ line: string; built: boolean } 
   }
   building += 1;
   try {
-    await oneBuildAtATime(async () => promisify(execFile)('sh', ['-c', command], { cwd: await git(cwd, 'rev-parse', '--show-toplevel') }));
+    await oneBuildAtATime(async () => runFile('sh', ['-c', command], { cwd: await git(cwd, 'rev-parse', '--show-toplevel') }));
   } catch (error) {
     return { line: `after_pull failed: ${buildFailure(error)}`, built: false };
   } finally {

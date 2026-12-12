@@ -1,7 +1,5 @@
-import { execFile } from 'node:child_process';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { type AgentState, type AgentStateFile, agentState } from 'twilight-agent-machine';
 import * as gh from 'twilight-gh';
 import type { Implementor } from 'twilight-state-machine';
@@ -12,6 +10,7 @@ import { type Launch, processAlive } from '../agent-requests.js';
 import { type Action, type GitHub, git, MergeConflict, nothing, pushed } from './action.js';
 import { parseReport } from '../reported-issues.js';
 import { PushRefused } from './push-refused.js';
+import { runFile } from '../run-file.js';
 
 const COMMENT_MARKER = '<!-- tf:agent-comment -->';
 // Starts, counting the first, after which a push that still conflicts or is refused drops the agent's commits for the
@@ -52,7 +51,7 @@ export interface AgentTarget {
 const setUpWorktree = async (cwd: string, dir: string) => {
   const command = (await loadConfig(cwd).catch(() => undefined))?.worktree_setup;
   if (command) {
-    await promisify(execFile)('sh', ['-c', command], { cwd: dir, maxBuffer: 64 * 1024 * 1024 }).catch(() => undefined);
+    await runFile('sh', ['-c', command], { cwd: dir }).catch(() => undefined);
   }
 };
 

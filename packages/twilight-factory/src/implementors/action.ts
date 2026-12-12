@@ -1,7 +1,6 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import type * as gh from 'twilight-gh';
 import { PushRefused } from './push-refused.js';
+import { runFile } from '../run-file.js';
 
 export type Action = () => Promise<void>;
 
@@ -10,7 +9,7 @@ export const nothing: Action = async () => undefined;
 export type GitHub = ReturnType<typeof gh.client>;
 
 export const git = async (cwd: string, ...args: string[]) =>
-  (await promisify(execFile)('git', args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();
+  (await runFile('git', args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();
 
 // The merge of the remote branch conflicted and was aborted; the agent restarts to resolve it (#1040).
 export class MergeConflict extends Error {}
