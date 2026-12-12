@@ -26,6 +26,11 @@ const LIMITED = [
   'api.github.com/graphql',
 ];
 
+// The loop prints its callers once, when it pauses, and a read counts only once answered. So /pulls answers at once and
+// the rest late: the limit it hits is the one the line is sure to cover (#3601).
+const PULLS = `${REPO}/pulls`;
+const LATE_MS = '2000';
+
 const rateLimited = (reset: number) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-callers-'));
   for (const endpoint of LIMITED) {
@@ -36,6 +41,9 @@ const rateLimited = (reset: number) => {
       `${base}.403.headers.json`,
       JSON.stringify({ 'x-ratelimit-limit': '5000', 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(reset) }),
     );
+    if (endpoint !== PULLS) {
+      writeFileSync(`${base}.403.delay.json`, LATE_MS);
+    }
   }
   return dir;
 };
@@ -45,7 +53,10 @@ const rateLimited = (reset: number) => {
 const entry = String.raw`\S+(?: \S+)? [A-Z]+ /\S* \d+`;
 const byCaller = (when: string) => new RegExp(`^github calls by caller: ${when}: ${entry}(?:, ${entry})*$`, 'm');
 
-/** The kinds alone said pull request reads cost most, but not whose (#2954). Each count names its caller and route. */
+/**
+ * The kinds alone said pull request reads cost most, but not whose (#2954). Each count names its caller and route. The other
+ * reads answer late, so the pause can't print before /pulls is counted (#3601).
+ */
 test('tf run prints its GitHub calls by caller and route', async () => {
   const reset = Math.ceil(Date.now() / 1000) + 600;
   const requests = await proxyRequests();
