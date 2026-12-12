@@ -1,13 +1,15 @@
 /**
  * How fast the review list answers with hundreds of review files, each naming a commit that a merged pull request
- * brought in (#2246). With 653 files the live loop took 10 to 18 seconds to answer `/api/reviews`.
+ * brought in (#2246). With 653 files the live loop took 10 to 18 seconds to answer `/api/reviews`. The review site is
+ * loaded once before anything is timed, so the numbers are the same whether this file runs alone or after other specs
+ * (#3531).
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
-import { freeReviewPort, serveReview } from '../review-server.ts';
+import { freeReviewPort, serveReview, warmReviewSite } from '../review-server.ts';
 
 // Kevin's aim from #2246 was about 2 seconds for both; every pane now loads in under half a second (#2315).
 const LIST_MS = 500;
@@ -18,7 +20,8 @@ const FLAGS = 600;
 let browser: Browser;
 beforeAll(async () => {
   browser = await chromium.launch();
-});
+  await warmReviewSite(browser);
+}, 120_000);
 afterAll(async () => {
   await browser?.close();
 });
