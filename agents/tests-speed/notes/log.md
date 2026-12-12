@@ -38,3 +38,16 @@ Runs read (all Train tests on split-2843-*): 48718371600, 48717854089, 487173399
 - Start-up budget: first status 813-1392 ms (limit 2000), ready 998-1635 ms (limit 2500). With 12-09: max ready 1768 over ten runs, 71% of the limit. Spread still wide; no ratchet.
 - Filed: docs/pages.test.ts full vitepress build (40-77 s in beforeAll; site.test.ts got the empty-tree fix in #2749 and is 4-7 s). Review site fade fixed at 6.5 s (review-site-mod-pane "keeps a row that just closed" 10.6-11 s).
 - Still slow, not filed (covered by ci-speed / #2748 / #2921): worktrees.test.ts 55-68 s, dispatch.test.ts ~65 s, tf-mod.test.ts 52-58 s, review-site-system-live "new pull request shows" 22-23 s (QUIET_MS 7 s plus ~15 s unexplained; handOver's dead-loop wait is already fixed in 52d12e765, loop is alive here).
+
+## 2026-12-12
+
+Runs read (all green Train tests): 48916071350 (fork-3642), 48919255207 (fork-3645), 48922475981 (fork-3648), 48925254307 (train-3), 48925308923 (train-2). jobs.json has no step times now; take step bounds from the log's `##[group]Run` timestamps.
+
+- Specs step 1220-1395 s on 3 workers, sum of file times 3105-3555 s. The tail is balanced: the last files to finish are all under 1 s.
+- Budgets step dropped to 146-177 s (was 263-293 s). system-tab is now 28-30 s (was 141 s), refresh 0.1 s (was 18 s). Both earlier findings landed.
+- Vitest's summary now gives a split: setup 12-14% of the specs' time, about 0.8 s a file. Filed with the setup.ts candidates (per-file RSA CA, pi-tui import via status-row).
+- Filed: files-tab budget "Once the page settles" 10-40 s on a 3 s quiet window, while VS Code draws in ~0.7 s cold.
+- Filed: start-up ratchet. 15 runs: max first status 1448, ready 1768. Today 779-1025 / 975-1257.
+- Vitest also prints "595 workers spawned, ~133ms each, ~26 s faster with isolate: false". Not filed: small, and shared module state across files is a risk.
+- Seen, not speed: tests/vitest.config.ts has `globalSetup` twice (#3644 and #3647 fixes both landed), so global-setup.ts never runs, only warm-review-cache.ts.
+- Still the slowest files: dispatch 56-67 s, worktrees 56-73 s, tf-mod 48-61 s, memory budget 45 s, trains/breakage 35-48 s.
