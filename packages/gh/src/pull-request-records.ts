@@ -166,16 +166,22 @@ interface ListedFile {
   patch?: string;
 }
 
-// GraphQL has no patches, so each open pull request costs one REST read, ETag-cached.
-const filesOf = async ({ get }: PollContext, node: RecordNode): Promise<PullRequestRecordFile[]> =>
-  node.state === 'OPEN'
-    ? (await get<ListedFile[]>('GET /repos/{owner}/{repo}/pulls/{pull_number}/files', { pull_number: node.number, per_page: 100 })).map(file => ({
-        path: file.filename,
-        additions: file.additions,
-        deletions: file.deletions,
-        patch: file.patch ?? null,
-      }))
-    : [];
+// GraphQL has no patches, so each open pull request costs one REST read, ETag-cached. A failed read leaves its files
+// empty rather than dropping every record in the poll.
+const filesOf = async ({ get }: PollContext, node: RecordNode): Promise<PullRequestRecordFile[]> => {
+  if (node.state !== 'OPEN') {
+    return [];
+  }
+  try {
+    const files = await get<ListedFile[]>('GET /repos/{owner}/{repo}/pulls/{pull_number}/files', { pull_number: node.number, per_page: 100 });
+    return files.map(file => ({ path: file.filename, additions: file.additions, deletions: file.deletions, patch: file.patch ?? null }));
+  } catch (error) {
+    if (isRateLimit(error)) {
+      throw error;
+    }
+    return [];
+  }
+};
 
 // GitHub's clock and ours differ; a pull request updated this close to the last poll is read again.
 const SKEW_MS = 5 * 60_000;
