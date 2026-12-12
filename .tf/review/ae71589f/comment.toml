@@ -1,0 +1,14 @@
+target = "file"
+commit = "df7f6535"
+file = "tests/global-setup.ts"
+line = 12
+column = 1
+level = 2
+comment = """
+Changed: Before any spec runs, the test suite starts one review server so the page's shared, prebuilt libraries already exist when the specs start their own servers.
+Why: main's run 48918108725 timed out two review-page specs whose page never asked for the pane (#3647). The likely cause is several servers building that shared folder at once on a cold runner, where one deletes the folder another's page is loading.
+Risk: A guess. The failure did not reproduce here, alone or with a dozen servers starting at once, so the cause is inferred from Vite's code and the earlier #3454 fix for the same symptom. Outside the tests, review servers that start together on a cold folder can still race.
+Check: That pane-blocked-nesting and review-site-agents-overlay stop timing out on main.
+"""
+source = "issue #3647"
+created = 2026-12-12T02:58:57Z
