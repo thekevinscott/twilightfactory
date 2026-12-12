@@ -1,5 +1,5 @@
 /**
- * `tf throughput` is read from the merges on `main` alone, so it needs no stored state and no GitHub (#1646). The one
+ * `tf throughput` is read from the merges on `main` alone, so it needs no stored state and no GitHub (#1646). The
  * exception is when each issue opened, which it reads from the copy of the issues tf's loop keeps on disk (#3210).
  */
 import { execFile, execFileSync } from 'node:child_process';
