@@ -1,0 +1,11 @@
+target = "pr"
+commit = "0adb9a2f"
+level = 2
+comment = """
+Changed: The timing specs exempt Escape from the issue view back to the list from the 0.1 s budget. It took 159 ms on CI.
+Why: Kevin asked to be told each exception (#3660). Likely Claude Code waiting to tell a lone Escape from the start of another key before the list draws.
+Risk: The issue says not to raise the budget, so this operation stays slow with nothing failing until the design changes. Its time is still logged on every run.
+Check: Whether this key's time is worth chasing in the mod, or whether this exception stands.
+"""
+source = "issue #3660"
+created = 2026-12-12T11:30:00Z

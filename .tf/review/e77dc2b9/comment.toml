@@ -1,0 +1,11 @@
+target = "pr"
+commit = "0adb9a2f"
+level = 2
+comment = """
+Changed: The timing specs exempt tf prompt issue <N> from the 0.1 s budget. It took 107 ms on CI.
+Why: Kevin asked to be told each exception (#3660). Node's start, then the loop builds the agent's task.
+Risk: The issue says not to raise the budget, so this operation stays slow with nothing failing until the design changes. Its time is still logged on every run.
+Check: Whether a lighter start for the commands that ask the loop is worth it, or whether this exception stands.
+"""
+source = "issue #3660"
+created = 2026-12-12T11:30:00Z
