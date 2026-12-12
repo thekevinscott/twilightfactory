@@ -251,7 +251,8 @@ export function agentRequest($: EngineInterface, cwd: string, line: string) {
 }
 
 // When a tf-worker ends, its state file says complete if it answered. Otherwise it stays working with no pid, so tf
-// starts it again. A subagent the engine no longer lists is found by its transcript.
+// starts it again. A subagent the engine no longer lists is found by its transcript. Whatever it left running from its
+// worktree is stopped, so nothing it started outlives it.
 export async function agentEnded($: EngineInterface, agentId: string, answered: boolean) {
   ended.set(agentId, answered);
   void refreshAgents($).catch(() => undefined);
@@ -260,11 +261,16 @@ export async function agentEnded($: EngineInterface, agentId: string, answered: 
   if (agent?.description && !TF_AGENT.test(agent.description)) {
     ended.delete(agentId);
   }
-  const cwd = worktrees.get(agentId) ?? agent?.cwd;
+  const worktree = worktrees.get(agentId);
+  const cwd = worktree ?? agent?.cwd;
   if (!(cwd && agent?.description && TF_AGENT.test(agent.description))) {
     return;
   }
   if (await dropPid($, agentId, cwd, agent.description, answered)) {
     ended.delete(agentId);
+    // Only a worktree tf started it in: a taken-over subagent's folder may be the main checkout, where the loop runs (#3701).
+    if (worktree) {
+      await run($, ['node', cliPath($.plugin.root), 'stop-processes', worktree]).catch(() => undefined);
+    }
   }
 }

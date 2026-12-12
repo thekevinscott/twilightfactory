@@ -1,0 +1,14 @@
+target = "file"
+commit = "9f3f1adb8"
+file = "tests/vitest.config.ts"
+line = 26
+column = 5
+level = 3
+comment = """
+Changed: Nothing runs differently. The spec config's first of two global setups, tests/global-setup.ts, is gone; the second, tests/warm-review-cache.ts, already replaced it in every run.
+Why: Two fixes on main each added a global setup under the same key, and the lint hook refuses to commit the file with both while this pull request changes it.
+Risk: tests/global-setup.ts is now unused. If someone meant both to run, that intent stays lost, as it already was on main.
+Check: Whether tests/global-setup.ts should be deleted or merged into warm-review-cache.ts.
+"""
+source = "pr #2917"
+created = 2026-12-12T03:34:00Z

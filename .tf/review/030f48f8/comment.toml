@@ -1,0 +1,11 @@
+target = "pr"
+commit = "e0a8521f2"
+level = 3
+comment = """
+Changed: The shared test helpers gitRepo() and originRepo() build their repo once per test worker and give each test a copy, so a test pays about 4 ms for its repo instead of 17 to 38 ms.
+Why: Specs rebuilt the same git repo in every test (#3657, part of #3654).
+Risk: Only the two shared helpers, with about 440 call sites, are covered. About 44 spec files still run git init on their own, and the fake GitHub data is read in place, not copied, since tests only read it. Every test in a worker now gets the same commit hashes, so a spec that relied on a unique hash would break.
+Check: Whether the specs that build their own repos are worth moving onto these helpers as a follow-up.
+"""
+source = "issue #3657"
+created = 2026-12-12T03:43:39Z
