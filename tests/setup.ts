@@ -59,7 +59,7 @@ const cli = ['node', fileURLToPath(new URL('../packages/twilight-factory/dist/cl
 // A file counts when it, or a file it imports by relative path up to two deep, names a helper below.
 const usesProxy = (file: string, depth = 2): boolean => {
   const source = readFileSync(file, 'utf8');
-  if (/\b(?:startTf|runTf|proxyEnv|proxySession|requestLog|proxyRequests|startLoop|loopLog)\b/.test(source)) {
+  if (/\b(?:startTf|runTf|proxyEnv|proxySession|proxyReset|requestLog|proxyRequests|startLoop|loopLog)\b/.test(source)) {
     return true;
   }
   if (depth === 0) {
@@ -143,6 +143,11 @@ const proxyEnv = (fixture: string, log?: string) => {
     githubChanged(id);
   }
   return env;
+};
+
+// Points a session at the next test's fixture and forgets its requests, for a loop shared by a file's tests (#3669).
+const proxyReset = (log: string, fixture: string) => {
+  proxy.session(fixtures(fixture), log).reset();
 };
 
 // For code that runs in the test's own process: pass `session.fetch` to it, read `session.requests`.
@@ -319,6 +324,7 @@ const helpers = {
   originRepo: origins.originRepo,
   proxyEnv,
   proxySession,
+  proxyReset,
   startTf,
   runTf,
   waitForStatus,
@@ -339,6 +345,7 @@ declare global {
   var originRepo: typeof helpers.originRepo;
   var proxyEnv: typeof helpers.proxyEnv;
   var proxySession: typeof helpers.proxySession;
+  var proxyReset: typeof helpers.proxyReset;
   var startTf: typeof helpers.startTf;
   var runTf: typeof helpers.runTf;
   var waitForStatus: typeof helpers.waitForStatus;

@@ -1,3 +1,4 @@
+// biome-ignore-all lint/style/noExcessiveLinesPerFile: at the limit before #3669's pause; split it in its own change.
 import * as gh from 'twilight-gh';
 import { closeSuperseded } from './agent-owner.js';
 import { agentIssues } from './agent-worktree.js';
@@ -10,6 +11,7 @@ import { tfCore } from './core.js';
 import { onRan } from './entity.js';
 import { githubRepo } from './github-repo.js';
 import { followMachines } from './machine-states.js';
+import { pauseControl } from './loop-pause.js';
 import { type IssueQuery, issueBackend } from './issue-backend.js';
 import { orMissing } from './missing.js';
 import { queueReader } from './queue.js';
@@ -91,44 +93,46 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
     }
   };
   const changedIssues = folded(cwd, () => process.stdout.write('changed: issues\n'));
-  const core = tfCore({
-    cwd,
-    agentRequests: journalRequests(line => process.stdout.write(line)),
-    ...(ticks ? { ticked: (machine: string, count: number) => process.stdout.write(`tick: ${machine} ${count}\n`) } : {}),
-    // The pane reads the release on offer on its next refresh, which a `changed:` line starts.
-    releasesChanged: () => process.stdout.write('changed: releases\n'),
-    readState: signedIn => Promise.all([snapshot(cwd, signedIn), closedIssues(signedIn.github, signedIn.repo).catch(() => [])]),
-    screen: {
-      signIn: verification => print('sign in', verification && `enter ${verification.userCode} at ${verification.verificationUri}`),
-      state: (text, running) => {
-        if (text.startsWith(PAUSED) && !last.get('main')?.startsWith(PAUSED)) {
-          void logCalls('at rate limit', onError);
-        }
-        print('main', running ? `${text} (${running} run in progress)` : text);
+  const newCore = () =>
+    tfCore({
+      cwd,
+      agentRequests: journalRequests(line => process.stdout.write(line)),
+      ...(ticks ? { ticked: (machine: string, count: number) => process.stdout.write(`tick: ${machine} ${count}\n`) } : {}),
+      // The pane reads the release on offer on its next refresh, which a `changed:` line starts.
+      releasesChanged: () => process.stdout.write('changed: releases\n'),
+      readState: signedIn => Promise.all([snapshot(cwd, signedIn), closedIssues(signedIn.github, signedIn.repo).catch(() => [])]),
+      screen: {
+        signIn: verification => print('sign in', verification && `enter ${verification.userCode} at ${verification.verificationUri}`),
+        state: (text, running) => {
+          if (text.startsWith(PAUSED) && !last.get('main')?.startsWith(PAUSED)) {
+            void logCalls('at rate limit', onError);
+          }
+          print('main', running ? `${text} (${running} run in progress)` : text);
+        },
+        warn: warning => print('warning', warning),
+        // The pane machine reruns only when GitHub's open issue list changes; the Claude Code mod refreshes on this line (#670).
+        issues: issues => {
+          print('issues', `${issues.length} open`);
+          changedIssues();
+        },
+        fail: text => print('issues', text),
+        notify: text => process.stdout.write(`${text}\n`),
       },
-      warn: warning => print('warning', warning),
-      // The pane machine reruns only when GitHub's open issue list changes; the Claude Code mod refreshes on this line (#670).
-      issues: issues => {
-        print('issues', `${issues.length} open`);
-        changedIssues();
+      agents: {
+        tend: async (token, repo) => {
+          const found = await agentIssues(cwd).catch((error: unknown) => {
+            onError(error);
+            return [];
+          });
+          await closeSuperseded(
+            gh.client(token, {}, { background: true }),
+            repo,
+            found.map(({ issue }) => issue),
+          ).catch(onError);
+        },
       },
-      fail: text => print('issues', text),
-      notify: text => process.stdout.write(`${text}\n`),
-    },
-    agents: {
-      tend: async (token, repo) => {
-        const found = await agentIssues(cwd).catch((error: unknown) => {
-          onError(error);
-          return [];
-        });
-        await closeSuperseded(
-          gh.client(token, {}, { background: true }),
-          repo,
-          found.map(({ issue }) => issue),
-        ).catch(onError);
-      },
-    },
-  });
+    });
+  let core = newCore();
   // The review site's open toast streams; only while a page listens (#2109).
   const noticeListeners = new Set<(line: string) => void>();
   const printNotice = (text: string) => {
@@ -137,6 +141,10 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
     for (const listener of noticeListeners) {
       listener(line);
     }
+  };
+  const startCore = () => {
+    void core.show();
+    void core.start({ closed: { onNotice: printNotice, onBuilt: () => undefined }, onError });
   };
   const readQueue = queueReader(async () => core.gitHub());
   const reads: LoopReads = {
@@ -267,6 +275,15 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
     openings: async () => ({ openings: await (await import('./issue-files.js')).issueOpenings(cwd) }),
     bugIssues: async () => ({ issues: await (await import('./issue-files.js')).bugIssues(cwd) }),
     systemChanges: onRan,
+    ...pauseControl({
+      cwd,
+      stop: () => core.stop(),
+      start: () => {
+        core = newCore();
+        startCore();
+      },
+      forgetPrinted: () => last.clear(),
+    }),
   };
   // A second loop for the repository would unlink the running one's socket and act on GitHub beside it (#1635).
   const serving = githubRepo(cwd).then(async repo => {
@@ -278,7 +295,6 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
     serveActiveSession(repo, reads);
   }, onError);
   setInterval(() => void logCalls('last hour', onError), HOUR).unref();
-  void serving.then(() => core.show());
   // No Pi here to reload into, so the loop exits on new code and whoever started it starts it again: the mod does each refresh.
   let exiting = false;
   // Exiting mid-build would kill after_pull with the loop and leave a half-built dist to start on (#1174).
@@ -292,5 +308,5 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
     // biome-ignore lint/nursery/noProcessExit: the loop's timers never end, and exiting is how it restarts on new code.
     process.exit(0);
   });
-  void serving.then(() => core.start({ closed: { onNotice: printNotice, onBuilt: () => undefined }, onError }));
+  void serving.then(startCore);
 };
