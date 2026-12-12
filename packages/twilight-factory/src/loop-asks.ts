@@ -1,4 +1,4 @@
-import { fromLoop } from './active-session.js';
+import { fromLoop } from './loop-socket.js';
 import type { BugIssue } from './throughput.js';
 
 // `tf state` and `tf status` ask tf's loop, which reads with its one client, so only the loop's client talks to GitHub (#1159).
