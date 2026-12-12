@@ -33,6 +33,7 @@ export interface GHEvents {
   'main.commits_since_run': MainValues['main.commits_since_run'];
   'main.fix_passed': MainValues['main.fix_passed'];
   'main.dispatch_failed': MainValues['main.dispatch_failed'];
+  'main.statuses': MainValues['main.statuses'];
   runs: RunsValues[keyof RunsValues] | ActionsRun | CommitCheckRuns;
   'runs.newest': RunsValues['runs.newest'];
   'runs.ci': RunsValues['runs.ci'];

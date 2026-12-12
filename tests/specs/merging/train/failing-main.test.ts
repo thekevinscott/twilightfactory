@@ -19,6 +19,18 @@ const failingAt = (fixture: ReturnType<typeof github>, sha: string) =>
     },
   ]);
 
+// A tests run on main as GitHub lists it among all of the repository's runs.
+const mainRun = (id: number, sha: string, conclusion: string) => ({
+  ...trainRun(id, sha, conclusion),
+  name: 'Tests',
+  display_title: 'Tests',
+  path: '.github/workflows/tests.yml',
+  event: 'workflow_dispatch',
+  head_branch: 'main',
+  run_attempt: 1,
+  pull_requests: [],
+});
+
 const cancels = (loop: Awaited<ReturnType<typeof runLoop>>, id: number) =>
   loop.sent().filter(request => request.method === 'POST' && pathOf(request) === `/actions/runs/${id}/cancel`).length;
 
@@ -79,5 +91,23 @@ describe('Under merge = train, while main fails', () => {
     await expect.poll(loop.ticks, { timeout: 30_000 }).toBeGreaterThanOrEqual(4);
     expect(branchHead(origin, 'train')).toBe('');
     expect(fixTrains(origin)).toEqual([]);
+  }, 90_000);
+
+  /**
+   * A later run on main passed while the fixer is still open, so main no longer fails and the train goes again. The
+   * fixer rides its own fork either way (#3650).
+   */
+  test('It builds a train once a run on a later main passes, while the red issue is still open', async () => {
+    const { origin, author, checkout, main, heads } = repos([12]);
+    const later = landOnMain(author, 'later.txt');
+    const fixture = github([feeder(12, heads[12] ?? '')]);
+    fixture.mainHead(later);
+    failingAt(fixture, main);
+    fixture.write('actions/runs.json', {
+      total_count: 2,
+      workflow_runs: [mainRun(8, later, 'success'), mainRun(7, main, 'failure')],
+    });
+    await runLoop(checkout, fixture.dir);
+    await expect.poll(() => branchHead(origin, 'train'), { timeout: 40_000 }).not.toBe('');
   }, 90_000);
 });
