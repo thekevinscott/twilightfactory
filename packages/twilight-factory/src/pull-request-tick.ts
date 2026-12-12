@@ -77,8 +77,14 @@ type MergeStates = () => Promise<StoredMergeStates>;
 
 // From tf's copy, which gh's poll keeps (#3400). Before its first poll none counts as conflicting or blocked; the copy
 // filling runs every machine again.
-const mergeStatesOnce = (cwd: string): MergeStates =>
-  once(async () => (await storedMergeStates(cwd)) ?? { conflicting: new Set<number>(), blocked: new Set<number>() });
+const mergeStatesOnce = (cwd: string, open: OpenPullRequest[]): MergeStates =>
+  once(
+    async () =>
+      (await storedMergeStates(cwd, new Map(open.map(({ number, headSha }) => [number, headSha])))) ?? {
+        conflicting: new Set<number>(),
+        blocked: new Set<number>(),
+      },
+  );
 
 const conflictingIn =
   (states: MergeStates, number: number): Conflicted =>
@@ -202,7 +208,7 @@ export const tickPullRequestNumber = async (tick: PullRequestTick, number: numbe
     );
     return;
   }
-  const states = mergeStatesOnce(tick.cwd);
+  const states = mergeStatesOnce(tick.cwd, open);
   return tickPullRequest(tick, pr, conflictingIn(states, number), stuckIn(tick.github, tick.repo, states, number));
 };
 
@@ -223,7 +229,7 @@ export const tickPullRequests = async (given: PullRequestTick, onError: (number:
       open.map(({ headSha }) => headSha),
     );
   }
-  const states = mergeStatesOnce(tick.cwd);
+  const states = mergeStatesOnce(tick.cwd, open);
   const details = once(async () => gh.pullRequestDetails(tick.github, tick.repo, [...(await states()).blocked]));
   const stuckOne = (number: number) => async () =>
     (await states()).blocked.has(number) && (await details()).some(detail => detail.number === number && gh.isStuck(detail));

@@ -3,6 +3,8 @@ import { defineWatcher, type Found } from './events.js';
 // One open pull request's merge state, as GitHub's GraphQL names it.
 export interface MergeState {
   number: number;
+  // The head commit GitHub computed the state for, so a state read before a push isn't taken for the new head (#3572).
+  head: string | null;
   mergeable: string;
   mergeStateStatus: string | null;
 }
@@ -13,13 +15,14 @@ export interface MergeStates {
 
 interface MergeStateNode {
   number: number;
+  headRefOid?: string;
   mergeable: string;
   mergeStateStatus?: string;
 }
 
 const conflictsQuery = `
 query Conflicts($owner: String!, $repo: String!) {
-  repository(owner: $owner, name: $repo) { pullRequests(states: OPEN, first: 100) { nodes { number mergeable mergeStateStatus } } }
+  repository(owner: $owner, name: $repo) { pullRequests(states: OPEN, first: 100) { nodes { number headRefOid mergeable mergeStateStatus } } }
 }`;
 
 // Every open pull request's merge state in one query: a REST read per pull request embeds the repository, which every
@@ -38,7 +41,14 @@ export const mergeStateWatcher = () => {
         {
           type: 'merge_states.read',
           key: String(polls),
-          data: { pullRequests: nodes.map(({ number, mergeable, mergeStateStatus }) => ({ number, mergeable, mergeStateStatus: mergeStateStatus ?? null })) },
+          data: {
+            pullRequests: nodes.map(({ number, headRefOid, mergeable, mergeStateStatus }) => ({
+              number,
+              head: headRefOid ?? null,
+              mergeable,
+              mergeStateStatus: mergeStateStatus ?? null,
+            })),
+          },
         },
       ];
     },
