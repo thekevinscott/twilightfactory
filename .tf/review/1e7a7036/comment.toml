@@ -1,0 +1,14 @@
+target = "file"
+commit = "62667789"
+file = "packages/twilight-factory/src/queue.ts"
+line = 1
+column = 1
+level = 2
+comment = """
+Changed: The analytics tab now reads pull requests from GitHub, four weeks back, to chart the queue. tf keeps what it read in memory, so each later refresh reads back only a few minutes past the newest update it holds.
+Why: The queue chart needs when each pull request opened, closed and landed, which git alone can't tell (#3245).
+Risk: A restart reads all four weeks again, about one page of 100 pull requests per 100 touched, on the shared token. A pull request left open and untouched for over four weeks is missed. Landings are GitHub's merge times, so a train's riders count when GitHub marks them merged.
+Check: That the queue chart's landings match the merges chart, and that opening the analytics tab doesn't eat the rate limit.
+"""
+source = "issue #3245"
+created = 2026-12-11T15:48:18Z

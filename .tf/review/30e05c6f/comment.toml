@@ -1,0 +1,14 @@
+target = "file"
+commit = "c227b92c4"
+file = "packages/twilight-factory/src/train.ts"
+line = 354
+column = 1
+level = 3
+comment = """
+Changed: While main fails, the trains are held back the same way as when the runners are full, and only splits built on the failing main are dropped. A next train or fork on it is cancelled and rebuilt after the fix, and a train on it whose run already failed still splits once main is fixed.
+Why: The smallest change that holds every train run but the fixer's (#3542).
+Risk: tf's record of the train's decision shows the runners as full while main fails, which can mislead someone reading why a train waits.
+Check: Whether the system tab should say "main failing" rather than "runners full".
+"""
+source = "issue #3542"
+created = 2026-12-12T00:04:51Z
