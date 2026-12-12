@@ -50,7 +50,8 @@ const open = async () => {
 describe('Skeleton placeholders while a tab loads', () => {
   /**
    * A direct load of `/system/` whose read has not answered shows a throughput card with a placeholder for each of
-   * its four charts, lead included (#3210), and a tokens card. Once the read answers, the placeholders give way to the real cards.
+   * its five charts, lead (#3210) and the queue's (#3245) among them, and a tokens card. Once the read answers, the
+   * placeholders give way to the real cards.
    */
   test('The system tab shows skeleton cards and charts until its data arrives', async () => {
     const { url, page } = await open();
@@ -64,7 +65,7 @@ describe('Skeleton placeholders while a tab loads', () => {
     await skeleton.waitFor({ timeout: WAIT_MS });
     expect(await skeleton.getAttribute('aria-busy')).toBe('true');
     expect(await skeleton.locator('.card').count()).toBe(2);
-    expect(await skeleton.locator('.bone.chart').count()).toBe(4);
+    expect(await skeleton.locator('.bone.chart').count()).toBe(5);
 
     await expect.poll(() => held.length, { timeout: WAIT_MS }).toBeGreaterThan(0);
     for (const route of held.splice(0)) {
