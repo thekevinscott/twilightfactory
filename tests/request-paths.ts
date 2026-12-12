@@ -9,7 +9,6 @@ export const plainReads: Record<string, number[]> = {
   'GET /repos/{owner}/{repo}/commits/{ref}/check-runs': [1387, 1391],
   'GET /repos/{owner}/{repo}/commits/{ref}/statuses': [1390],
   'GET /repos/{owner}/{repo}/compare/{basehead}': [1390, 1391],
-  'GET /repos/{owner}/{repo}/git/commits/{commit_sha}': [1390],
   'GET /repos/{owner}/{repo}/issues': [1390, 1391],
   'GET /repos/{owner}/{repo}/issues/comments': [1391],
   'GET /repos/{owner}/{repo}/issues/{issue_number}': [1391, 1392],

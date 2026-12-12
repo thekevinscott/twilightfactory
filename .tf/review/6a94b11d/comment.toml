@@ -1,0 +1,11 @@
+target = "pr"
+commit = "f0ba2014e"
+level = 2
+comment = """
+Changed: `tf issue list` now answers from tf's local copy of the issues instead of GitHub, and the allowlist drops one direct read that nothing makes any more. Every other direct GitHub read is still there.
+Why: #3273 asks that every feature read the local copy and gh only keep it current. Doing all of it is far more than one pull request: about 27 kinds of read across the loop, the machines, the CLI, agent prompts and the review site, and many need data the copy doesn't hold yet (job logs, annotations, check runs, commit statuses, releases, rulesets, sub-issues, merge state, drafts, file diffs).
+Risk: This pull request closes #3273 while most of it is undone. The rest needs follow-up issues, or the direct reads stay.
+Check: That follow-up issues get filed for the rest. Reads the copy can already answer, in order of how often they run: open pull requests on every pull-request and train tick, a train head's run on every train tick, recent pull requests on every pull-request tick, the open issue list for the pane and state reads, and the system tab's pull requests and issues. The copy needs new data before the rest can move.
+"""
+source = "issue #3273"
+created = 2026-12-11T17:28:53Z
