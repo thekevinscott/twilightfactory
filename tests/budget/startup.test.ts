@@ -3,7 +3,7 @@
  */
 import { expect as expectTerminal, type Terminal } from 'curtaincall';
 import { type TerminalFactory, test } from 'curtaincall/vitest';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 
 // tf's start-up budget (#268): how long from spawn until tf shows its status row, and until that row has left `checking`.
 // This file runs alone, after the other specs (SUITE=budget, see tests/vitest.config.ts), so their load doesn't move it.
@@ -20,21 +20,24 @@ const checking = /⚪\s+checking/;
 
 // Polls the screen every 10ms, finer than curtaincall's 100ms, so the times are the program's, not the poll's.
 const until = async (term: Terminal, ready: (screen: string) => boolean) => {
-  while (
-    !ready(
-      term
-        .getViewableBuffer()
-        .map(row => row.join(''))
-        .join('\n'),
-    )
-  ) {
-    if (!term.isAlive) {
-      throw new Error(`tf exited before it was ready:\n${term.toSnapshot()}`);
-    }
-    await new Promise(resolve => {
-      setTimeout(resolve, 10);
-    });
-  }
+  await vi.waitFor(
+    () => {
+      if (!term.isAlive) {
+        throw new Error(`tf exited before it was ready:\n${term.toSnapshot()}`);
+      }
+      if (
+        !ready(
+          term
+            .getViewableBuffer()
+            .map(row => row.join(''))
+            .join('\n'),
+        )
+      ) {
+        throw new Error(`tf is not ready:\n${term.toSnapshot()}`);
+      }
+    },
+    { timeout: 10_000, interval: 10 },
+  );
   return performance.now();
 };
 

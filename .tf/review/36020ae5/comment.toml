@@ -1,0 +1,11 @@
+target = "pr"
+commit = "f7c17815"
+level = 3
+comment = """
+Changed: The guard catches waits in the specs, not delays that fixtures act out.
+Why: A fake process that hangs or answers late is the behaviour under test, not a wait (#3658).
+Risk: Two such delays still cost time: loop-slow-answer's server answers after 11 s to prove tf waits past 10 s, and pull-build's build pauses 6 s mid-way. The loop-swap helper also still polls every 50 ms in a child process, since startLoop is synchronous.
+Check: Whether tf should take its 10 s state timeout from a setting, so loop-slow-answer can run in a fraction of a second.
+"""
+source = "issue #3658"
+created = 2026-12-12T03:54:08Z

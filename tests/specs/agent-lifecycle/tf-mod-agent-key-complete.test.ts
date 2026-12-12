@@ -2,13 +2,14 @@
  * The a key and /clear on an issue whose agent already finished (#1461).
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
-import { startClaude } from '../../claude-code.ts';
+import { clockTicks, startClaude } from '../../claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -51,16 +52,23 @@ test('a on an issue whose agent finished starts a new agent on one press', async
 test('After /clear the mod starts no agent on an issue whose agent finished', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const { cwd, stateFile } = finishedRepo();
-  const env = { ...proxyEnv('claude-code/issue-view-complete', log), GH_TOKEN: 'gho_mod', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', TF_REFRESH_MS: '300' };
+  const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
+  const env = {
+    ...proxyEnv('claude-code/issue-view-complete', log),
+    GH_TOKEN: 'gho_mod',
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+    TF_REFRESH_MS: '300',
+    TF_SYSTEMD_LOG: systemd,
+  };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('/clear');
   await expectTerminal(term.getByText('/clear')).toBeVisible();
   term.write('\r');
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
-  await new Promise(resolve => {
-    setTimeout(resolve, 3000);
-  });
+  // Four more clock ticks: the mod has refreshed several times since the reset.
+  const ticked = clockTicks(systemd);
+  await expect.poll(() => clockTicks(systemd), { timeout: 15_000 }).toBeGreaterThan(ticked + 3);
   expect(claims(log, 91)).toBe(false);
   expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toMatchObject({ state: 'complete' });
 }, 60_000);

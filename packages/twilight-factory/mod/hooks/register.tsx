@@ -342,6 +342,7 @@ export const register: Register = on => {
   const moved = (row: string | false | undefined) => {
     if (row) {
       session.ringed = row;
+      session.keyRing = row;
       ringMoved(row);
       session.keyMoves += 1;
     }
@@ -425,8 +426,9 @@ export const register: Register = on => {
       modal = popover?.modal ?? [];
       session.over = popover?.kind;
       barFor = e.props.isFocused ? session.ringed : undefined;
-      const commands = await ringedCommands($, shown, barFor);
-      const [live, open, withClosed, searching] = [await read($, agents), await read($, expanded), await read($, closedShown), await searchOpen($)];
+      const open = await read($, expanded);
+      const commands = await ringedCommands($, shown, barFor, open);
+      const [live, withClosed, searching] = [await read($, agents), await read($, closedShown), await searchOpen($)];
       session.searching = searching;
       const room = listRoom(e.props.scroll.bodyRows, shown, searching, commands !== undefined);
       const { shown: listed, faded } = await searched($, shown, await read($, fading));
