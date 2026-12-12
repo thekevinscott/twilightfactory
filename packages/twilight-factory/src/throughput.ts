@@ -6,6 +6,7 @@ import { type BugDay, type BugIssue, bugDays } from './bug-days.js';
 import { failingByDay, type Spell } from './failing.js';
 import { inBatches } from './in-batches.js';
 import { byDay, withLeads } from './throughput-days.js';
+import { waited } from './throughput-wait.js';
 import { type Spent, tokens } from './tokens.js';
 
 export type { BugDay, BugIssue } from './bug-days.js';
@@ -18,6 +19,7 @@ export interface Merge {
   issue: number | null;
   lines: number;
   leadMinutes: number | null;
+  waitMinutes: number | null;
 }
 
 export interface Day {
@@ -27,6 +29,7 @@ export interface Day {
   lines: number;
   medianGapMinutes: number | null;
   medianLeadMinutes: number | null;
+  medianWaitMinutes: number | null;
   // Absent when tf's loop didn't answer with main's tests runs (#3218).
   failingMinutes?: number;
   trains: number;
@@ -57,7 +60,9 @@ export interface Failure {
 
 const git = async (cwd: string, args: string[]) => (await promisify(execFile)('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })).stdout;
 
-const parse = (chunk: string): Merge & { train: [string, string] | undefined; branch: string; parents: string[] } => {
+const parse = (
+  chunk: string,
+): Omit<Merge, 'waitMinutes'> & { head: string | undefined; train: [string, string] | undefined; branch: string; parents: string[] } => {
   const [header = '', ...rest] = chunk.trim().split('\n');
   const [sha = '', at = '', subject = '', parents = ''] = header.split('\t');
   const stat = rest.join(' ');
@@ -70,6 +75,7 @@ const parse = (chunk: string): Merge & { train: [string, string] | undefined; br
     issue: Number(subject.match(/ from (?:\S+\/)?issue-(?<number>\d+)$/)?.groups?.number) || null,
     lines: count('insertion') + count('deletion'),
     leadMinutes: null,
+    head: parents.split(' ')[1],
     branch,
     train: isTrainBranch(branch) ? (parents.split(' ') as [string, string]) : undefined,
     parents: parents.split(' '),
@@ -181,7 +187,10 @@ export const throughput = async (cwd: string, since: string, opened: Record<stri
     const landedTrain: Train[] = train ? [{ at: merge.at, branch, pullRequest: merge.pullRequest, pullRequests: riders.length }] : [];
     return { merges: landedRiders.length > 0 ? landedRiders : [merge], trains: landedTrain };
   });
-  const merges: Merge[] = perTrain.flatMap(each => each.merges);
+  const merges: Merge[] = await waited(
+    cwd,
+    perTrain.flatMap(each => each.merges),
+  );
   const trains: Train[] = perTrain.flatMap(each => each.trains);
   withLeads(merges, opened);
   const failures = failuresOf(trains);
@@ -204,7 +213,19 @@ export const withFailing = (days: Day[], spells: Spell[], since: string, now = D
   const all = new Map(days.map(day => [day.day, day]));
   for (const day of failing.keys()) {
     if (!all.has(day)) {
-      all.set(day, { day, merges: 0, issues: 0, lines: 0, medianGapMinutes: null, medianLeadMinutes: null, trains: 0, failed: 0, splits: 0, passRate: null });
+      all.set(day, {
+        day,
+        merges: 0,
+        issues: 0,
+        lines: 0,
+        medianGapMinutes: null,
+        medianLeadMinutes: null,
+        medianWaitMinutes: null,
+        trains: 0,
+        failed: 0,
+        splits: 0,
+        passRate: null,
+      });
     }
   }
   return [...all.values()].sort((a, b) => a.day.localeCompare(b.day)).map(day => Object.assign(day, { failingMinutes: failing.get(day.day) ?? 0 }));
@@ -247,7 +268,7 @@ export const tokensTable = ({ days, agents }: { days: (Spent & { day: string })[
 export const throughputTable = (days: Day[]) => {
   const most = Math.max(1, ...days.map(day => day.merges));
   const rows = [
-    ['day', 'merges', 'issues', 'lines', 'gap', 'trains', 'failed', 'splits', 'pass', 'lead', 'failing', ''],
+    ['day', 'merges', 'issues', 'lines', 'gap', 'trains', 'failed', 'splits', 'pass', 'lead', 'wait', 'failing', ''],
     ...days.map(day => [
       day.day,
       String(day.merges),
@@ -259,6 +280,7 @@ export const throughputTable = (days: Day[]) => {
       String(day.splits),
       day.passRate === null ? '-' : `${Math.round(day.passRate * 100)}%`,
       gap(day.medianLeadMinutes),
+      gap(day.medianWaitMinutes),
       day.failingMinutes === undefined || day.failingMinutes === 0 ? '-' : gap(day.failingMinutes),
       '#'.repeat(Math.ceil((40 * day.merges) / most)),
     ]),

@@ -1,13 +1,10 @@
 /**
  * `tf throughput` is read from the merges on `main` alone, so it needs no stored state and no GitHub (#1646). The
- * exceptions are when each issue opened, which it reads from the copy of the issues tf's loop keeps on disk (#3210),
- * and the time `main` spends failing, which comes from its tests runs through the loop (#3218).
+ * exception is when each issue opened, which it reads from the copy of the issues tf's loop keeps on disk (#3210).
  */
 import { execFile, execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
 
@@ -41,8 +38,32 @@ test('tf throughput counts merges, issues, lines and the gap between merges on m
   const report = JSON.parse(await throughput(cwd, '--since', '2026-12-07', '--json'));
 
   expect(report.days).toEqual([
-    { day: '2026-12-07', merges: 2, issues: 1, lines: 14, medianGapMinutes: 90, medianLeadMinutes: null, trains: 0, failed: 0, splits: 0, passRate: null },
-    { day: '2026-12-08', merges: 1, issues: 1, lines: 1, medianGapMinutes: 1320, medianLeadMinutes: null, trains: 0, failed: 0, splits: 0, passRate: null },
+    {
+      day: '2026-12-07',
+      merges: 2,
+      issues: 1,
+      lines: 14,
+      medianGapMinutes: 90,
+      medianLeadMinutes: null,
+      medianWaitMinutes: 0,
+      trains: 0,
+      failed: 0,
+      splits: 0,
+      passRate: null,
+    },
+    {
+      day: '2026-12-08',
+      merges: 1,
+      issues: 1,
+      lines: 1,
+      medianGapMinutes: 1320,
+      medianLeadMinutes: null,
+      medianWaitMinutes: 0,
+      trains: 0,
+      failed: 0,
+      splits: 0,
+      passRate: null,
+    },
   ]);
   expect(report.merges.map(({ pullRequest, issue }: { pullRequest: number; issue?: number }) => [pullRequest, issue])).toEqual([
     [7, 5],
@@ -174,56 +195,45 @@ test('tf throughput counts the issue of a pull request a fix train lands', async
   expect(report.merges.map(({ pullRequest, issue }: { pullRequest: number; issue?: number }) => [pullRequest, issue])).toEqual([[7, 5]]);
 });
 
-// A tests run on main, as GitHub lists it: `at` is when it finished.
-const run = (id: number, conclusion: string, at: string) => ({
-  id,
-  status: 'completed',
-  conclusion,
-  created_at: at,
-  updated_at: at,
-  head_sha: `${id}`.padStart(40, '0'),
-  display_title: 'Tests (plain)',
-  html_url: `https://github.com/thekevinscott/twilightfactory/actions/runs/${id}`,
-});
-
 /**
- * Main is failing from its first failed tests run to the next passing one (#3218). Throughput reads those runs from the
- * loop and counts the minutes main spent failing on each day, splitting a spell at midnight, and lists each spell. A
- * day main failed on with no merges still shows.
+ * Each pull request a train lands waited from its last push to that train. Throughput reads the push as the time of
+ * the pull request's head commit, and reports the wait per merge and its median per day (#3217).
  */
-test('tf throughput counts the time main spends failing per day', async () => {
-  const fixture = mkdtempSync(path.join(tmpdir(), 'tf-failing-'));
-  cpSync(fileURLToPath(new URL('../../fixtures/chat-context/repo', import.meta.url)), fixture, { recursive: true });
-  writeFileSync(
-    path.join(fixture, 'api.github.com/repos/thekevinscott/twilightfactory/actions/workflows/tests.yml/runs.json'),
-    JSON.stringify({
-      total_count: 6,
-      workflow_runs: [
-        run(6, 'success', '2026-12-08T01:30:00Z'),
-        run(5, 'failure', '2026-12-07T23:00:00Z'),
-        run(4, 'success', '2026-12-07T13:20:00Z'),
-        run(3, 'failure', '2026-12-07T12:20:00Z'),
-        run(2, 'failure', '2026-12-07T11:00:00Z'),
-        run(1, 'success', '2026-12-07T09:00:00Z'),
-      ],
-    }),
-  );
+test('tf throughput tracks how long each pull request waited for the train that landed it', async () => {
   const cwd = gitRepo();
-  merged(cwd, 'issue-5', 7, 10, '2026-12-07T10:00:00Z');
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture), GH_TOKEN: 'gho_throughput', TZ: 'UTC' });
+  const git = (at: string, ...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], {
+      cwd,
+      env: { ...process.env, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at },
+      stdio: 'ignore',
+    });
+  for (const [branch, at] of [
+    ['issue-5', '2026-12-07T08:00:00Z'],
+    ['issue-6', '2026-12-07T09:30:00Z'],
+  ] as const) {
+    git(at, 'checkout', '-q', '-b', branch, 'main');
+    writeFileSync(path.join(cwd, `${branch}.txt`), 'line\n');
+    git(at, 'add', '.');
+    git(at, 'commit', '-q', '-m', branch);
+  }
+  const landed = '2026-12-07T10:00:00Z';
+  git(landed, 'checkout', '-q', '-b', 'train', 'main');
+  git(landed, 'merge', '-q', '--no-ff', '-m', 'Train: pull request #7 from issue-5', 'issue-5');
+  git(landed, 'merge', '-q', '--no-ff', '-m', 'Train: pull request #8 from issue-6', 'issue-6');
+  git(landed, 'checkout', '-q', 'main');
+  git(landed, 'merge', '-q', '--no-ff', '-m', 'Merge pull request #9 from thekevinbot/train', 'train');
+  git(landed, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
 
-  const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'throughput', '--since', '2026-12-07', '--json'], { cwd, env, encoding: 'utf8' });
-  const report = JSON.parse(stdout);
+  const report = JSON.parse(await throughput(cwd, '--since', '2026-12-07', '--json'));
 
-  expect(report.days).toMatchObject([
-    { day: '2026-12-07', merges: 1, failingMinutes: 200 },
-    { day: '2026-12-08', merges: 0, failingMinutes: 90 },
+  expect(report.merges.map(({ pullRequest, waitMinutes }: { pullRequest: number; waitMinutes: number }) => [pullRequest, waitMinutes])).toEqual([
+    [7, 120],
+    [8, 30],
   ]);
-  expect(report.failing).toEqual([
-    { from: '2026-12-07T11:00:00Z', to: '2026-12-07T13:20:00Z', minutes: 140 },
-    { from: '2026-12-07T23:00:00Z', to: '2026-12-08T01:30:00Z', minutes: 150 },
-  ]);
-}, 60_000);
+  expect(report.days).toMatchObject([{ day: '2026-12-07', medianWaitMinutes: 75 }]);
+  expect(await throughput(cwd, '--since', '2026-12-07')).toMatch(/^day\s+merges\s+issues\s+lines\s+gap\s+trains\s+failed\s+splits\s+pass\s+lead\s+wait\b/m);
+  expect(await throughput(cwd, '--since', '2026-12-07')).toMatch(/^2026-12-07\s+2\s+2\s+2\s+0m\s+1\s+0\s+0\s+100%\s+-\s+1h15m\b/m);
+});
 
 /**
  * Days run midnight to midnight in the machine's own time zone, not UTC: a merge at 9pm in New York on the 10th
