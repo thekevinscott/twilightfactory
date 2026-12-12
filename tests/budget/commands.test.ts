@@ -67,7 +67,7 @@ test(`each common tf command answers within ${COMMAND_MS}ms`, { timeout: 60_000 
   // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the limits can be ratcheted from them.
   console.log(`tf commands in ms (budget ${COMMAND_MS}): ${JSON.stringify(medians)}`);
   for (const [command, elapsed] of Object.entries(medians)) {
-    expect.soft(elapsed, `median ms for tf ${command}`).toBeLessThanOrEqual(COMMAND_MS);
+    expect.soft(elapsed, `median ms for tf ${command}, of ${JSON.stringify(medians)}`).toBeLessThanOrEqual(COMMAND_MS);
   }
 });
 
@@ -86,5 +86,5 @@ test(`tf's loop answers a command within ${LOOP_READY_MS}ms of starting`, { time
   const ready = median(starts);
   // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the limit can be ratcheted from them.
   console.log(`tf loop start to ready in ms: median ${ready} (budget ${LOOP_READY_MS}); warm-up ${warmUp}, starts ${JSON.stringify(starts)}`);
-  expect(ready, "median ms from spawning tf's loop to its first answer").toBeLessThanOrEqual(LOOP_READY_MS);
+  expect(ready, `median ms from spawning tf's loop to its first answer, of ${JSON.stringify(starts)} after ${warmUp}`).toBeLessThanOrEqual(LOOP_READY_MS);
 });
