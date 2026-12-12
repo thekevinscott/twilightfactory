@@ -1,13 +1,11 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import * as gh from 'twilight-gh';
-import { githubRepo } from './github-repo.js';
-import { storedJobLogs } from './job-logs.js';
+import { database } from './dirsql.js';
 import { localDay } from './local-day.js';
-import { githubToken } from './token.js';
 
 // A train failure is a flake when every pull request on it later landed on main with the head it failed at: its tests
-// passed again with nothing changed (#3216).
+// passed again with nothing changed (#3216). Its runs and failing tests come from tf's copy of every run (#3335).
 
 export interface FlakeDay {
   day: string;
@@ -57,35 +55,46 @@ const riderHeads = async (cwd: string, sha: string): Promise<string[]> => {
 
 const none: Flakes = { days: [], tests: [] };
 
-// A report never starts a sign-in.
-const noSignIn = () => {
-  throw new Error('no GitHub token');
+interface FailedRun {
+  id: number;
+  branch: string | null;
+  sha: string | null;
+  created: string | null;
+}
+
+// Failed train runs since `from`, oldest first. A feeder's own run of the workflow skips every job, so its branch leaves it out.
+const failedTrainRuns = async (cwd: string, from: number) => {
+  const db = database(cwd);
+  await db.ready;
+  const rows = (await db.query(
+    "SELECT id, branch, sha, created FROM runs WHERE workflow = ? AND status = 'completed' AND conclusion IN ('failure', 'timed_out') ORDER BY created",
+    [gh.TRAIN_WORKFLOW],
+  )) as unknown as FailedRun[];
+  return rows.filter(row => gh.isTrainBranch(row.branch ?? '') && row.sha && Date.parse(row.created ?? '') >= from);
 };
 
-// Without a GitHub token, or with GitHub out of reach, there are no runs to read, so no flakes.
+const failingTests = async (cwd: string, run: number) =>
+  new Set(
+    ((await database(cwd).query('SELECT test FROM run_failures WHERE run = ?', [run])) as { test: string | null }[]).flatMap(row =>
+      row.test ? [row.test] : [],
+    ),
+  );
+
+// Without synced runs, or with the store out of reach, there are no flakes.
 export const flakes = async (cwd: string, since: string): Promise<Flakes> => {
-  const token = await githubToken(noSignIn).catch(() => '');
-  if (!token) {
-    return none;
-  }
   try {
-    const github = gh.client(token);
-    const repo = await githubRepo(cwd);
-    const from = new Date(`${since}T00:00:00`).getTime();
-    const failed = (await gh.listFinishedTrainRuns(github, repo)).filter(run => gh.isRed(run) && Date.parse(run.createdAt) >= from);
+    const failed = await failedTrainRuns(cwd, new Date(`${since}T00:00:00`).getTime());
     const landed = await landedHeads(cwd);
     const days = new Map<string, number>();
     const tests = new Map<string, number>();
-    const oldestFirst = failed.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    for (const run of oldestFirst) {
-      const heads = await riderHeads(cwd, run.headSha);
+    for (const run of failed) {
+      const heads = await riderHeads(cwd, run.sha ?? '');
       if (heads.length === 0 || heads.some(head => !landed.has(head))) {
         continue;
       }
-      const day = localDay(run.createdAt);
+      const day = localDay(run.created ?? '');
       days.set(day, (days.get(day) ?? 0) + 1);
-      const jobs = await gh.runJobDetails(github, repo, run.id, storedJobLogs(cwd, github, repo)).catch(() => []);
-      const failing = new Set(jobs.flatMap(job => (job.failures ?? []).map(failure => failure.test)));
+      const failing = await failingTests(cwd, run.id);
       for (const test of failing) {
         tests.set(test, (tests.get(test) ?? 0) + 1);
       }

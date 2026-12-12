@@ -1,0 +1,14 @@
+target = "file"
+commit = "bcce261bd"
+file = "packages/twilight-factory/src/merge-states.ts"
+line = 40
+column = 1
+level = 1
+comment = """
+Changed: tf now trusts GitHub's "conflicting" or "blocked" answer for a pull request only while the pull request still has the head commit that answer was for. Right after a push, it counts the pull request as clean until the next read.
+Why: After an agent's merge of main was pushed, tf's copy still said the pull request conflicted, so it started a second agent that found nothing to do and commented so (#3572).
+Risk: It touches what gets merged. For up to one refresh after a push, a pull request that really still conflicts counts as clean, so the train may try it; git's own merge still leaves a real conflict out.
+Check: That no pull request gets a conflict agent right after its merge of main is pushed.
+"""
+source = "issue #3572"
+created = 2026-12-12T00:01:23Z

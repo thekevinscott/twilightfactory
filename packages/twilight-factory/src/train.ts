@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import * as gh from 'twilight-gh';
 import { type Feeder, type Train, type TrainState, trainState } from 'twilight-train-machine';
+import { storedHeadRun } from './actions-runs.js';
 import { storedMergeStates } from './merge-states.js';
 import { type Config, loadConfig } from './config.js';
 import {
@@ -210,9 +211,13 @@ const tickFixTrain = async (
   return started;
 };
 
-// Each open train's run on its head, read once per tick.
-const headRuns = async ({ github, repo }: Context, trains: gh.OpenPull[]) =>
-  new Map(await Promise.all(trains.map(async ({ number, headSha }) => [number, await gh.headRun(github, repo, headSha, TRAIN_WORKFLOW)] as const)));
+// Each open train's run on its head, read once per tick from tf's copy of the runs (#3387). A head the copy has no run
+// for yet, such as one just pushed or one tf started on before the copy filled, is read from GitHub.
+const trainHeadRun = async ({ cwd, github, repo }: Context, sha: string) =>
+  (await storedHeadRun(cwd, sha, TRAIN_WORKFLOW)) ?? (await gh.headRun(github, repo, sha, TRAIN_WORKFLOW));
+
+const headRuns = async (context: Context, trains: gh.OpenPull[]) =>
+  new Map(await Promise.all(trains.map(async ({ number, headSha }) => [number, await trainHeadRun(context, headSha)] as const)));
 
 // The lone pull request of a failed train tested on the current main, with that run: the culprit, sent to its agent (#1805).
 // The agent's task reads it again when the agent starts, after main may have moved on, so it takes `onOldMain` (#2211).
@@ -282,7 +287,7 @@ export const trainTick = async ({
   let runnersFull = [...runs.values()].some(run => run !== null && gh.waitingForRunner(run));
   // From tf's copy, which gh's poll keeps (#3400). Until its first poll no feeder is known to merge cleanly, so no
   // train is built.
-  const states = await storedMergeStates(cwd);
+  const states = await storedMergeStates(cwd, new Map(pulls.map(({ number, headSha }) => [number, headSha])));
   if (!states) {
     return;
   }
