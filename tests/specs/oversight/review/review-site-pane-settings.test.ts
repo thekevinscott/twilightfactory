@@ -58,16 +58,6 @@ const readJson = (file: string) => {
   }
 };
 
-const until = async (check: () => boolean) => {
-  const end = Date.now() + WAIT_MS;
-  while (!check() && Date.now() < end) {
-    await new Promise(resolve => {
-      setTimeout(resolve, 100);
-    });
-  }
-  return check();
-};
-
 /**
  * The status row's settings button lists auto-pickup as a switch that writes through the loop, and its robot lists the
  * scheduled agent with its next run in UTC and, once confirmed, marks it to run on the loop's next tick. There is no
@@ -109,6 +99,6 @@ test("The mod pane's settings and scheduled views open from its status row and a
   await row.click();
   await pane.getByText("nightly runs on tf's next tick").waitFor({ timeout: WAIT_MS });
   expect(asked).toEqual(['Run nightly now?']);
-  expect(await until(() => !('due' in readJson(path.join(cwd, STATE_FILE))))).toBe(true);
+  await expect.poll(() => 'due' in readJson(path.join(cwd, STATE_FILE)), { timeout: WAIT_MS }).toBe(false);
   expect(readJson(path.join(cwd, STATE_FILE)).state).toBe('complete');
 }, 90_000);

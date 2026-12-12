@@ -1,8 +1,7 @@
 /** Sub-issue rows in `tf state` (#1145). */
 import { execFile } from 'node:child_process';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 interface Row {
   number: number;
@@ -11,15 +10,21 @@ interface Row {
   subIssues?: Row[];
 }
 
-// The loop fills its local copy of the issues once it starts, so a read waits, up to 30s, for `done` (#3399).
-const settled = async <T>(load: () => Promise<T>, done: (value: T) => boolean, until = Date.now() + 30_000): Promise<T> => {
-  const value = await load();
-  if (done(value) || Date.now() > until) {
-    return value;
-  }
-  await sleep(500);
-  return settled(load, done, until);
-};
+// The loop fills its local copy of the issues once it starts, so a read waits, up to 30s, for `done` (#3399). Past
+// that, the last read goes to the assertions.
+const settled = <T>(load: () => Promise<T>, done: (value: T) => boolean): Promise<T> =>
+  vi
+    .waitFor(
+      async () => {
+        const value = await load();
+        if (!done(value)) {
+          throw new Error('the loop has not filled its copy yet');
+        }
+        return value;
+      },
+      { timeout: 30_000, interval: 500 },
+    )
+    .catch(load);
 
 /**
  * Epic #120 has sub-issues #121 and #122 open and #123 closed. Each gets the icon and status a top-level row would, so an

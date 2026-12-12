@@ -122,16 +122,22 @@ const until = (check: () => boolean) =>
     { timeout: 15_000 },
   );
 
-const settle = () =>
-  new Promise(resolve => {
-    setTimeout(resolve, 300);
-  });
-
-// Presses the key until the check holds; a key sent as the ring lands can be dropped.
+// Presses the key until the check holds, each press waiting for the ring to move; a key sent as the ring lands can be
+// dropped, and the ring that stays put is pressed again.
 const walk = async (term: Term, key: () => string, check: () => boolean) => {
   for (let step = 0; step < 6 && !check(); step += 1) {
+    const before = ringed(term)().join('|');
     term.write(key());
-    await settle();
+    await vi
+      .waitFor(
+        () => {
+          if (ringed(term)().join('|') === before) {
+            throw new Error('the ring has not moved');
+          }
+        },
+        { timeout: 5000 },
+      )
+      .catch(() => undefined);
   }
   await until(check);
 };
