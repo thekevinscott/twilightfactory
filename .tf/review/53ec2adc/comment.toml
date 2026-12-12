@@ -1,0 +1,14 @@
+target = "file"
+commit = "c1e0e8128"
+file = "packages/twilight-factory/mod/hooks/agent-requests.ts"
+line = 272
+column = 5
+level = 1
+comment = """
+Changed: When an agent ends, tf now stops every process running in its worktree or started from a file in it, such as a `tf run` loop an agent launched from its build while sitting in `/tmp`.
+Why: Ten loops from one agent's experiments kept running for hours after it finished, holding memory (#3701).
+Risk: It matches by working folder and by any path in the command line, so a process of tf's own that happens to be in that worktree at that moment, such as a git read, is stopped too and retried on the next tick. A process started elsewhere that names no path in the worktree still survives.
+Check: That no delivery or worktree setup fails right after an agent ends.
+"""
+source = "issue #3701"
+created = 2026-12-12T06:28:42Z
