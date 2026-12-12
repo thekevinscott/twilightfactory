@@ -1,38 +1,22 @@
-// biome-ignore-all lint/style/noExcessiveLinesPerFile: at the limit before #3669's shared loop; split it in its own change.
-import { execFile, execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFile, spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { onTestFinished } from 'vitest';
 import { listedRecords, RECORDS_OPERATION } from '../../../pull-request-records.ts';
+import { commit, git, gitIn, repo } from './train-loop-repos.ts';
+
+export { commit, git, pushPull, repo, repos } from './train-loop-repos.ts';
 
 // Specs of the train drive `tf run` against a bare origin on disk and a fixture folder they build and rewrite (#2370).
 
-export const repo = 'thekevinscott/twilightfactory';
 const HOUR_MS = String(60 * 60 * 1000);
 // Older than every run, so a run counts as newer than the push of the head it tested.
 export const PUSHED_AT = '2026-12-01T00:00:00Z';
 
-const gitIn = (cwd: string, env: NodeJS.ProcessEnv, args: string[]) =>
-  execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', '-c', 'commit.gpgsign=false', ...args], {
-    cwd,
-    env,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-  }).trim();
-
-export const git = (cwd: string, ...args: string[]) => gitIn(cwd, process.env, args);
-
 // Dated in the past, so tf's rebuild of the branch can't produce the same commits.
 const PAST = { ...process.env, GIT_AUTHOR_DATE: '2026-01-01T00:00:00Z', GIT_COMMITTER_DATE: '2026-01-01T00:00:00Z' };
-
-export const commit = (cwd: string, file: string) => {
-  writeFileSync(path.join(cwd, file), `${file}\n`);
-  git(cwd, 'add', file);
-  git(cwd, 'commit', '-q', '-m', file);
-  return git(cwd, 'rev-parse', 'HEAD');
-};
 
 export const branchHead = (cwd: string, branch: string) => {
   try {
@@ -54,11 +38,6 @@ export const contains = (cwd: string, ancestor: string, ref: string) => {
 const FIX_TRAINS = /^(?:train-\d+|split-\d+-(?:\d+-)?[ab]+|fork-\d+|culprit-\d+|train-fix-\d+)$/gm;
 export const fixTrains = (origin: string) => git(origin, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/').match(FIX_TRAINS)?.toSorted() ?? [];
 
-// Pushes a pull request's head as GitHub keeps it, and as its branch for an agent's worktree.
-export const pushPull = (author: string, number: number, head: string) => {
-  git(author, 'push', '-q', '--force', 'origin', `${head}:refs/pull/${number}/head`, `${head}:refs/heads/issue-${number}`);
-};
-
 // A train or fix train as tf builds one: main with a --no-ff merge of each head, pushed to `branch`. Returns its head.
 export const buildBranch = (author: string, branch: string, pulls: number[], heads: Record<number, string>, from = 'main') => {
   git(author, 'checkout', '-q', '--detach', from);
@@ -78,52 +57,6 @@ export const landOnMain = (author: string, file = 'later.txt') => {
   const head = commit(author, file);
   git(author, 'push', '-q', 'origin', 'HEAD:refs/heads/main');
   return head;
-};
-
-// A checkout a shared loop already runs in, brought to origin as a fresh clone would be: tf's worktrees, branches and
-// files from the last test go (#3669).
-const resetCheckout = (checkout: string) => {
-  git(checkout, 'fetch', '-q', '--prune', 'origin', '+refs/heads/*:refs/remotes/origin/*');
-  git(checkout, 'checkout', '-q', '-f', '-B', 'main', 'origin/main');
-  git(checkout, 'clean', '-qffdx');
-  git(checkout, 'worktree', 'prune');
-  for (const branch of git(checkout, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/').split('\n')) {
-    if (branch !== 'main') {
-      git(checkout, 'branch', '-q', '-D', branch);
-    }
-  }
-};
-
-// origin's path ends in github.com/<repo>.git, so tf reads its repo from the remote as it does from GitHub's. In `root`
-// when given, rebuilt there, as for a loop shared by a file's tests.
-export const repos = (pulls: number[], merge = 'train', root = mkdtempSync(path.join(tmpdir(), 'tf-train-'))) => {
-  const origin = path.join(root, 'github.com', `${repo}.git`);
-  const author = path.join(root, 'author');
-  rmSync(origin, { recursive: true, force: true });
-  rmSync(author, { recursive: true, force: true });
-  mkdirSync(origin, { recursive: true });
-  git(origin, 'init', '-q', '--bare', '-b', 'main');
-  mkdirSync(author);
-  git(author, 'init', '-q', '-b', 'main');
-  git(author, 'remote', 'add', 'origin', origin);
-  const main = commit(author, 'base.txt');
-  git(author, 'push', '-q', 'origin', 'HEAD:refs/heads/main');
-  const heads: Record<number, string> = {};
-  for (const number of pulls) {
-    git(author, 'checkout', '-q', '-B', `issue-${number}`, main);
-    heads[number] = commit(author, `pull-${number}.txt`);
-    pushPull(author, number, heads[number]);
-  }
-  git(author, 'checkout', '-q', 'main');
-  const checkout = path.join(root, 'checkout');
-  if (existsSync(checkout)) {
-    resetCheckout(checkout);
-  } else {
-    git(root, 'clone', '-q', origin, checkout);
-    git(checkout, 'config', 'commit.gpgsign', 'false');
-  }
-  writeFileSync(path.join(checkout, '.twilightfactory.toml'), `merge = "${merge}"\n`);
-  return { root, origin, author, checkout, main, heads };
 };
 
 export interface Listed {

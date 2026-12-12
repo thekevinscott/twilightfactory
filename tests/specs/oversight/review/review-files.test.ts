@@ -3,12 +3,12 @@
  * through tf's loop, which holds the one dirsql instance (#1474), so each spec starts a loop.
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, onTestFinished, test } from 'vitest';
+import { pushingCheckout } from './review-repos.ts';
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
 const cli = `${root}packages/twilight-factory/dist/cli.js`;
@@ -95,19 +95,17 @@ test('The review site lists review files unreviewed first, by level, with the co
  * from origin/main with its own pull request, and the card shows as pending until it merges.
  */
 test('Marking a review file reviewed pushes [reviewed] by and on on a branch from main and opens a PR with auto-merge on', async () => {
-  const cwd = gitRepo();
   const git = (dir: string, ...args: string[]) =>
     execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd: dir, encoding: 'utf8' }).trim();
-  // The server's config and tf's per-checkout folder are this spec's setup, not the mark's doing.
-  writeFileSync(path.join(cwd, '.git', 'info', 'exclude'), '.twilightfactory.toml\n.twilightfactory/\n');
-  review(cwd, 'dddd', flag(1, 'Could lose work.'));
-  git(cwd, 'add', '.tf');
-  git(cwd, 'commit', '-q', '-m', 'flag');
-  git(cwd, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  const { cwd, bare } = pushingCheckout('review-files:dddd', template => {
+    // The server's config and tf's per-checkout folder are this spec's setup, not the mark's doing.
+    writeFileSync(path.join(template, '.git', 'info', 'exclude'), '.twilightfactory.toml\n.twilightfactory/\n');
+    review(template, 'dddd', flag(1, 'Could lose work.'));
+    git(template, 'add', '.tf');
+    git(template, 'commit', '-q', '-m', 'flag');
+    git(template, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  });
   const main = git(cwd, 'rev-parse', 'HEAD');
-  const bare = mkdtempSync(path.join(tmpdir(), 'tf-review-origin-'));
-  execFileSync('git', ['init', '-q', '--bare', bare]);
-  git(cwd, 'config', 'remote.origin.pushurl', bare);
   const { log } = await proxyRequests();
   const url = await serve(cwd, log);
 

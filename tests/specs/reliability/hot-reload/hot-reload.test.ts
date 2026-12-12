@@ -3,11 +3,12 @@
  * a copy of tf's build, so its edits don't touch the one other specs run.
  */
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
+import { copiedRepos } from '../../../fixture-copy.ts';
 import { test } from 'curtaincall/vitest';
 
 const git = (cwd: string, ...args: string[]) =>
@@ -30,24 +31,31 @@ const tfCopy = () => {
 
 // A repo whose main's upstream, a local bare repo, is one commit ahead, so `git pull` works without a network.
 const repoBehind = (afterPull: string) => {
-  const repo = mkdtempSync(path.join(tmpdir(), 'tf-hot-reload-'));
-  git(repo, 'init', '-q', '-b', 'main');
-  git(repo, 'remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');
+  const root = copiedRepos('hot-reload:repo-behind', 'tf-hot-reload-', buildRepoBehind);
+  const repo = path.join(root, 'repo');
   writeFileSync(path.join(repo, '.twilightfactory.toml'), `after_pull = ${JSON.stringify(afterPull)}\n`);
   git(repo, 'add', '.twilightfactory.toml');
   git(repo, 'commit', '-q', '-m', 'config');
   git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
-  const bare = mkdtempSync(path.join(tmpdir(), 'tf-upstream-'));
+  const upstream = git(repo, 'commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'merged upstream');
+  git(repo, 'push', '-q', path.join(root, 'upstream.git'), `${upstream}:refs/heads/main`);
+  return { repo, sha: git(repo, 'rev-parse', '--short', upstream) };
+};
+
+const buildRepoBehind = () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'tf-hot-reload-template-'));
+  const repo = path.join(root, 'repo');
+  const bare = path.join(root, 'upstream.git');
+  mkdirSync(repo);
+  mkdirSync(bare);
+  git(repo, 'init', '-q', '-b', 'main');
+  git(repo, 'remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');
+  git(repo, 'commit', '-q', '--allow-empty', '-m', 'init');
   git(bare, 'init', '-q', '--bare', '-b', 'main');
-  git(repo, 'push', '-q', bare, 'main');
-  const clone = mkdtempSync(path.join(tmpdir(), 'tf-clone-'));
-  git(clone, 'clone', '-q', bare, '.');
-  git(clone, 'commit', '-q', '--allow-empty', '-m', 'merged upstream');
-  git(clone, 'push', '-q', 'origin', 'main');
   git(repo, 'remote', 'add', 'upstream', bare);
   git(repo, 'config', 'branch.main.remote', 'upstream');
   git(repo, 'config', 'branch.main.merge', 'refs/heads/main');
-  return { repo, sha: git(clone, 'rev-parse', '--short', 'HEAD') };
+  return root;
 };
 
 /**

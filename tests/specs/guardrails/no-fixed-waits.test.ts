@@ -26,6 +26,8 @@ const ALLOWED: { file: string; line: string; why: string }[] = [
   { file: 'tests/budget/idle-calls.test.ts', line: 'timers/promises', why: 'counts calls over a set window' },
   { file: 'tests/budget/idle-calls.test.ts', line: 'sleep(WARM_UP_MS)', why: 'the window starts once startup reads are done' },
   { file: 'tests/budget/idle-calls.test.ts', line: 'sleep(MEASURED_MS)', why: 'the measured window itself' },
+  { file: 'tests/budget/loop-stall.test.ts', line: 'timers/promises', why: 'counts git starts over a set window' },
+  { file: 'tests/budget/loop-stall.test.ts', line: 'sleep(WARM_UP_MS)', why: 'the window starts once startup reads are done' },
   { file: 'tests/budget/memory.test.ts', line: 'timers/promises', why: 'samples memory over a set window' },
   { file: 'tests/budget/memory.test.ts', line: 'sleep(WARM_UP_MS)', why: 'the window starts once startup is done' },
   { file: 'tests/budget/memory.test.ts', line: 'sleep(SAMPLE_MS)', why: 'the gap between samples' },

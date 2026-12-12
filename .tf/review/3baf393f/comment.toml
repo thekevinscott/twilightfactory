@@ -1,0 +1,11 @@
+target = "pr"
+commit = "81be91317"
+level = 3
+comment = """
+Changed: tf's loop now asks git for its checkout's folder once, and reads each finished train's riders once, instead of on every tick.
+Why: The live loop spent 75 of every 90 seconds starting git, once per closed pull request on each tick, and each start freezes the loop for several milliseconds at its size (#3697).
+Risk: These are kept in memory for the loop's life. They hold facts that never change, so a restart reads the same, but the loop still starts git for other reads, and each start costs more the more memory the loop holds (640 MB live).
+Check: That the live loop's CPU falls well below half a core, and the new budget's git-per-second and slowest-answer limits, both set without a CI number.
+"""
+source = "issue #3697"
+created = 2026-12-12T06:23:34Z

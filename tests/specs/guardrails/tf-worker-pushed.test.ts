@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
+import { copiedRepos } from '../../fixture-copy.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const guard = `${root}packages/twilight-factory/mod/worker/tf-worker-guard.mjs`;
@@ -22,22 +23,26 @@ const commit = (dir: string, file: string) => {
 };
 
 // A clone on issue-12 whose one commit past main is pushed; `local` adds one that isn't.
-const clone = (local: boolean) => {
-  const base = mkdtempSync(join(tmpdir(), 'tf-worker-pushed-'));
-  const origin = join(base, 'origin.git');
-  const dir = join(base, 'work');
-  git(base, 'init', '-q', '--bare', origin);
-  git(base, 'clone', '-q', origin, dir);
-  commit(dir, 'README.md');
-  git(dir, 'push', '-q', 'origin', 'HEAD:main');
-  git(dir, 'checkout', '-qb', 'issue-12');
-  commit(dir, 'pushed.ts');
-  git(dir, 'push', '-q', 'origin', 'issue-12');
-  if (local) {
-    commit(dir, 'local.ts');
-  }
-  return dir;
-};
+const clone = (local: boolean) =>
+  join(
+    copiedRepos(`tf-worker-pushed:clone:${local}`, 'tf-worker-pushed-', () => {
+      const base = mkdtempSync(join(tmpdir(), 'tf-worker-pushed-template-'));
+      const origin = join(base, 'origin.git');
+      const dir = join(base, 'work');
+      git(base, 'init', '-q', '--bare', origin);
+      git(base, 'clone', '-q', origin, dir);
+      commit(dir, 'README.md');
+      git(dir, 'push', '-q', 'origin', 'HEAD:main');
+      git(dir, 'checkout', '-qb', 'issue-12');
+      commit(dir, 'pushed.ts');
+      git(dir, 'push', '-q', 'origin', 'issue-12');
+      if (local) {
+        commit(dir, 'local.ts');
+      }
+      return base;
+    }),
+    'work',
+  );
 
 const run = (cwd: string, command: string) =>
   spawnSync('node', [guard], { cwd, input: JSON.stringify({ tool_name: 'Bash', cwd, tool_input: { command } }), encoding: 'utf8' });
