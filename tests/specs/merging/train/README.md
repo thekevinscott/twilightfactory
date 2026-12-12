@@ -6,3 +6,5 @@ origin and which requests it sent. A spec moves the world on by pushing to the o
 what GitHub and other agents would do.
 
 `train-loop.ts` holds the shared setup: the origin and tf's checkout, the fixture GitHub, and the running loop.
+`shared-loop.ts` starts one loop for a whole file instead, and resets it between tests with `tf pause`, git and
+`tf resume` (#3669).

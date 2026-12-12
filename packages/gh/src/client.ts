@@ -4,7 +4,7 @@ import Bottleneck from 'bottleneck';
 import { LRUCache } from 'lru-cache';
 import { Octokit } from '@octokit/rest';
 import { type Calls, counted, routeOf, takePoolCallers, takePoolCalls } from './calls.js';
-import { holder } from './held.js';
+import { forgetHeld, holder } from './held.js';
 import { sending } from './quiet.js';
 import { inLine, lineOf, stallMs } from './lines.js';
 import { callerOf, PATH_HEADER, pathOf } from './request-path.js';
@@ -155,6 +155,14 @@ const coalesced = (pool: string, { method, url, headers }: Endpoint, send: () =>
   });
   inFlight.set(key, { since: Date.now(), response: started });
   return started;
+};
+
+// Drops every answer the process remembers, so a paused loop resumes on what GitHub says now (#3669).
+export const forgetAnswers = () => {
+  answers.clear();
+  inFlight.clear();
+  pausedUntil.clear();
+  forgetHeld();
 };
 
 // The throttling plugin spaces GraphQL queries a second apart in its writes' line, so every write and every read
