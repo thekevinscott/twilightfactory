@@ -17,7 +17,12 @@ afterAll(async () => {
   await browser?.close();
 });
 
-const serve = (cwd: string) => serveReview(cwd);
+let url: string;
+beforeAll(async () => {
+  const cwd = gitRepo();
+  freeReviewPort(cwd);
+  url = await serveReview(cwd);
+});
 
 const ISSUE_URL = 'https://github.com/o/r/issues/8';
 const RUN_URL = 'https://github.com/o/r/actions/runs/99';
@@ -32,9 +37,6 @@ const SNAPSHOT = {
 
 // The loop is stubbed at the browser, so the page reads exactly this snapshot.
 const openSite = async () => {
-  const cwd = gitRepo();
-  freeReviewPort(cwd);
-  const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
   await page.route('**/api/pane*', route =>
