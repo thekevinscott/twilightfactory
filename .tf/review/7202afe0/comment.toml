@@ -1,0 +1,11 @@
+target = "pr"
+commit = "3e0a5d6a1"
+level = 1
+comment = """
+Changed: Before it fetches in its checkout, tf deletes any ref lock file older than 10 minutes, so a lock left by a killed git process no longer blocks every fetch.
+Why: A leftover lock on origin/train-3 stopped tf and its agents from fetching for 45 minutes (#3633).
+Risk: It deletes git's own lock files, and 10 minutes was picked without Kevin. A git process that really held a ref lock that long would fail its update. The cause of the kill was not pinned down, and the gc.log warning from the issue is left alone.
+Check: That no fetch error mentions a lock, and whether the gc.log warning needs its own issue.
+"""
+source = "issue #3633"
+created = 2026-12-12T01:07:43Z
