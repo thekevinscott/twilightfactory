@@ -5,7 +5,6 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { afterEach, expect, test, vi } from 'vitest';
 
@@ -18,9 +17,9 @@ afterEach(() => {
 
 const HOUR_MS = String(60 * 60 * 1000);
 const REPO = 'api.github.com/repos/thekevinscott/twilightfactory';
-// The loop prints nothing per tick, so the spec gives it a span of ticks: 15 at this refresh.
 const TICK_MS = 50;
-const TICKS_MS = 15 * TICK_MS;
+// A tick that dispatches waits up to 30s for its run to be listed, which go-plain never does, so its ticks are slow.
+const TICKS = 3;
 
 const copy = (fixture: string) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-main-tick-'));
@@ -29,7 +28,7 @@ const copy = (fixture: string) => {
 };
 
 // tf run on `fixture`, its main machine ticking every 50ms while its GH polls hourly, so only the first poll reads.
-const ticks = async (fixture: string, token: string) => {
+const ticks = async (fixture: string, token: string, count = TICKS) => {
   const { log } = await proxyRequests();
   // A runtime folder of its own: another spec's loop on this repo holds the shared one's socket, and this loop would exit.
   const env = {
@@ -41,7 +40,7 @@ const ticks = async (fixture: string, token: string) => {
     TF_POLL_MS: HOUR_MS,
     XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
   };
-  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(cli[0], [...cli.slice(1), 'run', '--ticks'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';
   child.stdout.on('data', (chunk: Buffer) => {
@@ -55,7 +54,16 @@ const ticks = async (fixture: string, token: string) => {
     },
     { timeout: 15_000 },
   );
-  await sleep(TICKS_MS);
+  const mainTicks = () => output.match(/^tick: main \d+$/gm)?.length ?? 0;
+  const drawn = mainTicks();
+  await vi.waitFor(
+    () => {
+      if (mainTicks() < drawn + count) {
+        throw new Error(`${mainTicks() - drawn} of ${count} main ticks so far`);
+      }
+    },
+    { timeout: 50_000 },
+  );
   return requestLog(log);
 };
 
@@ -76,14 +84,14 @@ test("tf run's main machine reads main's head once across many ticks, and compar
   };
   writeFileSync(path.join(dir, REPO, 'actions/workflows/tests.yml/runs.json'), JSON.stringify({ total_count: 1, workflow_runs: [run] }));
   writeFileSync(path.join(dir, REPO, 'issues.json'), '[]');
-  const requests = await ticks(dir, 'gho_main_tick_head');
+  const requests = await ticks(dir, 'gho_main_tick_head', 1);
   const paths = requests.map(({ url }) => new URL(url).pathname);
   expect(paths.filter(pathname => pathname.endsWith('/commits/HEAD'))).toHaveLength(1);
   expect(paths.filter(pathname => pathname.includes('/compare/'))).toEqual([]);
-}, 30_000);
+}, 70_000);
 
 /** main failed on aaa and its head moved to bbb, which has the tree of fix #5, whose own run passed. Whether the latest fix passed is read once, not on every tick (#1469). */
 test("tf run's main machine checks whether the fix passed once across many ticks", async () => {
   const requests = await ticks(copy('state/fix-passed'), 'gho_main_tick_fix');
   expect(requests.filter(({ url }) => new URL(url).searchParams.get('labels') === 'run-ci')).toHaveLength(1);
-}, 30_000);
+}, 70_000);

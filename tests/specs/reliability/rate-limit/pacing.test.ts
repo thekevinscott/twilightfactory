@@ -3,7 +3,6 @@ import { cpSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
 
@@ -25,6 +24,17 @@ const nearlySpent = (reset: number) => {
 
 const isGitHub = ({ url }: { url: string }) => url.startsWith('https://api.github.com/');
 
+type Logged = ReturnType<typeof requestLog>[number];
+
+// Resolves once `count` GitHub calls not in `seen` have been answered.
+const calls = async (next: (match: (request: Logged) => boolean) => Promise<Logged>, seen: Set<Logged>, count: number): Promise<void> => {
+  if (count === 0) {
+    return;
+  }
+  seen.add(await next(request => isGitHub(request) && !seen.has(request)));
+  return calls(next, seen, count - 1);
+};
+
 /**
  * Every answer says ten calls are left with 20s to the reset. About one call every two seconds spends them in time; 200ms polling
  * unpaced would make dozens.
@@ -38,8 +48,9 @@ test('With few calls left it spaces GitHub calls out to last until the reset', a
     env: { GH_TOKEN: 'gho_pacing', TF_REFRESH_MS: '200', TF_POLL_MS: '200' },
   });
   await waitForStatus(term, /tests running/);
-  const before = requestLog(requests.log).filter(isGitHub).length;
-  await sleep(3000);
-  // About one call every two seconds spends the 10 left over the 20s to the reset; 200ms polling unpaced makes dozens.
-  expect(requestLog(requests.log).filter(isGitHub).length - before).toBeLessThanOrEqual(6);
+  const since = Date.now();
+  // At most six calls in 3s: the seventh comes 3s or more later. About one call every two seconds spends the 10 left over
+  // the 20s to the reset; 200ms polling unpaced makes dozens.
+  await calls(requests.next, new Set(requestLog(requests.log)), 7);
+  expect(Date.now() - since).toBeGreaterThanOrEqual(3000);
 }, 60_000);

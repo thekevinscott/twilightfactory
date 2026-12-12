@@ -3,13 +3,14 @@
  * now (#1239). Running one now asks tf's loop for the run, so it is delivered as a cron run is (#1253).
  */
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
-import { claudeSession, startClaude } from '../../claude-code.ts';
+import { claudeSession, clockTicks, startClaude } from '../../claude-code.ts';
 import { pressUntil } from '../../press-until.ts';
 import { answerDialog } from '../../dialog-grace.ts';
 
@@ -46,11 +47,6 @@ const until = (check: () => boolean) =>
     },
     { timeout: 15_000 },
   );
-
-const settle = () =>
-  new Promise(resolve => {
-    setTimeout(resolve, 300);
-  });
 
 // The next fire of `M H * * *` after now, read in UTC, as the drilldown shows it.
 const nextDaily = (hour: number) => {
@@ -97,10 +93,15 @@ const withAgents = () => {
   return cwd;
 };
 
-const start = (terminal: Parameters<typeof startClaude>[0], cwd: string, log: string) =>
+const start = (terminal: Parameters<typeof startClaude>[0], cwd: string, log: string, systemd?: string) =>
   startClaude(terminal, {
     mod,
-    env: { ...proxyEnv('claude-code/issue-row-robot-long', log), GH_TOKEN: 'gho_mod', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' },
+    env: {
+      ...proxyEnv('claude-code/issue-row-robot-long', log),
+      GH_TOKEN: 'gho_mod',
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+      ...(systemd ? { TF_SYSTEMD_LOG: systemd, TF_REFRESH_MS: '300' } : {}),
+    },
     cols: COLS,
     cwd,
   });
@@ -165,7 +166,8 @@ test("Down rings a scheduled agent, and Enter on it asks to run it now; Run mark
   const { log } = await proxyRequests();
   const cwd = withAgents();
   const qaState = stateFile(cwd, 'qa');
-  const term = start(terminal, cwd, log);
+  const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
+  const term = start(terminal, cwd, log, systemd);
   await openAgents(term);
   await expectTerminal(term.getByText(/qa +\d{4}-/)).toBeVisible({ timeout: 15_000 });
   await pressUntil(term, '\x1b[B', ringHolds(term, /^qa\b/), { timeout: 15_000 });
@@ -175,6 +177,8 @@ test("Down rings a scheduled agent, and Enter on it asks to run it now; Run mark
   await answerDialog(term);
   // A state file with no `due` counts as due, so the scheduled machine starts the run on tf's next tick.
   await expect.poll(() => JSON.parse(readFileSync(qaState, 'utf8')), { timeout: 15_000 }).toEqual({ state: 'complete', tries: 0 });
-  await settle();
+  // Two more ticks of the mod's clock: a prompt it sent for Run would have gone by then.
+  const ticked = clockTicks(systemd);
+  await expect.poll(() => clockTicks(systemd), { timeout: 15_000 }).toBeGreaterThan(ticked + 1);
   expect(requestLog(log).some(({ body }) => body.includes(`${BRIEF} (qa)`))).toBe(false);
 }, 60_000);
