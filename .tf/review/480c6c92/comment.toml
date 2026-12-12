@@ -1,0 +1,14 @@
+target = "file"
+commit = "6012050b"
+file = "packages/twilight-factory/src/review-server.ts"
+line = 245
+column = 7
+level = 3
+comment = """
+Changed: The review server now builds the page's outside libraries, idiomorph, marked, mermaid and chart.js, by name before it prints its URL, instead of finding them as the page loads.
+Why: A server with a cold copy of those libraries found them on the first page load, which held that load about 600ms and failed the review list's 500ms budget (#3558).
+Risk: A library the page starts to import later is not built ahead unless someone adds it to the list; it is then served as is, which can break one that isn't written as a browser module.
+Check: That a new import in the review site's scripts comes with a line in that list.
+"""
+source = "pr #3559"
+created = 2026-12-11T22:36:50Z
