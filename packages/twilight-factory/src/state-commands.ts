@@ -13,20 +13,14 @@ export const registerStateCommands = (program: Command) => {
     .description('print the state tf derives for this repository, changing nothing')
     .requiredOption('--json', 'as JSON')
     .option('--session <pid>', 'the Claude Code process asking, so the answer says whether it may write')
-    .action(async ({ session }: { session?: string }) => {
-      const { loopSnapshot } = await import('./loop-asks.js');
-      process.stdout.write(`${JSON.stringify(await loopSnapshot(process.cwd(), session), null, 2)}\n`);
-    });
+    .action(async ({ session }: { session?: string }) => (await import('./loop-commands.js')).printState(session));
 
   program
     .command('pane')
     .description("print the mod pane's snapshot: the state, settings and scheduled agents, changing nothing")
     .requiredOption('--json', 'as JSON')
     .option('--session <pid>', 'the Claude Code process asking, so the answer says whether it may write')
-    .action(async ({ session }: { session?: string }) => {
-      const { loopPane } = await import('./loop-asks.js');
-      process.stdout.write(`${JSON.stringify(await loopPane(process.cwd(), session), null, 2)}\n`);
-    });
+    .action(async ({ session }: { session?: string }) => (await import('./loop-commands.js')).printPane(session));
 
   // The one frontend for issues: show, list, search and file. The loop's issue backend answers reads (#2662).
   // `--json` is the parent's, so it parses on either side of a subcommand; commander would also demand a required
@@ -54,8 +48,7 @@ export const registerStateCommands = (program: Command) => {
     .option('--search <text>', 'only issues whose title or body holds this text, ignoring case')
     .action(async ({ state, search }: { state: string; search?: string }, command: Command) => {
       needsJson(command);
-      const { loopIssues } = await import('./loop-asks.js');
-      process.stdout.write(`${JSON.stringify(await loopIssues(process.cwd(), { state, search }), null, 2)}\n`);
+      await (await import('./loop-commands.js')).printIssues({ state, search });
     });
 
   issue
@@ -106,17 +99,13 @@ export const registerStateCommands = (program: Command) => {
     .command('settings')
     .description("print this checkout's settings, from .twilightfactory/state.json, changing nothing")
     .requiredOption('--json', 'as JSON')
-    .action(async () => {
-      process.stdout.write(`${JSON.stringify(await (await import('./loop-asks.js')).loopSettings(process.cwd()))}\n`);
-    });
+    .action(async () => (await import('./loop-commands.js')).printSettings());
 
   program
     .command('agents')
     .description('print each scheduled agent in agents/*/agent.json with its next cron fire, changing nothing')
     .requiredOption('--json', 'as JSON')
-    .action(async () => {
-      process.stdout.write(`${JSON.stringify(await (await import('./loop-asks.js')).loopAgents(process.cwd()))}\n`);
-    });
+    .action(async () => (await import('./loop-commands.js')).printAgents());
 
   program
     .command('run-agent <name>')

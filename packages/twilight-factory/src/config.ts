@@ -1,8 +1,7 @@
-import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import type { z } from 'zod';
+import { gitToplevel } from './github-repo.js';
 
 export const CONFIG_FILE = '.twilightfactory.toml';
 // Gitignored, for values of one machine, e.g. the review server's host (#1401).
@@ -54,8 +53,7 @@ const merge = (base: Table, over: Table): Table =>
 // Parsers load lazily so the config never slows startup (#274).
 // Unknown keys only warn: a tf started before a PR added a key must still apply the keys it knows (#401).
 export const loadConfig = async (cwd: string): Promise<Config> => {
-  const { stdout } = await promisify(execFile)('git', ['rev-parse', '--show-toplevel'], { cwd });
-  const root = stdout.trim();
+  const root = await gitToplevel(cwd);
   const { parse, TomlError } = await import('smol-toml');
   const tableOf = async (file: string): Promise<Table> => {
     try {
