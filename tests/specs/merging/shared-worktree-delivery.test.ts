@@ -7,6 +7,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
+import { copiedRepos } from '../../fixture-copy.ts';
 
 const API = 'api.github.com/repos/thekevinscott/twilightfactory';
 
@@ -74,16 +75,32 @@ const fixture = () => {
   return dir;
 };
 
-// A checkout whose origin is a bare repo at `.../github.com/thekevinscott/twilightfactory.git`.
+// A checkout whose origin is a bare repo at `.../github.com/thekevinscott/twilightfactory.git`, with the issue's worktree
+// pushed and one commit ahead of origin.
 const checkout = () => {
-  const origin = path.join(mkdtempSync(path.join(tmpdir(), 'tf-origin-')), 'github.com', 'thekevinscott', 'twilightfactory.git');
+  const root = copiedRepos('shared-worktree-delivery:checkout', 'tf-shared-delivery-repo-', buildCheckout);
+  return { cwd: path.join(root, 'checkout'), origin: path.join(root, 'github.com', 'thekevinscott', 'twilightfactory.git') };
+};
+
+const buildCheckout = () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'tf-shared-delivery-template-'));
+  const origin = path.join(root, 'github.com', 'thekevinscott', 'twilightfactory.git');
+  const cwd = path.join(root, 'checkout');
   mkdirSync(origin, { recursive: true });
+  mkdirSync(cwd);
   git(origin, 'init', '-q', '--bare', '-b', 'main');
-  const cwd = gitRepo();
-  git(cwd, 'remote', 'set-url', 'origin', origin);
+  git(cwd, 'init', '-q', '-b', 'main');
+  git(cwd, 'remote', 'add', 'origin', origin);
+  git(cwd, 'commit', '-q', '--allow-empty', '-m', 'init');
   git(cwd, 'push', '-q', 'origin', 'main');
   git(cwd, 'fetch', '-q', 'origin');
-  return { cwd, origin };
+  const dir = path.join(cwd, '.worktrees', 'issue-12');
+  git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
+  git(dir, 'push', '-q', '-u', 'origin', 'issue-12');
+  write(path.join(dir, 'change.txt'), 'change\n');
+  git(dir, 'add', 'change.txt');
+  git(dir, 'commit', '-q', '-m', 'Fix the failing spec');
+  return root;
 };
 
 const conflictQueries = (log: string) =>
@@ -98,11 +115,6 @@ const poll = { timeout: 30_000, interval: 50 };
 test("A pull request agent's finished commits are pushed by its own machine, which posts no comment", async () => {
   const { cwd, origin } = checkout();
   const dir = path.join(cwd, '.worktrees', 'issue-12');
-  git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12');
-  git(dir, 'push', '-q', '-u', 'origin', 'issue-12');
-  write(path.join(dir, 'change.txt'), 'change\n');
-  git(dir, 'add', 'change.txt');
-  git(dir, 'commit', '-q', '-m', 'Fix the failing spec');
   write(path.join(dir, '.state/.gitignore'), '*\n');
   write(path.join(dir, '.state/agent/agent.json'), { state: 'complete', tries: 1 });
   write(path.join(dir, '.state/pr/agent.json'), { state: 'complete', tries: 1 });

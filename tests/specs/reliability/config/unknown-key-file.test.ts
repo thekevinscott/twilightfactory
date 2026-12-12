@@ -1,17 +1,10 @@
 /** Warnings about the local config file, `.twilightfactory.local.toml`, which layers over the shared one (#1904). */
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'curtaincall/vitest';
 
-const git = (cwd: string, ...args: string[]) =>
-  execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
-
 const repoWith = (files: Record<string, string>) => {
-  const repo = mkdtempSync(path.join(tmpdir(), 'tf-config-repo-'));
-  git(repo, 'init', '-q', '-b', 'main');
-  git(repo, 'remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');
+  const repo = gitRepo();
   for (const [file, body] of Object.entries(files)) {
     writeFileSync(path.join(repo, file), body);
   }

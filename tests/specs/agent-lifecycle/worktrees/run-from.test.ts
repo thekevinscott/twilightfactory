@@ -1,10 +1,11 @@
 /** The retired `run_from = "green"` setting moves no green branch and makes no green worktree (#1698). Both specs run tf itself (#2370). */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
+import { copiedRepos } from '../../../fixture-copy.ts';
 import { greenFixture } from '../../../green-run.ts';
 
 const git = (cwd: string, ...args: string[]) =>
@@ -13,27 +14,35 @@ const git = (cwd: string, ...args: string[]) =>
 // Main's upstream is a local bare repo two commits past it, so a fetch works without a network. The first of them is
 // green, the second untested.
 const behind = (config: string) => {
-  const repo = mkdtempSync(path.join(tmpdir(), 'tf-green-'));
+  const root = copiedRepos(`run-from.test:${config}`, 'tf-green-', () => buildBehind(config));
+  const [green, head] = git(path.join(root, 'upstream.git'), 'rev-parse', 'main~1', 'main').split('\n');
+  return { repo: path.join(root, 'repo'), green, head };
+};
+
+const buildBehind = (config: string) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'tf-green-template-'));
+  const repo = path.join(root, 'repo');
+  const bare = path.join(root, 'upstream.git');
+  const clone = path.join(root, 'clone');
+  for (const dir of [repo, bare, clone]) {
+    mkdirSync(dir);
+  }
   git(repo, 'init', '-q', '-b', 'main');
   writeFileSync(path.join(repo, '.twilightfactory.toml'), config);
   git(repo, 'add', '.twilightfactory.toml');
   git(repo, 'commit', '-q', '-m', 'init');
   git(repo, 'remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');
   git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
-  const bare = mkdtempSync(path.join(tmpdir(), 'tf-upstream-'));
   git(bare, 'init', '-q', '--bare', '-b', 'main');
   git(repo, 'push', '-q', bare, 'main');
-  const clone = mkdtempSync(path.join(tmpdir(), 'tf-clone-'));
   git(clone, 'clone', '-q', bare, '.');
   git(clone, 'commit', '-q', '--allow-empty', '-m', 'passed its tests');
-  const green = git(clone, 'rev-parse', 'HEAD');
   git(clone, 'commit', '-q', '--allow-empty', '-m', 'not tested yet');
-  const head = git(clone, 'rev-parse', 'HEAD');
   git(clone, 'push', '-q', 'origin', 'main');
   git(repo, 'remote', 'add', 'upstream', bare);
   git(repo, 'config', 'branch.main.remote', 'upstream');
   git(repo, 'config', 'branch.main.merge', 'refs/heads/main');
-  return { repo, green, head };
+  return root;
 };
 
 const startIn = async (terminal: Parameters<typeof startTf>[0], repo: string, green: string) => {
