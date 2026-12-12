@@ -33,8 +33,8 @@ export interface IssueBackend {
 const labelNames = (labels: gh.ListedIssue['labels']) => labels.map(label => (typeof label === 'string' ? label : (label.name ?? ''))).filter(Boolean);
 
 // GitHub's issue list holds pull requests too, and only its newest 100 are searched.
-const githubIssues = (connection: SignedIn): IssueBackend => ({
-  show: number => drillIssue(connection, number),
+const githubIssues = (connection: SignedIn, cwd: string): IssueBackend => ({
+  show: number => drillIssue(connection, number, cwd),
   list: async ({ state = 'open', search }) => {
     const text = search?.toLowerCase();
     return (await gh.issueList(connection.github, connection.repo, state))
@@ -56,4 +56,4 @@ const githubIssues = (connection: SignedIn): IssueBackend => ({
 });
 
 // GitHub is the only tracker today; a GitLab one would be picked here.
-export const issueBackend = (connection: SignedIn): IssueBackend => githubIssues(connection);
+export const issueBackend = (connection: SignedIn, cwd: string): IssueBackend => githubIssues(connection, cwd);
