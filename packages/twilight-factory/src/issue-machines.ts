@@ -8,6 +8,7 @@ import * as gh from 'twilight-gh';
 import { type IssueInput, type IssueInputs, type IssueState, issueState } from 'twilight-issue-machine';
 import { machine } from 'twilight-state-machine';
 import { syncRuns } from './actions-runs.js';
+import { fileFlakyBugs } from './flaky-bugs.js';
 import { backfillRun, backfillTrains } from './train-backfill.js';
 import type { Launch } from './agent-requests.js';
 import { type Config, loadConfig } from './config.js';
@@ -292,6 +293,8 @@ export const issueMachines = ({
     syncRuns(runs, github, repo, cwd, run => backfillRun(cwd, run), ran),
     // Low-priority runs give way to normal ones on the same runs reads (#2816).
     yieldRuns(runs, github, repo, cwd, onError),
+    // A test a train passed only on a retry gets a bug (#3541).
+    fileFlakyBugs(runs, github, repo, onError),
     issueFiles(events, cwd, onError, { github, repo }),
     events.on('issues', ({ type, data }) => {
       const entry = track(data.number);

@@ -40,7 +40,9 @@ const errorLine = (log: string, step: string): string | undefined => {
 const FAIL = /^FAIL\s+(?<name>\S+ > .+)$/;
 const MAX_FAILING_TESTS = 10;
 
-const endsMessage = (line: string) => FAIL.test(line) || line.startsWith('⎯') || line.startsWith('##[');
+const FLAKY = /^FLAKY\s+(?<name>\S+ > .+)$/;
+
+const endsMessage = (line: string) => FAIL.test(line) || FLAKY.test(line) || line.startsWith('⎯') || line.startsWith('##[');
 
 // The lines after a `FAIL` line: its whole error, up to its `❯ file:line` location. A pane spec's error holds the
 // captured screen, whose last rows often show the cause, so none is cut (#3356).
@@ -58,18 +60,22 @@ export interface FailingTest {
   message: string;
 }
 
-// Vitest's summary names each failing test as `FAIL file > name`, then its error.
-const failures = (log: string): FailingTest[] => {
+// Vitest's summary names each failing test as `FAIL file > name`, then its error. A test that failed and then passed
+// on a retry is named the same way with `FLAKY`, by the repository's reporter (#3541).
+const named = (log: string, marker: RegExp): FailingTest[] => {
   const lines = log.split('\n').map(line => line.replace(TIMESTAMP, '').replace(ANSI, '').trim());
   const found = new Map<string, string[]>();
   for (const [index, line] of lines.entries()) {
-    const name = FAIL.exec(line)?.groups?.name;
+    const name = marker.exec(line)?.groups?.name;
     if (name && !found.has(name) && found.size < MAX_FAILING_TESTS) {
       found.set(name, failureMessage(lines.slice(index + 1)));
     }
   }
   return Array.from(found, ([test, message]) => ({ test, message: message.join('\n') }));
 };
+
+const failures = (log: string) => named(log, FAIL);
+export const flakyTests = (log: string) => named(log, FLAKY);
 
 // A failing test as `tf test` prints it: its name, then its message indented.
 export const failureText = ({ test, message }: FailingTest): string =>
@@ -160,6 +166,8 @@ export interface RunJob {
   failures?: FailingTest[];
   // Its annotations, which tell a test failure from a timeout, a cancel or a lost runner.
   annotations?: string[];
+  // Tests that failed and then passed on a retry, when its log was read (#3541).
+  flaky?: FailingTest[];
 }
 
 // They fill tf's copy of the run, which gh keeps current, so they go as event reads, not plain ones (#3394).
@@ -168,12 +176,19 @@ const jobAnnotations = async (github: Octokit, repo: string, jobId: number): Pro
   return data.map(({ message }) => message ?? '').filter(Boolean);
 };
 
-// Every job of a run's latest attempt, and for each failed one its log's reason or failing tests (#2688).
+const withFlaky = (job: RunJob, text: string): RunJob => {
+  const flaky = flakyTests(text);
+  return flaky.length > 0 ? { ...job, flaky } : job;
+};
+
+// Every job of a run's latest attempt, and for each failed one its log's reason or failing tests (#2688). With
+// `passedLogs`, a passed job's log is read too, for the tests it passed only on a retry (#3541).
 export const runJobDetails = async (
   github: Octokit,
   repo: string,
   runId: number,
   log: JobLogReader = jobId => jobLog(github, repo, jobId),
+  { passedLogs = false } = {},
 ): Promise<RunJob[]> => {
   const { data } = await github.rest.actions.listJobsForWorkflowRun({ ...split(repo), run_id: runId, filter: 'latest', per_page: 100 });
   return Promise.all(
@@ -186,6 +201,9 @@ export const runJobDetails = async (
         startedAt: job.started_at,
         completedAt: job.completed_at ?? '',
       };
+      if (job.conclusion === 'success' && passedLogs) {
+        return withFlaky(found, await log(job.id).catch(() => ''));
+      }
       if (job.conclusion === null || !STEP_FAILED.has(job.conclusion)) {
         return found;
       }
@@ -199,7 +217,7 @@ export const runJobDetails = async (
       } else {
         found.failures = failures(text);
       }
-      return found;
+      return withFlaky(found, text);
     }),
   );
 };

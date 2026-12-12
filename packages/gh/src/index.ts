@@ -206,6 +206,7 @@ export * from './run-history.js';
 export * from './issue-blockers.js';
 export * from './fix.js';
 export * from './flake.js';
+export * from './flaky-bugs.js';
 export * from './mark-ready.js';
 export * from './issue-pull-request.js';
 export * from './issue-pull-request-map.js';
