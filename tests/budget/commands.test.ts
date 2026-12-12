@@ -1,7 +1,7 @@
 /**
  * The budget for the tf commands specs and the mod call most, and for tf's loop from start to ready (#3659). Specs go
  * through tf's public commands on purpose, so a slow spec is a slow tf. Kevin wants them "blazing fast", and this keeps
- * their start-up from creeping back up.
+ * their start-up from creeping back up. Each command answers within 0.1 s, as Kevin asks of most of tf (#3679).
  */
 import { execFile, spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
@@ -10,9 +10,9 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, onTestFinished, test } from 'vitest';
 
-// Set on 2026-12-11 from a CI run: commands 79 to 114 ms, loop starts 531 to 557 ms. Ratchet them down from the
-// numbers CI logs.
-const COMMAND_MS = 150;
+// Loop starts set on 2026-12-11 from a CI run of 531 to 557 ms; ratchet it down from the numbers CI logs. Commands
+// took 79 to 114 ms there, and Kevin wants each under 0.1 s (#3679).
+const COMMAND_MS = 100;
 const LOOP_READY_MS = 750;
 
 const RUNS = 5;

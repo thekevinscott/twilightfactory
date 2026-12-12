@@ -4,6 +4,7 @@ import { stat, utimes } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
+import { gitToplevel } from './github-repo.js';
 import { processesIn, serially, worktrees } from './worktrees.js';
 
 // tf's own reads must not refresh the index, since its mtime counts as the agent's activity.
@@ -15,21 +16,7 @@ const MINUTE = 60_000;
 // An agent whose worktree changed nothing for this long is taken for dead or stuck.
 export const hungMs = () => Number(process.env.TF_HUNG_MS) || 20 * MINUTE;
 
-// A checkout's toplevel never moves, and the loop asked for it once per closed pull request a tick: each git start
-// blocks the loop's thread longer the more memory it holds (#3697).
-const toplevels = new Map<string, Promise<string>>();
-
-const toplevel = (cwd: string) => {
-  let found = toplevels.get(cwd);
-  if (!found) {
-    found = git(cwd, 'rev-parse', '--show-toplevel');
-    toplevels.set(cwd, found);
-    found.catch(() => toplevels.delete(cwd));
-  }
-  return found;
-};
-
-export const worktreesDir = async (cwd: string) => path.join(await toplevel(cwd), '.worktrees');
+export const worktreesDir = async (cwd: string) => path.join(await gitToplevel(cwd), '.worktrees');
 
 export const agentWorktree = async (cwd: string, branch: string) => path.join(await worktreesDir(cwd), branch);
 

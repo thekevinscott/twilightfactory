@@ -1,0 +1,11 @@
+target = "pr"
+commit = "8d2266098"
+level = 2
+comment = """
+Changed: The commands budget now allows 0.1 s per command instead of 0.15 s, and the frequent commands start faster, by about 5 to 12 ms each on this box.
+Why: Kevin asked for every command to answer in under 0.1 s (#3679).
+Risk: The new limit never failed before the fix. `tf test` passed it on Actions (run 48940357867), probably because budget specs only run with SUITE=budget. CI medians were 79 to 114 ms, so the slowest may still go over 0.1 s. Some causes remain. A busy live loop sometimes stalls for 200 to 350 ms, maybe from garbage collection, and I couldn't profile it. Each read still waits on a systemctl call and a git log. The 500 ms wait for a fresh build (#1573) stays. The loop's start to first answer is about 100 ms here. A worker thread was ruled out because it adds about 16 MB, which goes past the memory budget.
+Check: That the train's budget step logs every command under 100 ms. If one doesn't, the live loop's stalls are the next thing to look at.
+"""
+source = "issue #3679"
+created = 2026-12-12T06:30:00Z
