@@ -1,0 +1,14 @@
+target = "file"
+commit = "46d76f95a"
+file = "packages/twilight-factory/src/train.ts"
+line = 240
+column = 1
+level = 1
+comment = """
+Changed: Train ticks set main's rules from a copy of the rulesets that tf polls once per loop poll (a minute by default), instead of reading GitHub on every tick. The first tick under trains waits for that copy; a later tick with no copy yet skips the rules.
+Why: Every GitHub read should come from the local store (#3398, #3391).
+Risk: It touches what guards main under trains. A ruleset someone edits by hand is put back on the next poll after the edit, not the next tick. If the copy never lands, tf never sets the rules up.
+Check: That a fresh repo under trains gets main's ruleset requiring "Train tests" within a minute or two of tf starting.
+"""
+source = "issue #3398"
+created = 2026-12-11T17:43:31Z

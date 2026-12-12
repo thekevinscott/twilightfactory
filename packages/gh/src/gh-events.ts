@@ -5,6 +5,7 @@ import type { PullRequestRecord } from './pull-request-records.js';
 import type { Release } from './release-watcher.js';
 import type { PullRequestHead } from './pull-request-head-watchers.js';
 import type { CheckedPullRequest, ClosedPullRequest, ConflictedPullRequest, PullRequest, ReviewedPullRequest } from './pull-requests.js';
+import type { Ruleset } from './rulesets.js';
 import type { Run } from './runs.js';
 import type { ActionsRun, CommitCheckRuns, RunsValues } from './runs-watcher.js';
 import type { SubIssueChange } from './sub-issues.js';
@@ -64,6 +65,8 @@ export interface GHEvents {
   'train_run.activity': TrainRun;
   pull_request_record: PullRequestRecord;
   'pull_request_record.changed': PullRequestRecord;
+  rulesets: Ruleset[];
+  'rulesets.changed': Ruleset[];
   merge_states: MergeStates;
   'merge_states.read': MergeStates;
   releases: Release[];

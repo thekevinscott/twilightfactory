@@ -1,12 +1,12 @@
 /**
  * Under merge = "train", tf's loop makes main's ruleset require "Train tests" once, and leaves it alone after (#1877).
- * It never requires branches up to date, so a green train lands though main moved since it was built (#2462). Driven
+ * It never requires branches up to date, so a green train lands though main moved since it was built (#2462). It reads
+ * the rulesets from its local copy, which gh keeps by polling, so a tick sends GitHub no read of them (#3398). Driven
  * through `tf run` against fixture GitHub (#2370).
  */
 import { expect, test } from 'vitest';
 import { bodyOf, github, pathOf, repos, runLoop, type Sent } from './train-loop.ts';
 // main's ruleset before tf, requiring only the old "Main is green" check, with branches up to date.
-// main's ruleset before tf, requiring only the old "Main is green" check.
 const RULESET = {
   id: 16_159_010,
   name: 'main',
@@ -25,14 +25,14 @@ const RULESET = {
 };
 
 const rulesetWrites = (sent: Sent[]) => sent.filter(request => request.method !== 'GET' && pathOf(request).startsWith('/rulesets'));
-// Every tick lists the rulesets first.
+// gh's poll of the rulesets lists them; the spec polls once an hour, so only its first poll does.
 const rulesetReads = (sent: Sent[]) => sent.filter(request => request.method === 'GET' && pathOf(request) === '/rulesets').length;
 
 /**
  * Requiring the train's check keeps any pull request from landing beside the train. Once the rule is in place, later
- * ticks must not rewrite the ruleset.
+ * ticks must not rewrite the ruleset, and they read it from the local copy, not from GitHub (#3398).
  */
-test('Under merge = train, one tick makes main\'s ruleset require "Train tests" without up-to-date branches, and a second tick writes no ruleset', async () => {
+test('Under merge = train, one tick makes main\'s ruleset require "Train tests" without up-to-date branches, and later ticks neither read nor write a ruleset', async () => {
   const { checkout } = repos([]);
   const fixture = github([]);
   fixture.write('rulesets.json', [{ id: RULESET.id, name: RULESET.name }]);
@@ -54,6 +54,8 @@ test('Under merge = train, one tick makes main\'s ruleset require "Train tests" 
   expect(required?.strict_required_status_checks_policy).toBe(false);
 
   const settled = rulesetReads(loop.sent());
-  await expect.poll(() => rulesetReads(loop.sent()), { timeout: 30_000 }).toBeGreaterThanOrEqual(settled + 2);
+  const ticked = loop.ticks();
+  await expect.poll(() => loop.ticks(), { timeout: 30_000 }).toBeGreaterThanOrEqual(ticked + 2);
+  expect(rulesetReads(loop.sent())).toBe(settled);
   expect(rulesetWrites(loop.sent())).toHaveLength(1);
 }, 90_000);
