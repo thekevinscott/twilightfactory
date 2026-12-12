@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import * as gh from 'twilight-gh';
 import { FIX_TRAIN_GLOBS, type FixTrainInput, isFixTrainBranch } from './fix-train.js';
+import { clearStaleRefLocks } from './ref-locks.js';
 import { stillCurrent } from './train-tick-scope.js';
 import { serially } from './worktrees.js';
 
@@ -40,6 +41,7 @@ export const hasRef = (cwd: string, ref: string) =>
 // the ones missing are left out, for a later tick.
 export const fetchRefs = (cwd: string, pulls: number[]): Promise<Set<number>> =>
   serially(async () => {
+    await clearStaleRefLocks(cwd);
     await git(
       cwd,
       'fetch',

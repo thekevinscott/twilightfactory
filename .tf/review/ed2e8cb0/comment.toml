@@ -1,0 +1,11 @@
+target = "pr"
+commit = "cc6b4bd78"
+level = 2
+comment = """
+Changed: The test suite starts one review server before any spec runs, so the review site's shared library cache is already built when specs open pages.
+Why: The pane nesting spec's page never asked for the pane on main's run (#3644). Two specs' servers that start on a cold cache at once each rebuild it and swap the folder in, which can briefly pull it from under the other's page.
+Risk: The cause is a guess from Vite's code; the run's log shows only the timeout. If it is wrong, the spec stays flaky and the suite pays a few seconds up front for nothing.
+Check: That pane-blocked-nesting and the other review-site specs stop timing out on main.
+"""
+source = "issue #3644"
+created = 2026-12-12T02:26:35Z
