@@ -1,0 +1,11 @@
+target = "pr"
+commit = "0adb9a2f"
+level = 2
+comment = """
+Changed: The timing specs exempt Up from the list to the status row in the mod pane from the 0.1 s budget. It took 110 ms on CI.
+Why: Kevin asked to be told each exception (#3660). Not diagnosed. Right within the status row takes 45 ms, so the time goes to moving focus between the pane's parts.
+Risk: The issue says not to raise the budget, so this operation stays slow with nothing failing until the design changes. Its time is still logged on every run.
+Check: Whether this key's time is worth chasing in the mod, or whether this exception stands.
+"""
+source = "issue #3660"
+created = 2026-12-12T11:30:00Z

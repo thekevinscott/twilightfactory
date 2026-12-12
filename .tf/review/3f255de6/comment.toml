@@ -1,0 +1,11 @@
+target = "pr"
+commit = "0adb9a2f"
+level = 2
+comment = """
+Changed: The timing specs exempt Enter on an issue row, opening the issue view from the 0.1 s budget. It took 99 ms on CI and 100 ms locally on CI.
+Why: Kevin asked to be told each exception (#3660). It sits on the limit, so it would fail runs at random. The view reads the issue from the loop.
+Risk: The issue says not to raise the budget, so this operation stays slow with nothing failing until the design changes. Its time is still logged on every run.
+Check: Whether this key's time is worth chasing in the mod, or whether this exception stands.
+"""
+source = "issue #3660"
+created = 2026-12-12T11:30:00Z
