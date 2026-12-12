@@ -34,6 +34,7 @@ const ANCHORS = [
   path.join(SETTINGS_DIR, 'pull-requests'),
   path.join(SETTINGS_DIR, 'runs'),
   path.join(SETTINGS_DIR, 'statuses'),
+  path.join(SETTINGS_DIR, 'check-runs'),
   path.join(SETTINGS_DIR, 'releases'),
 ];
 

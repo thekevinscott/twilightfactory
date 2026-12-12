@@ -201,6 +201,15 @@ export const openRedIssues = async (github: Octokit, repo: string): Promise<numb
   return data.filter(issue => !issue.pull_request).map(issue => issue.number);
 };
 
+// Each open red issue with the commit main's run failed on, as its body names it (#2464). Trains built on that commit
+// are cancelled while it fails (#3542).
+export const openRedCommits = async (github: Octokit, repo: string): Promise<{ number: number; sha: string | undefined }[]> => {
+  const { data } = await github.rest.issues.listForRepo({ ...split(repo), labels: RED_LABEL, state: 'open', per_page: 100 });
+  return data
+    .filter(issue => !issue.pull_request)
+    .map(issue => ({ number: issue.number, sha: / on main failed at (?<sha>[0-9a-f]{40})/.exec(issue.body ?? '')?.groups?.sha }));
+};
+
 type ApiIssue = Awaited<ReturnType<Octokit['rest']['issues']['listForRepo']>>['data'][number];
 const labelled = (issue: ApiIssue, label: string) => issue.labels.some(each => (typeof each === 'string' ? each : each.name) === label);
 
@@ -227,4 +236,25 @@ export const cancelRun = async (github: Octokit, repo: string, runId: number): P
 // Dispatches a workflow on main with the inputs an agent's config names (#2643).
 export const dispatchWorkflow = async (github: Octokit, repo: string, workflow: string, inputs: Record<string, string>): Promise<void> => {
   await github.rest.actions.createWorkflowDispatch({ ...split(repo), workflow_id: workflow, ref: 'main', inputs });
+};
+
+// The tests runs on main that passed or failed, oldest first by when they finished: each one created since `day`, a UTC
+// instant such as `2026-12-07T05:00:00Z`, and the newest one before it, so main's state at the start is known (#3218).
+export const mainVerdicts = async (github: Octokit, repo: string, day: string): Promise<Run[]> => {
+  const list = async (created: string, page: number) =>
+    (
+      await github.rest.actions.listWorkflowRuns({ ...split(repo), workflow_id: WORKFLOW, branch: 'main', status: 'completed', created, per_page: 100, page })
+    ).data.workflow_runs.map(toRun);
+  const verdict = (run: Run) => isGreen(run) || isRed(run);
+  const since: Run[] = [];
+  for (let page = 1; ; page += 1) {
+    const listed = await list(`>=${day}`, page);
+    since.push(...listed.filter(run => run.createdAt >= day));
+    if (listed.length < 100) {
+      break;
+    }
+  }
+  const before = (await list(`<${day}`, 1)).find(run => run.createdAt < day && verdict(run));
+  const finished = (run: Run) => Date.parse(run.updatedAt ?? run.createdAt);
+  return [...(before ? [before] : []), ...since.filter(verdict)].sort((a, b) => finished(a) - finished(b));
 };

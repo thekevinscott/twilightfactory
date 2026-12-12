@@ -155,7 +155,7 @@
     },
     {
       // Specs assert through curtaincall's expect, imported as expectTerminal, which the rule can't see.
-      "includes": ["tests/specs/**"],
+      "includes": ["tests/specs/**", "tests/budget/**"],
       "linter": { "rules": { "suspicious": { "useExpect": "off" } } }
     },
     {
@@ -229,6 +229,7 @@
         "!packages/twilight-factory/src/train-lineage.ts",
         "!packages/twilight-factory/src/flakes.ts",
         "!packages/twilight-factory/src/filed.ts",
+        "!packages/twilight-factory/src/issue-backend.ts",
         "!packages/twilight-factory/src/pull-request-files.ts",
         "!packages/twilight-factory/src/release-files.ts",
         "!packages/twilight-factory/src/issue-files.ts",
@@ -238,6 +239,7 @@
         "!packages/twilight-factory/src/system-store.ts",
         "!packages/twilight-factory/src/actions-runs.ts",
         "!packages/twilight-factory/src/commit-statuses.ts",
+        "!packages/twilight-factory/src/check-run-files.ts",
         "!packages/twilight-factory/src/closed-pull-requests.ts"
       ],
       "linter": {
