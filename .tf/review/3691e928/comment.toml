@@ -1,0 +1,14 @@
+target = "file"
+commit = "ad8aabf4b"
+file = "packages/gh/src/pull-request-records.ts"
+line = 170
+column = 1
+level = 3
+comment = """
+Changed: When tf cannot read an open pull request's changed files, it still keeps that pull request's copy, with an empty diff.
+Why: One failed files read dropped every pull request in the poll, which emptied the trains tab and failed the train (#3402).
+Risk: The empty diff stays until that pull request changes on GitHub again, since tf only rereads updated ones.
+Check: That the issue view's Diff tab fills for open pull requests.
+"""
+source = "pr #3424"
+created = 2026-12-12T11:29:12Z

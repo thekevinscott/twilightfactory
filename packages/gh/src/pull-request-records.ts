@@ -14,6 +14,14 @@ export interface PullRequestRecordComment {
   path?: string;
 }
 
+// One file a pull request changes. GitHub leaves out a binary or very large file's patch.
+export interface PullRequestRecordFile {
+  path: string;
+  additions: number;
+  deletions: number;
+  patch: string | null;
+}
+
 // One pull request as tf keeps it on disk for dirsql (#2694).
 export interface PullRequestRecord {
   number: number;
@@ -38,6 +46,8 @@ export interface PullRequestRecord {
   mergeCommit: string | null;
   fixes: number[];
   comments: PullRequestRecordComment[];
+  // Only an open pull request's, so the issue view's Diff tab needs no read of its own (#3402); empty once it closes.
+  files: PullRequestRecordFile[];
 }
 
 interface Author {
@@ -122,7 +132,7 @@ const comment = (kind: PullRequestRecordComment['kind'], node: CommentNode): Pul
         },
       ];
 
-const toRecord = (node: RecordNode): PullRequestRecord => ({
+const toRecord = (node: RecordNode, files: PullRequestRecordFile[]): PullRequestRecord => ({
   number: node.number,
   nodeId: node.id,
   title: node.title,
@@ -146,7 +156,32 @@ const toRecord = (node: RecordNode): PullRequestRecord => ({
     ...node.comments.nodes.flatMap(each => comment('comment', each)),
     ...node.reviewThreads.nodes.flatMap(thread => thread.comments.nodes.flatMap(each => comment('review', each))),
   ],
+  files,
 });
+
+interface ListedFile {
+  filename: string;
+  additions: number;
+  deletions: number;
+  patch?: string;
+}
+
+// GraphQL has no patches, so each open pull request costs one REST read, ETag-cached. A failed read leaves its files
+// empty rather than dropping every record in the poll.
+const filesOf = async ({ get }: PollContext, node: RecordNode): Promise<PullRequestRecordFile[]> => {
+  if (node.state !== 'OPEN') {
+    return [];
+  }
+  try {
+    const files = await get<ListedFile[]>('GET /repos/{owner}/{repo}/pulls/{pull_number}/files', { pull_number: node.number, per_page: 100 });
+    return files.map(file => ({ path: file.filename, additions: file.additions, deletions: file.deletions, patch: file.patch ?? null }));
+  } catch (error) {
+    if (isRateLimit(error)) {
+      throw error;
+    }
+    return [];
+  }
+};
 
 // GitHub's clock and ours differ; a pull request updated this close to the last poll is read again.
 const SKEW_MS = 5 * 60_000;
@@ -210,9 +245,16 @@ export const pullRequestRecordWatcher = () => {
       const started = new Date();
       list = open;
       triedAt = started.getTime();
-      let nodes: RecordNode[];
+      let found: Found<PullRequestRecord>[];
       try {
-        nodes = await updatedSince(context.github, context.repo, from);
+        const nodes = await updatedSince(context.github, context.repo, from);
+        found = await Promise.all(
+          nodes.toReversed().map(async node => ({
+            type: 'pull_request_record.changed' as const,
+            key: `${node.number}@${node.updatedAt}`,
+            data: toRecord(node, await filesOf(context, node)),
+          })),
+        );
       } catch (error) {
         if (isRateLimit(error)) {
           throw error;
@@ -220,11 +262,7 @@ export const pullRequestRecordWatcher = () => {
         return [];
       }
       from = started;
-      return nodes.toReversed().map(node => ({
-        type: 'pull_request_record.changed',
-        key: `${node.number}@${node.updatedAt}`,
-        data: toRecord(node),
-      }));
+      return found;
     },
   });
 };
