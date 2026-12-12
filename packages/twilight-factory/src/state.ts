@@ -211,10 +211,13 @@ const listedDetail = async (github: GitHub, repo: string, number: number): Promi
 
 // One issue with its body, its comments and the pull request its tabs draw, for a screen that isn't tf's own
 // to drill into. The loop answers it from what its reads hold (#1391).
-export const drillIssue = async ({ github, repo }: SignedIn, number: number) => {
+export const drillIssue = async ({ github, repo }: SignedIn, number: number, cwd: string) => {
   const [detail, pullRequest] = await Promise.all([
     gh.issueDetail(github, repo, number).catch((error: unknown) => (isNotFound(error) ? Promise.reject(error) : listedDetail(github, repo, number))),
-    gh.issuePullRequest(github, repo, number).catch(() => undefined),
+    gh
+      .issuePullRequest(github, repo, number)
+      .then(async found => found && { ...found, ...(await (await import('./pull-request-files.js')).storedDiff(cwd, found.number)) })
+      .catch(() => undefined),
   ]);
   return { ...detail, pullRequest };
 };

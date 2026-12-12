@@ -62,7 +62,7 @@ const storedIssues = async (cwd: string, { state = 'open', search }: IssueQuery)
 };
 
 const githubIssues = (connection: SignedIn, cwd: string): IssueBackend => ({
-  show: number => drillIssue(connection, number),
+  show: number => drillIssue(connection, number, cwd),
   list: query => storedIssues(cwd, query),
   create: async issue => {
     const { number, url } = await gh.createIssue(connection.github, connection.repo, issue);
