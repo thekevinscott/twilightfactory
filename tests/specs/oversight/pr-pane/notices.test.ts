@@ -3,9 +3,10 @@
  * rather than filling the chat (#366).
  */
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { copiedRepos } from '../../../fixture-copy.ts';
 import { expect, vi } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -15,21 +16,27 @@ const git = (cwd: string, ...args: string[]) =>
 
 // Pull request #85 closes issue #91 and merges after tf starts; its worktree's commit is already on origin/main, so tf removes it.
 // TF_HUNG_MS is 1 ms, so the fresh worktree doesn't look like an agent is still working in it (#687).
-const repoWithMergedWorktree = () => {
-  const repo = mkdtempSync(path.join(tmpdir(), 'tf-notices-'));
-  git(repo, 'init', '-q', '-b', 'main');
-  git(repo, 'commit', '-q', '--allow-empty', '-m', 'init');
-  git(repo, 'remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');
-  // tf reads origin to name the repo. git pull goes to a local remote, so it fails the same way every time without the network.
-  const upstream = mkdtempSync(path.join(tmpdir(), 'tf-upstream-'));
-  git(upstream, 'init', '-q', '--bare');
-  git(repo, 'remote', 'add', 'upstream', upstream);
-  git(repo, 'config', 'branch.main.remote', 'upstream');
-  git(repo, 'worktree', 'add', '-q', '.worktrees/branch-85', '-b', 'branch-85', 'HEAD');
-  git(path.join(repo, '.worktrees/branch-85'), 'commit', '-q', '--allow-empty', '-m', 'branch-85');
-  git(repo, 'update-ref', 'refs/remotes/origin/main', 'branch-85');
-  return repo;
-};
+const repoWithMergedWorktree = () =>
+  path.join(
+    copiedRepos('notices:merged-worktree', 'tf-notices-', () => {
+      const root = mkdtempSync(path.join(tmpdir(), 'tf-notices-template-'));
+      const repo = path.join(root, 'repo');
+      const upstream = path.join(root, 'upstream.git');
+      mkdirSync(repo);
+      git(repo, 'init', '-q', '-b', 'main');
+      git(repo, 'commit', '-q', '--allow-empty', '-m', 'init');
+      git(repo, 'remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');
+      // tf reads origin to name the repo. git pull goes to a local remote, so it fails the same way every time without the network.
+      git(root, 'init', '-q', '--bare', upstream);
+      git(repo, 'remote', 'add', 'upstream', upstream);
+      git(repo, 'config', 'branch.main.remote', 'upstream');
+      git(repo, 'worktree', 'add', '-q', '.worktrees/branch-85', '-b', 'branch-85', 'HEAD');
+      git(path.join(repo, '.worktrees/branch-85'), 'commit', '-q', '--allow-empty', '-m', 'branch-85');
+      git(repo, 'update-ref', 'refs/remotes/origin/main', 'branch-85');
+      return root;
+    }),
+    'repo',
+  );
 
 const NOTICE = '#85 merged: removed .worktrees/branch-85';
 

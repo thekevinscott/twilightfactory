@@ -7,6 +7,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
+import { copiedRepos } from '../../../fixture-copy.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
@@ -30,7 +31,17 @@ const commit = (cwd: string, file: string, text = `${file}\n`) => {
 
 // A local origin whose path names the GitHub repository, so tf reads the fixture's repo from it and pushes to it.
 const repos = () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'tf-train-late-'));
+  const dir = copiedRepos('train-tick-late:repos', 'tf-train-late-', buildRepos);
+  return {
+    dir,
+    origin: path.join(dir, 'github.com', `${NAME}.git`),
+    checkout: path.join(dir, 'checkout'),
+    head: git(path.join(dir, 'author'), 'rev-parse', 'refs/heads/issue-12'),
+  };
+};
+
+const buildRepos = () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'tf-train-late-template-'));
   const origin = path.join(dir, 'github.com', `${NAME}.git`);
   const author = path.join(dir, 'author');
   const checkout = path.join(dir, 'checkout');
@@ -40,10 +51,10 @@ const repos = () => {
   commit(author, '.twilightfactory.toml', 'merge = "train"\n');
   git(author, 'push', '-q', 'origin', 'HEAD:main');
   git(author, 'checkout', '-q', '-b', 'issue-12');
-  const head = commit(author, 'pr-12.txt');
+  commit(author, 'pr-12.txt');
   git(author, 'push', '-q', 'origin', 'HEAD:refs/pull/12/head');
   git(dir, 'clone', '-q', origin, checkout);
-  return { dir, origin, checkout, head };
+  return dir;
 };
 
 // GitHub's answers: one open pull request, and a first ruleset read that answers after eight seconds, past the two ticks the spec waits for.

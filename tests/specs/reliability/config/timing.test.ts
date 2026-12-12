@@ -2,16 +2,12 @@
  * The config keys that set tf's timing, and the env var that overrides them. Both intervals default to a minute, past the test
  * timeout, so only the configured interval can pass.
  */
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'vitest';
 
 const repoWith = (config: string) => {
-  const repo = mkdtempSync(path.join(tmpdir(), 'tf-timing-repo-'));
-  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: repo });
-  execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git'], { cwd: repo });
+  const repo = gitRepo();
   writeFileSync(path.join(repo, '.twilightfactory.toml'), config);
   return repo;
 };

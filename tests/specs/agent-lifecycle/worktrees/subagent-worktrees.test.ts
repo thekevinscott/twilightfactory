@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'curtaincall/vitest';
 import { expect, onTestFinished } from 'vitest';
+import { copiedRepos } from '../../../fixture-copy.ts';
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
@@ -16,7 +17,12 @@ const git = (cwd: string, ...args: string[]) =>
 // issue-12 pushed with a commit main lacks, and issue-12-a branched from it with a commit of its own. The parent's
 // worktree is left out, so the subagent's is the one line the sweep can show.
 const repoWithSubagent = () => {
-  const repo = mkdtempSync(path.join(tmpdir(), 'tf-subagent-'));
+  const repo = copiedRepos('subagent-worktrees.test:issue-12-a', 'tf-subagent-', buildRepoWithSubagent);
+  return { repo, subagent: path.join(repo, '.worktrees', 'issue-12-a') };
+};
+
+const buildRepoWithSubagent = () => {
+  const repo = mkdtempSync(path.join(tmpdir(), 'tf-subagent-template-'));
   git(repo, 'init', '-q', '-b', 'main');
   git(repo, 'commit', '-q', '--allow-empty', '-m', 'init');
   git(repo, 'remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');
@@ -27,7 +33,7 @@ const repoWithSubagent = () => {
   git(repo, 'worktree', 'add', '-q', '.worktrees/issue-12-a', '-b', 'issue-12-a', 'issue-12');
   const subagent = path.join(repo, '.worktrees', 'issue-12-a');
   git(subagent, 'commit', '-q', '--allow-empty', '-m', 'subagent');
-  return { repo, subagent };
+  return repo;
 };
 
 const startIn = async (terminal: Parameters<typeof startTf>[0], repo: string, fixture: string) =>

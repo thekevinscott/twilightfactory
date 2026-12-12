@@ -4,12 +4,12 @@
  * Run in Chromium against a review server that reads through tf's loop, with GitHub faked by the test proxy.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 import { freeReviewPort, serveReview } from '../../../review-server.ts';
+import { pushingCheckout } from './review-repos.ts';
 
 const WAIT_MS = 15_000;
 const HASH = 'e5f6a7b8';
@@ -28,18 +28,16 @@ const git = (cwd: string, ...args: string[]) =>
 
 // The flag is on origin/main, and origin pushes to a bare repo of the test's own, as Mark reviewed needs.
 const serve = async () => {
-  const cwd = gitRepo();
-  git(cwd, 'config', 'user.name', 'tf');
-  git(cwd, 'config', 'user.email', 'tf@example.com');
-  const dir = path.join(cwd, '.tf', 'review', HASH);
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(path.join(dir, 'comment.toml'), `target = "pr"\nlevel = 2\ncomment = "${COMMENT}"\nsource = "issue #2591"\n`);
-  git(cwd, 'add', '.tf');
-  git(cwd, 'commit', '-q', '-m', 'flag');
-  git(cwd, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
-  const bare = mkdtempSync(path.join(tmpdir(), 'tf-review-origin-'));
-  execFileSync('git', ['init', '-q', '--bare', bare]);
-  git(cwd, 'config', 'remote.origin.pushurl', bare);
+  const { cwd } = pushingCheckout('review-card-file-issue', template => {
+    git(template, 'config', 'user.name', 'tf');
+    git(template, 'config', 'user.email', 'tf@example.com');
+    const dir = path.join(template, '.tf', 'review', HASH);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(path.join(dir, 'comment.toml'), `target = "pr"\nlevel = 2\ncomment = "${COMMENT}"\nsource = "issue #2591"\n`);
+    git(template, 'add', '.tf');
+    git(template, 'commit', '-q', '-m', 'flag');
+    git(template, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  });
   freeReviewPort(cwd);
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-card-file-issue', log), GH_TOKEN: 'gho_review' });

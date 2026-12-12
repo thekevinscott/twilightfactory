@@ -2,11 +2,12 @@
  * `tf run` lets after_pull finish before it exits on new code (#1174). Each test runs a copy of tf's build, against a repo whose upstream is a local bare repo one commit ahead.
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { cpSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, expect, test } from 'vitest';
+import { copiedRepos } from '../../../fixture-copy.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
@@ -32,24 +33,31 @@ const tfCopy = () => {
 
 // A repo whose main's upstream, a local bare repo, is one commit ahead, so `git pull` works without a network.
 const repoBehind = (afterPull: string) => {
-  const repo = mkdtempSync(path.join(tmpdir(), 'tf-pull-build-'));
-  git(repo, 'init', '-q', '-b', 'main');
-  git(repo, 'remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');
+  const root = copiedRepos('pull-build:repo-behind', 'tf-pull-build-', buildRepoBehind);
+  const repo = path.join(root, 'repo');
   writeFileSync(path.join(repo, '.twilightfactory.toml'), `after_pull = ${JSON.stringify(afterPull)}\n`);
   git(repo, 'add', '.twilightfactory.toml');
   git(repo, 'commit', '-q', '-m', 'config');
   git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
-  const bare = mkdtempSync(path.join(tmpdir(), 'tf-upstream-'));
+  const upstream = git(repo, 'commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'merged upstream');
+  git(repo, 'push', '-q', path.join(root, 'upstream.git'), `${upstream}:refs/heads/main`);
+  return repo;
+};
+
+const buildRepoBehind = () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'tf-pull-build-template-'));
+  const repo = path.join(root, 'repo');
+  const bare = path.join(root, 'upstream.git');
+  mkdirSync(repo);
+  mkdirSync(bare);
+  git(repo, 'init', '-q', '-b', 'main');
+  git(repo, 'remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');
+  git(repo, 'commit', '-q', '--allow-empty', '-m', 'init');
   git(bare, 'init', '-q', '--bare', '-b', 'main');
-  git(repo, 'push', '-q', bare, 'main');
-  const clone = mkdtempSync(path.join(tmpdir(), 'tf-clone-'));
-  git(clone, 'clone', '-q', bare, '.');
-  git(clone, 'commit', '-q', '--allow-empty', '-m', 'merged upstream');
-  git(clone, 'push', '-q', 'origin', 'main');
   git(repo, 'remote', 'add', 'upstream', bare);
   git(repo, 'config', 'branch.main.remote', 'upstream');
   git(repo, 'config', 'branch.main.merge', 'refs/heads/main');
-  return repo;
+  return root;
 };
 
 /** Exiting mid-build killed after_pull under systemd and left a dist the restarted loop crashed on forever (#1174). The build here writes one file, waits 6s, then writes the next, and tf must log after_pull before its exit line. */
