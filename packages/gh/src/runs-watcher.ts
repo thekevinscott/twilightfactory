@@ -1,7 +1,7 @@
 import type { Found, PollContext } from './events.js';
 import { defineWatcher } from './events.js';
 import { type RunJob, runJobDetails } from './jobs.js';
-import { type ApiRun, isLowPriority, PR_WORKFLOW, type Run, toRun, TRAIN_WORKFLOW, WORKFLOW, waitingForRunner } from './runs.js';
+import { type ApiRun, isLowPriority, isTrainBranch, PR_WORKFLOW, type Run, toRun, TRAIN_WORKFLOW, WORKFLOW, waitingForRunner } from './runs.js';
 import { isTestRun, type TestRun, testFailures } from './test-run-watcher.js';
 
 // When a CI run last started or ended, as epoch milliseconds, and whether one is going now (#2643).
@@ -131,7 +131,9 @@ export const runsWatcher = () => {
   let jobsRead = new Map<string, RunJob[]>();
   const jobsOf = async (context: PollContext, run: ActionsRun) => {
     const key = `${run.id}:${run.attempt}`;
-    const known = jobsRead.get(key) ?? (await runJobDetails(context.github, context.repo, run.id));
+    // A train retries a failed spec (#3532), so a passed train's log is read too, for the tests that passed only on a retry (#3541).
+    const passedLogs = run.workflow === TRAIN_WORKFLOW && isTrainBranch(run.branch);
+    const known = jobsRead.get(key) ?? (await runJobDetails(context.github, context.repo, run.id, undefined, { passedLogs }));
     jobsRead.set(key, known);
     return known;
   };
