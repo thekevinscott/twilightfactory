@@ -21,7 +21,6 @@ export default defineConfig({
     exclude: budget ? configDefaults.exclude : [...configDefaults.exclude, 'tests/budget/**'],
     globalSetup: [fileURLToPath(new URL('./global-setup.ts', import.meta.url))],
     setupFiles: [fileURLToPath(new URL('./setup.ts', import.meta.url))],
-    globalSetup: [fileURLToPath(new URL('./warm-review-cache.ts', import.meta.url))],
     // Each tf spec starts a multi-threaded tf; on 4 vCPUs, 2 workers cut the tf-spec median ~26% vs 3 for ~12% more wall (#274).
     maxWorkers: '50%',
     // Longer than waitForStatus's 15s.
