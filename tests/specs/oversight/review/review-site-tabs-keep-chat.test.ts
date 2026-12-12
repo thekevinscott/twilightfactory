@@ -87,33 +87,29 @@ test('Switching tabs changes only the page area: the chat keeps its draft and sc
     Object.assign(globalThis, { tfStayed: true });
   }, SCROLLED);
   // The log lays itself out again on the frame after a scroll, as it measures the turns it drew, and keeps its top turn
-  // in place. Settled is no earlier turns on the way and the same top two frames apart.
+  // in place. Settled is no earlier turns on the way and the same top two frames apart. The chat's state and its end
+  // come from that one settled read: a second read can land mid layout and find nothing settled (#3707).
+  let snapshot: { before: Awaited<ReturnType<typeof chatState>>; end: number } | undefined;
   const settled = async () => {
     if (earlier.size > 0) {
       return;
     }
-    return await page.evaluate(async () => {
+    const end = await page.evaluate(async () => {
       const log = document.querySelector('.chat-log') as HTMLElement;
       const top = log.scrollTop;
       await new Promise(resolve => {
         requestAnimationFrame(() => requestAnimationFrame(resolve));
       });
-      return log.scrollTop === top ? { top, end: log.scrollHeight - log.clientHeight } : undefined;
+      return log.scrollTop === top ? log.scrollHeight - log.clientHeight : undefined;
     });
+    if (end === undefined || earlier.size > 0) {
+      return;
+    }
+    snapshot = { before: await chatState(page), end };
+    return snapshot;
   };
-  // The log's end comes from the settled read itself: a second read can land on another layout pass and see none.
-  let end = 0;
-  await expect
-    .poll(
-      async () => {
-        const steady = await settled();
-        end = steady?.end ?? 0;
-        return steady;
-      },
-      { timeout: WAIT_MS },
-    )
-    .toBeDefined();
-  const before = await chatState(page);
+  await expect.poll(settled, { timeout: WAIT_MS }).toBeDefined();
+  const { before, end } = snapshot ?? { before: await chatState(page), end: 0 };
   expect(before).toEqual({ stayed: true, draft: DRAFT, scroll: expect.any(Number) });
   expect(before.scroll).toBeGreaterThan(0);
   expect(before.scroll).toBeLessThan(end);
