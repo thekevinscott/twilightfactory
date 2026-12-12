@@ -10,9 +10,10 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, onTestFinished, test } from 'vitest';
 
-// Limits set on 2026-12-11 from local runs. Ratchet them down from the numbers CI logs.
-const COMMAND_MS = 50;
-const LOOP_READY_MS = 150;
+// Set on 2026-12-11 from a CI run: commands 79 to 114 ms, loop starts 531 to 557 ms. Ratchet them down from the
+// numbers CI logs.
+const COMMAND_MS = 150;
+const LOOP_READY_MS = 750;
 
 const RUNS = 5;
 
