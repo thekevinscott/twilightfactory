@@ -1,0 +1,11 @@
+target = "pr"
+commit = "8a81292ab"
+level = 0
+comment = """
+Changed: While a `red` issue is open, tf cancels the test runs of trains built on the failing main commit, deletes splits built on it, and starts no train run except the fixer's fork until the issue closes.
+Why: Kevin asked for it in #3542: trains on a failing main tell us nothing and waste runners.
+Risk: It changes how the train machine acts and cancels runs in progress, which #2320 and #2462 had ruled out; #3542 supersedes that for trains on a failing main only. If a `red` issue stays open by mistake, every train stalls until it closes.
+Check: That trains resume once a fixer's pull request lands and its `red` issue closes.
+"""
+source = "issue #3542"
+created = 2026-12-12T00:04:51Z

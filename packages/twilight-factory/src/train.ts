@@ -202,6 +202,27 @@ const tickFixTrain = async (
   return started;
 };
 
+// Returns whether one started a train run: then the runners hold no more this tick (#2330).
+const tickFixTrains = async (
+  context: Context,
+  fixTrains: gh.OpenPull[],
+  dropped: Set<string>,
+  listed: gh.OpenPull[],
+  runs: Map<number, gh.Run | null>,
+  conflicting: Set<number>,
+  frozen: (branch: string) => boolean,
+) => {
+  let started = false;
+  for (const pull of fixTrains) {
+    if (dropped.has(pull.head)) {
+      continue;
+    }
+    const ran = await tickFixTrain(context, pull, listed, runs.get(pull.number) ?? null, started || frozen(pull.head), conflicting);
+    started ||= ran;
+  }
+  return started;
+};
+
 // Each open train's run on its head, read once per tick from tf's copy of the runs (#3387). A head the copy has no run
 // for yet, such as one just pushed or one tf started on before the copy filled, is read from GitHub.
 const trainHeadRun = async ({ cwd, github, repo }: Context, sha: string) =>
@@ -285,15 +306,15 @@ export const trainTick = async ({
   const { conflicting } = states;
   // Released before the build, so a culprit freed by main moving on rides the train rebuilt for that main.
   await releaseHeld(cwd, await heldBranches(cwd, new Set(fixTrains.map(({ head }) => head))), ref => membersOf(cwd, ref, listed));
-  const forked = await forkFixers(context, open, listed, conflicting, runnersFull);
+  const { fixerBranches, fixerForks, failing, dropped } = await mainFailing(context, pulls, listed, runs);
+  const forked = await forkFixers(context, open, listed, conflicting, fixerBranches, runnersFull);
   runnersFull ||= forked.size > 0;
+  // While main fails, only the fixer's fork may start a train run: anything else would be built on the failing main (#3542).
+  const frozen = (branch: string) => runnersFull || holds(failing, fixerForks, branch);
   // Also before the build: a fix train its culprit's push emptied is deleted here, so that culprit rides this tick's train (#2051).
-  const openFixTrains = new Set(fixTrains.map(({ head }) => head));
+  const openFixTrains = new Set(fixTrains.filter(({ head }) => !dropped.has(head)).map(({ head }) => head));
   forgetAll('fix-train', branch => openFixTrains.has(branch));
-  for (const pull of fixTrains) {
-    const started = await tickFixTrain(context, pull, listed, runs.get(pull.number) ?? null, runnersFull, conflicting);
-    runnersFull ||= started;
-  }
+  runnersFull ||= await tickFixTrains(context, fixTrains, dropped, listed, runs, conflicting, frozen);
   const regular = new Set(
     await regularTrainPulls(
       cwd,
@@ -321,10 +342,10 @@ export const trainTick = async ({
   const train =
     open && (await hasRef(cwd, TRAIN)) ? await trainOf({ cwd, github, repo }, open, runs.get(open.number) ?? null, conflicting.has(open.number)) : null;
   const asked = await trainAsked(cwd);
-  const input = { feeders, train, runnersFull, asked };
+  const input = { feeders, train, runnersFull: frozen(TRAIN_BRANCH), asked };
   const state = trainState(input);
   decided('train', 'train', state, input);
-  await act(context, state, { feeders, train, open, listed, runnersFull, run: open ? runs.get(open.number)?.id : undefined });
+  await act(context, state, { feeders, train, open, listed, runnersFull: input.runnersFull, run: open ? runs.get(open.number)?.id : undefined });
   // An ask is kept only while the runners hold back the train it would start, so its picks outlive them (#2892).
   const unfull = asked && state === 'WAIT' ? trainState({ feeders, train, asked }) : 'WAIT';
   if (asked && unfull !== 'NEXT' && !(unfull === 'BUILD' && train === null)) {
@@ -434,15 +455,60 @@ export const forkTrain = async (context: Context, forked: number) => {
   await build(context, others, open);
 };
 
+// While main fails, a train built on the failing commit or a later one tests nothing useful: its run is cancelled, and
+// a split of it is dropped so its pull requests rejoin one train once the fix lands (#3542). A train built before main
+// broke runs on (#2462). Returns the dropped branches.
+const stopSuspectTrains = async ({ cwd, github, repo }: Context, trains: gh.OpenPull[], runs: Map<number, gh.Run | null>, failing: string[]) => {
+  const dropped = new Set<string>();
+  for (const train of trains) {
+    const ref = `refs/remotes/origin/${train.head}`;
+    if (!(await hasRef(cwd, ref))) {
+      continue;
+    }
+    const suspect = await Promise.all(failing.map(sha => isAncestor(cwd, sha, ref)));
+    if (!suspect.some(Boolean)) {
+      continue;
+    }
+    const run = runs.get(train.number);
+    if (run && run.status !== 'completed') {
+      await gh.cancelRun(github, repo, run.id);
+    }
+    if (train.head.startsWith('split-')) {
+      await git(cwd, 'push', '-q', 'origin', '--delete', train.head);
+      dropped.add(train.head);
+    }
+  }
+  return dropped;
+};
+
+const holds = (failing: string[], fixerForks: Set<string>, branch: string) => failing.length > 0 && !fixerForks.has(branch);
+
+// The open red issues' fixers and their forks, the commits main failed on, and the splits dropped for them (#3542).
+const mainFailing = async (context: Context, pulls: gh.OpenPull[], listed: gh.OpenPull[], runs: Map<number, gh.Run | null>) => {
+  const red = await gh.openRedCommits(context.github, context.repo);
+  const fixerBranches = new Set(red.map(({ number }) => `issue-${number}`));
+  const fixerForks = new Set(listed.filter(({ head }) => fixerBranches.has(head)).map(({ number }) => forkBranch(number)));
+  const failing = red.flatMap(({ sha }) => (sha ? [sha] : []));
+  const suspects = pulls.filter(pull => isTrain(pull) && !fixerForks.has(pull.head));
+  const dropped = failing.length > 0 ? await stopSuspectTrains(context, suspects, runs, failing) : new Set<string>();
+  return { fixerBranches, fixerForks, failing, dropped };
+};
+
 // The fixer's pull request, from the branch of an open red issue, never rides or waits behind the regular train: it
 // gets a fork of its own, tested alone and landed when its run passes, ahead of any other train run (#2465).
-const forkFixers = async (context: Context, open: gh.OpenPull | undefined, listed: gh.OpenPull[], conflicting: Set<number>, runnersFull: boolean) => {
+const forkFixers = async (
+  context: Context,
+  open: gh.OpenPull | undefined,
+  listed: gh.OpenPull[],
+  conflicting: Set<number>,
+  branches: Set<string>,
+  runnersFull: boolean,
+) => {
   const { cwd, github, repo, onFixTrainError = () => undefined } = context;
   const forked = new Set<number>();
   if (runnersFull) {
     return forked;
   }
-  const branches = new Set((await gh.openRedIssues(github, repo)).map(issue => `issue-${issue}`));
   const fixers = listed.filter(({ head, number }) => branches.has(head) && !conflicting.has(number));
   if (fixers.length === 0) {
     return forked;
