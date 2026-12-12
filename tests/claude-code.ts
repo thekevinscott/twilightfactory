@@ -22,11 +22,13 @@ const API_KEY = 'sk-ant-spec-00000000000000000000';
 const API_URL = 'https://anthropic.test';
 
 // A config folder of the test's own with first-run setup, the key and the folder's trust already answered,
-// so Claude Code starts at its prompt with no login and no dialog.
+// so Claude Code starts at its prompt with no login and no dialog. The auto mode notice is marked seen: it grows from
+// one row to four mid-test on a loaded runner, and the pane then has no room to grow for an expanded epic (#3604).
 const configDir = (cwd: string) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-claude-config-'));
   const config = {
     hasCompletedOnboarding: true,
+    hasSeenAutoDefaultNotice: true,
     theme: 'dark',
     customApiKeyResponses: { approved: [API_KEY.slice(-20)], rejected: [] },
     projects: { [cwd]: { hasTrustDialogAccepted: true, hasCompletedProjectOnboarding: true } },
