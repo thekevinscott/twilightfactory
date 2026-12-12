@@ -15,7 +15,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
 };
 
 /** Escape goes back to the list as it does in tf's own screen, so the keys mean the same in both (#593). */
-test('Escape leaves the issue view for the list, as in tf', async ({ terminal }) => {
+test.skip('Escape leaves the issue view for the list, as in tf', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });

@@ -20,7 +20,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
  * The tf-worker agent type lived only in twilightfactory's .claude/agents, so in any other repository `a` started
  * nothing. The mod brings the agent type itself (#1330).
  */
-test('a starts a tf-worker in a repository with no agent types of its own', async ({ terminal }) => {
+test.skip('a starts a tf-worker in a repository with no agent types of its own', async ({ terminal }) => {
   const { log, next } = await proxyRequests();
   const cwd = gitRepo();
   const env = { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };

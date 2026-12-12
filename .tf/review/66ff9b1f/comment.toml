@@ -1,0 +1,14 @@
+target = "file"
+commit = "ce7bc6757"
+file = "agents/qa/sample-repo/seed/tests/add.test.ts"
+line = 4
+column = 1
+level = 2
+comment = """
+Changed: The two test files in the QA sample repo's seed keep running; every other test is skipped.
+Why: They are the seed for the separate sandbox repo QA runs tf on, not tests of this repository, so they never run on a train (#3769).
+Risk: The issue said every test with no exceptions. If Kevin meant these too, they still run in the sandbox.
+Check: Whether the sandbox's tests should be skipped as well.
+"""
+source = "issue #3769"
+created = 2026-12-12T11:47:45Z

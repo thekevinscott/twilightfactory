@@ -59,7 +59,7 @@ const decided = { machine: 'issue', id: '42', state: 'WAIT', input: { ...inputs,
  * The diagram opens on the state the loop's read gave. When `/api/machines` then sends the issue's new decision, the
  * diagram's current state and its inputs move to it, without the page reading the machine again on a timer.
  */
-test("An open issue's state diagram moves to the state /api/machines sends", async () => {
+test.skip("An open issue's state diagram moves to the state /api/machines sends", async () => {
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
   const row = { number: 42, title: 'Follow the machine', state: 'open', status: 'WORKING', pullRequests: [] };
@@ -103,7 +103,7 @@ const agentDecided = { machine: 'agent', id: 'issue #42', state: 'DELIVER', inpu
  * The loop reports each agent machine on `/api/machines` under its id, `issue #N` (#3074). An opened agent diagram
  * follows that entry on its own, with no new decision from the issue's machine.
  */
-test("An issue's opened agent diagram moves to the state /api/machines sends for its agent", async () => {
+test.skip("An issue's opened agent diagram moves to the state /api/machines sends for its agent", async () => {
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
   const row = { number: 42, title: 'Follow the machine', state: 'open', status: 'WORKING', pullRequests: [] };

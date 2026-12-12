@@ -78,7 +78,7 @@ const shareAttempt = (port: number) =>
   });
 
 /** A plain `tf run` loop holds its port alone: a listener that asks to share it is refused, so the port only ever answers for one repository (#2415). */
-test("A repository's loop never shares its port", { timeout: 45_000 }, async () => {
+test.skip("A repository's loop never shares its port", { timeout: 45_000 }, async () => {
   const repo = 'thekevinscott/twilightfactory';
   const runtime = mkdtempSync(path.join(tmpdir(), 'tf-ports-'));
   const pid = runLoop(repo, runtime);

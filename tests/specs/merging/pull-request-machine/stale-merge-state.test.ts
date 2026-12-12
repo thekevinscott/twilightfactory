@@ -63,7 +63,7 @@ const disables =
  * tf turns auto-merge off on #1, which conflicts at its head, and leaves #2 alone: its conflict was read for a head
  * it no longer has (#3572).
  */
-test('A pull request read as conflicting for an older head does not count as conflicting', async () => {
+test.skip('A pull request read as conflicting for an older head does not count as conflicting', async () => {
   const { log } = await proxyRequests();
   startLoop(gitRepo(), { ...process.env, ...proxyEnv(fixture(), log), GH_TOKEN: 'gho_stale_merge_state', TF_REFRESH_MS: '200' });
   const sent = () => requestLog(loopLog(log)) as Sent[];

@@ -152,7 +152,7 @@ const setUp = () => {
 };
 
 /** tf's place-in-line badge: the second small pattern beside the countdown clock (#3256, #2944). */
-describe("A waiting train's place in line", () => {
+describe.skip("A waiting train's place in line", () => {
   /**
    * Kevin: "Each train that is waiting for a run can't reliably say how much longer it will take, but it can report
    * its position in the queue." The train that has waited longest is first. A train whose run has a runner has no place.

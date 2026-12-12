@@ -96,7 +96,7 @@ const rowNumbers = (page: Page) => page.locator('.mod-pane .issue-row').evaluate
  * the right pane's `review` tab (#2186). Main's status word shows only in an HTML tooltip when you hover the dot, not
  * as text in the row and not as a `title` attribute (#2185).
  */
-test('The review site draws the mod pane status row in its top row', async () => {
+test.skip('The review site draws the mod pane status row in its top row', async () => {
   const page = await openSite();
   const status = page.locator('header.status-bar .status-row');
   await status.waitFor({ timeout: WAIT_MS });
@@ -118,7 +118,7 @@ test('The review site draws the mod pane status row in its top row', async () =>
  * The list sorts newest first under an Issue and PR header, with each row's emoji, dot colour, title, note and pull
  * request. An epic opens to its open sub-issues and a toggle for its closed ones.
  */
-test('The review site draws the mod pane issue list with its epics', async () => {
+test.skip('The review site draws the mod pane issue list with its epics', async () => {
   const page = await openSite();
   await page.locator('.mod-pane .issue-row[data-number="9"]').waitFor({ timeout: WAIT_MS });
   expect(await page.locator('.mod-pane .list-header span').allInnerTexts()).toEqual(['Issue', 'PR']);
@@ -160,7 +160,7 @@ const SPIN = ['◐', '◓', '◑', '◒'];
  * A row whose agent is at work shows the robot and a dot that spins in the suggestion colour, as the mod's row does
  * for a live agent (#2123). The loop marks that row as working only while its agent's process lives.
  */
-test('The review site shows an agent at work on its row with the robot and a spinning dot', async () => {
+test.skip('The review site shows an agent at work on its row with the robot and a spinning dot', async () => {
   const page = await openSite();
   const row = page.locator('.mod-pane .issue-row[data-number="5"]');
   await row.waitFor({ timeout: WAIT_MS });
@@ -179,7 +179,7 @@ test('The review site shows an agent at work on its row with the robot and a spi
  * working with no live agent of the session shows tf's yellow dot and a still dot. A pull request's agent in an issue's
  * worktree spins that row's dot and keeps its emoji, and an issue agent shows the robot even where tf asks Kevin.
  */
-test('The review site marks each row from the live agents, as the mod does', async () => {
+test.skip('The review site marks each row from the live agents, as the mod does', async () => {
   const asking = { ...SNAPSHOT, issues: [...SNAPSHOT.issues, { number: 16, title: 'Asks Kevin', state: 'open', status: 'NEEDS_KEVIN' }] };
   const live = [
     { description: 'pr issue-8', cwd: '/repo/.worktrees/issue-8' },
@@ -203,7 +203,7 @@ test('The review site marks each row from the live agents, as the mod does', asy
  * mod's pane fades it out (#2123). The site holds and fades it for as long as the server's TF_FADE_HOLD_MS and
  * TF_FADE_MS say, as the mod does, so it goes well before the default 6.5 s (#3051).
  */
-test('The review site keeps a row that just closed, then drops it', async () => {
+test.skip('The review site keeps a row that just closed, then drops it', async () => {
   const gone = { ...SNAPSHOT, issues: SNAPSHOT.issues.filter(({ number }) => number !== 6) };
   const page = await openSite([SNAPSHOT, gone]);
   const row = page.locator('.mod-pane .issue-row[data-number="6"]');
@@ -220,7 +220,7 @@ const OPEN_SIX = { number: 6, state: 'open' };
  * An issue that leaves the top of the list while still open, because it got `icebox`, never fades out as merged or
  * closed: it just goes (#2248).
  */
-test('The review site drops an iceboxed issue without fading it out as closed', async () => {
+test.skip('The review site drops an iceboxed issue without fading it out as closed', async () => {
   const iceboxed = { ...SNAPSHOT, issues: SNAPSHOT.issues.filter(({ number }) => number !== 6) };
   const page = await openSite([SNAPSHOT, iceboxed], LIVE, OPEN_SIX);
   await page.locator('.mod-pane .issue-row[data-number="9"]').waitFor({ timeout: WAIT_MS });
@@ -232,7 +232,7 @@ test('The review site drops an iceboxed issue without fading it out as closed', 
  * An issue that moves under an epic leaves the top of the list but stays open. It shows under the epic and never fades
  * out as merged or closed (#2248).
  */
-test('The review site shows an issue moved under an epic there, without fading it out as closed', async () => {
+test.skip('The review site shows an issue moved under an epic there, without fading it out as closed', async () => {
   const six = SNAPSHOT.issues.find(({ number }) => number === 6);
   const epic = SNAPSHOT.issues.find(({ number }) => number === 9);
   const others = SNAPSHOT.issues.filter(({ number }) => number !== 6 && number !== 9);
@@ -249,7 +249,7 @@ test('The review site shows an issue moved under an epic there, without fading i
  * Claude Code's chat sits on the left and tf's pane on the right, beside it (#2122). The status row and list draw in
  * the right column, so the chat holds none of them and goes back to its own 24rem width.
  */
-test('The review site draws the mod pane beside the chat, not inside it', async () => {
+test.skip('The review site draws the mod pane beside the chat, not inside it', async () => {
   const page = await openSite();
   await page.locator('section.pane[aria-label="tf"] .mod-pane .issue-row[data-number="9"]').waitFor({ timeout: WAIT_MS });
   expect(await page.locator('.chat .mod-pane').count()).toBe(0);
@@ -264,7 +264,7 @@ test('The review site draws the mod pane beside the chat, not inside it', async 
  * Kevin wants the status row on the top of the page, with the chat and the right pane side by side below it (#2181). The
  * row spans the page's full width and ends where both columns start, and neither column holds a status row of its own.
  */
-test('The review site puts the status row across the top, above the chat and the pane', async () => {
+test.skip('The review site puts the status row across the top, above the chat and the pane', async () => {
   const page = await openSite();
   await page.locator('header.status-bar .status-row').waitFor({ timeout: WAIT_MS });
   expect(await page.locator('.chat .status-row, section.pane .status-row').count()).toBe(0);

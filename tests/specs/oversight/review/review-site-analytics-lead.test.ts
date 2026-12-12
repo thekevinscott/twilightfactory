@@ -51,7 +51,7 @@ const merged = (cwd: string, branch: string, pullRequest: number, lines: number,
 };
 
 /** The time from an issue opening to its merge is charted like the other throughput metrics. */
-describe('Issue-to-merge times on the system tab', () => {
+describe.skip('Issue-to-merge times on the system tab', () => {
   /**
    * The fixture's issue #2 opened on 2026-01-01. Its branch merged half an hour before the current local hour, so at the
    * hour zoom the lead chart has one bar, at that hour, holding the minutes from its opening to that merge.

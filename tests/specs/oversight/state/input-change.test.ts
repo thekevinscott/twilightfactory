@@ -30,7 +30,7 @@ const finish = (dir: string) => {
 };
 
 /** The refresh stays at its default of a minute, past the test timeout, so only main's input listener can rerun it (#448). The proxy reads fixtures on each request, so rewriting the runs file is the run finishing. */
-test('The main machine reruns as soon as a run on main finishes, not at the next refresh', async ({ terminal }) => {
+test.skip('The main machine reruns as soon as a run on main finishes, not at the next refresh', async ({ terminal }) => {
   const dir = fixture();
   const { term } = await startTf(terminal, { fixture: dir, env: { GH_TOKEN: 'gho_input_change', TF_WATCH_MS: '500' }, cols: 100, rows: 30 });
   await waitForStatus(term, /tests running/);

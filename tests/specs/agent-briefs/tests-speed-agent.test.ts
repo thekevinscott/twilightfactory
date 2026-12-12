@@ -9,7 +9,7 @@ const path = (file: string) => new URL(`${AGENT}/${file}`, import.meta.url);
 const read = (file: string) => readFileSync(path(file), 'utf8');
 
 /** A scheduled agent that looks for ways to speed up the test suite (#1310). */
-describe('The tests-speed agent', () => {
+describe.skip('The tests-speed agent', () => {
   /** The scheduled machine starts it from agent.json on its cron, and its findings carry the speed label. */
   test('is scheduled under agents/tests-speed with a cron and a label for its findings', () => {
     expect(existsSync(path('agent.json'))).toBe(true);

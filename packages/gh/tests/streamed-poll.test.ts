@@ -90,7 +90,7 @@ const setup = () => {
 };
 
 /** A poll reads a pull request only when its head or base moved, so a stream no longer changes what it reads (#1394). The count waits for the first poll, since the stream can start before it. */
-test('It reads neither a streamed pull request nor one without a stream again while nothing moves', async () => {
+test.skip('It reads neither a streamed pull request nor one without a stream again while nothing moves', async () => {
   const { hub, calls, reads, lists } = setup();
   await vi.waitFor(() => expect(calls()).toContain(listen));
   // The stream can start before the first poll has read each pull request, so the count waits for that poll.

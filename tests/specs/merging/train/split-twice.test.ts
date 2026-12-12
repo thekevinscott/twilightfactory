@@ -10,7 +10,7 @@ import { bodyOf, buildBranch, contains, feeder, git, github, pathOf, repos, runL
 const opened = (sent: Sent[]) => sent.flatMap(request => (request.method === 'POST' && pathOf(request) === '/pulls' ? [String(bodyOf(request).head)] : []));
 
 /** A train's second split while its first split's halves are open (#2722). */
-describe('Under merge = train, a train that fails twice splits into new halves each time', () => {
+describe.skip('Under merge = train, a train that fails twice splits into new halves each time', () => {
   /**
    * Train #40 failed with #12 and #15, which ride split-40-a and split-40-b. It was rebuilt with #18 and #21 and failed
    * again. The second split opens two new branches, and split-40-a and split-40-b still carry #12 and #15.

@@ -44,7 +44,7 @@ const inside = (page: Page, card: string) =>
   page.locator(`.trains > ${card} section.lane`).evaluateAll(found => found.map(each => (each as HTMLElement).dataset.branch).toSorted());
 
 /** How the system tab draws the splits of an earlier batch on a reused train pull request (#3509). */
-describe('The system tab nests splits under the failed batch they came from', () => {
+describe.skip('The system tab nests splits under the failed batch they came from', () => {
   /**
    * Train #40 with #12 and #15 fails run 900 and splits into split-40-a (#41) and split-40-b (#42). Then #40 carries a
    * new batch, #20 alone, whose run is in progress. The halves draw in the failed batch's card, and the train testing

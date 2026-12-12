@@ -31,7 +31,7 @@ const tfWithLoop = () => {
  * Starts with a `tf state` that fails, so the pane shows tf crashed, then lets it answer. The issue list must return
  * within seconds (#1309).
  */
-test("It picks tf's loop back up within seconds of it answering, not at the next minute's refresh", async ({ terminal }) => {
+test.skip("It picks tf's loop back up within seconds of it answering, not at the next minute's refresh", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const { pkg, back } = tfWithLoop();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };

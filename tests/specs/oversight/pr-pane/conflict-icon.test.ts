@@ -15,7 +15,7 @@ const agentDir = () => {
 };
 
 /** Pull request #41 conflicts and closes #40. An unrelated issue keeps its own icon. */
-test('It marks an open issue whose closing pull request conflicts with 🩹', async ({ terminal }) => {
+test.skip('It marks an open issue whose closing pull request conflicts with 🩹', async ({ terminal }) => {
   const { term } = await startTf(terminal, {
     fixture: 'pr-pane/conflicted',
     env: { GH_TOKEN: 'gho_conflicted', PI_CODING_AGENT_DIR: agentDir(), TF_POLL_MS: '50' },
@@ -30,7 +30,7 @@ test('It marks an open issue whose closing pull request conflicts with 🩹', as
  * #41 stays dirty until the spec has seen 🩹, then the session switches to a fixture where it is clean,
  * as if an agent pushed a fix. The icon must follow, or a fixed conflict would still look broken.
  */
-test('It turns 🩹 into 🏷️ once the pull request is still open but no longer conflicts', async ({ terminal }) => {
+test.skip('It turns 🩹 into 🏷️ once the pull request is still open but no longer conflicts', async ({ terminal }) => {
   const { term, log } = await startTf(terminal, {
     fixture: 'pr-pane/conflicted',
     env: { GH_TOKEN: 'gho_conflict_cleared', PI_CODING_AGENT_DIR: agentDir(), TF_POLL_MS: '50' },

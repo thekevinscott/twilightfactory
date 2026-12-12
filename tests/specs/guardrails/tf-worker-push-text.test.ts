@@ -16,7 +16,7 @@ const run = (command: string) =>
  * A `Red:` section often quotes a rejected push. Quoted in `-m`, in backticks, or in a heredoc message, it is text and the commit
  * goes through.
  */
-test.each([
+test.skip.each([
   'git commit -m "Red: ... git push origin x rejected"',
   "git commit -m 'Red: ... git push origin x rejected'",
   'git commit -m "Red: \\`git push origin x\\` was rejected"',
@@ -28,7 +28,7 @@ test.each([
 });
 
 /** A real push is refused, whether chained after a commit or run through `$(...)` or backticks. */
-test.each([
+test.skip.each([
   'git push origin x',
   'git commit -m "done" && git push origin x',
   'echo "$(git push origin x)"',

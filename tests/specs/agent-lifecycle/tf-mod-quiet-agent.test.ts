@@ -18,7 +18,7 @@ const root = fileURLToPath(new URL('../../../', import.meta.url));
 /**
  * The fixture's model has the agent list files once, then never answers, and TF_HUNG_MS is 8 seconds. The ping shows in the chat first, then the stop clears the pid and leaves tries at 1.
  */
-test('It asks a tf-worker subagent whose transcript went quiet whether it is still working, then stops it when no answer comes', async ({ terminal }) => {
+test.skip('It asks a tf-worker subagent whose transcript went quiet whether it is still working, then stops it when no answer comes', async ({ terminal }) => {
   const { log, next } = await proxyRequests();
   const cwd = gitRepo();
   cpSync(path.join(root, '.claude/hooks'), path.join(cwd, '.claude/hooks'), { recursive: true });

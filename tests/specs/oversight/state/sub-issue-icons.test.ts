@@ -31,7 +31,7 @@ const settled = <T>(load: () => Promise<T>, done: (value: T) => boolean): Promis
  * epic reads like the rest of the pane. Its sub-issues come from tf's local copy of the issues, which the loop fills once
  * it starts, so the read waits for all three (#3399).
  */
-test('It gives sub-issue rows the same icon and status as top-level rows', async () => {
+test.skip('It gives sub-issue rows the same icon and status as top-level rows', async () => {
   const cwd = gitRepo();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('pr-pane/epics'), GH_TOKEN: 'gho_epics' });
   const subIssues = async () => {

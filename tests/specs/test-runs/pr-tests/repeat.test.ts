@@ -18,7 +18,7 @@ const pick = (...changes: [string, string][]) =>
   );
 
 /** Pure units over `select()`, which reads the diff's file statuses. */
-describe('Repeated specs', () => {
+describe.skip('Repeated specs', () => {
   /** A new spec is where a flake is most likely, so it repeats. */
   test('an added spec runs repeatedly', () => {
     expect(pick(['A', 'tests/specs/twilight-factory/pr-pane/new.test.ts']).repeat).toEqual(['tests/specs/twilight-factory/pr-pane/new.test.ts']);

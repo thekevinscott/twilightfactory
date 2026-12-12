@@ -64,7 +64,7 @@ const lineColour = (page: Page) =>
   });
 
 /** Main is drawn as a goal line at the canvas's right edge, coloured by its state. */
-describe('The main goal line', () => {
+describe.skip('The main goal line', () => {
   /**
    * Main stands as tall as the lanes, from the top of the first to the bottom of the last, right of every one. It is
    * the bare line, with no text in it and no wider than the line (#3232).

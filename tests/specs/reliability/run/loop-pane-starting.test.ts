@@ -26,7 +26,7 @@ const stateFile = (repo: string, worktree: string, kind: 'agent' | 'pr', state: 
  * as the mod's row shows it: an issue's as `issue #N`, a pull request's by its worktree. One marked by a gone session
  * doesn't, and with a session running tf, only its own count (#2283).
  */
-test('An agent the mod has asked for counts as live before its state file says working', async () => {
+test.skip('An agent the mod has asked for counts as live before its state file says working', async () => {
   const cwd = gitRepo();
   stateFile(cwd, 'issue-5', 'agent', { state: 'not-started', tries: 1, starting: process.pid });
   stateFile(cwd, 'issue-8', 'pr', { state: 'complete', tries: 2, starting: process.pid });

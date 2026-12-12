@@ -34,7 +34,7 @@ const fetchThrough = async (env: Record<string, string>, url: string, headers: R
 };
 
 /** A running proxy, reached from a child process over HTTPS as tf's specs reach it. */
-describe('startProxy', () => {
+describe.skip('startProxy', () => {
   let proxy: TestProxy;
   beforeAll(async () => {
     proxy = await startProxy();

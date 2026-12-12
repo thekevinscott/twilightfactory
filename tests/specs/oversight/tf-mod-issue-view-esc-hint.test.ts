@@ -18,7 +18,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
  * A back row took a ring stop for what Esc already does, so the view hints Esc and puts the ring on start agent
  * (#657).
  */
-test('The issue view has no back row: it hints Esc back and opens with the ring on start agent', async ({ terminal }) => {
+test.skip('The issue view has no back row: it hints Esc back and opens with the ring on start agent', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });

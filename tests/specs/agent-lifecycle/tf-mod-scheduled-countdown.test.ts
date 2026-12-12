@@ -79,7 +79,7 @@ const withAgent = () => {
  * The terminal can't draw the review site's ring, so the clock is a circle glyph that empties in quarters, with the time
  * left in hours or minutes. The day between two fires of a daily cron is the whole.
  */
-test("The robot list shows a terminal clock to each scheduled agent's next run", async ({ terminal }) => {
+test.skip("The robot list shows a terminal clock to each scheduled agent's next run", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, {
     mod,

@@ -17,7 +17,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  * The fake model, in the main session and in no agent, pushes an issue's branch from its worktree. The settings allow the
  * push, so only the mod can stop it, and the model's next request carries the mod's refusal.
  */
-test('The mod refuses git push to the main session', async ({ terminal }) => {
+test.skip('The mod refuses git push to the main session', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();
   mkdirSync(path.join(cwd, '.claude'));

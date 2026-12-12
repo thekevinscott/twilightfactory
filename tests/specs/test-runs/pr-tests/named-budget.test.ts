@@ -32,7 +32,7 @@ interface Job {
 }
 
 /** `tf test` with a budget spec runs it with SUITE=budget on a runner of its own, like the train's budget step (#2386). */
-describe('Named budget specs', () => {
+describe.skip('Named budget specs', () => {
   /** The budget spec gets a job with SUITE=budget, so vitest finds it and reports its own result. */
   test('a budget spec runs in a budget job of its own', () => {
     expect(named(['tests/budget/memory.test.ts'])).toEqual([{ name: 'budget', args: JSON.stringify(['tests/budget/memory.test.ts']), suite: 'budget' }]);

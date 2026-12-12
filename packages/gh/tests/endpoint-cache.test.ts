@@ -34,7 +34,7 @@ const cacheOf = (github: ReturnType<typeof fakeGitHub>['github']) => {
 };
 
 /** Entries are keyed by id, so subscribers can compare items across polls. */
-test('The first subscriber gets the endpoint once gh has fetched it, normalized by id', async () => {
+test.skip('The first subscriber gets the endpoint once gh has fetched it, normalized by id', async () => {
   const { github } = fakeGitHub(() => [item(2), item(1)]);
   const seen: gh.Normalized[] = [];
   cacheOf(github).subscribe(
@@ -49,7 +49,7 @@ test('The first subscriber gets the endpoint once gh has fetched it, normalized 
 });
 
 /** A late subscriber costs no request. */
-test('A later subscriber gets the cached copy at once, without a fetch', async () => {
+test.skip('A later subscriber gets the cached copy at once, without a fetch', async () => {
   let items = [item(1)];
   const { github, requests } = fakeGitHub(() => items);
   const cache = cacheOf(github);
@@ -77,7 +77,7 @@ test('A later subscriber gets the cached copy at once, without a fetch', async (
 });
 
 /** Subscribers hear only real changes, not every poll. */
-test('gh polls the endpoint on the interval and calls back only on a change', async () => {
+test.skip('gh polls the endpoint on the interval and calls back only on a change', async () => {
   vi.useFakeTimers();
   let items = [item(1)];
   const { github, requests } = fakeGitHub(() => items);
@@ -102,7 +102,7 @@ test('gh polls the endpoint on the interval and calls back only on a change', as
 });
 
 /** A webhook or stream event updates the cache directly, so subscribers hear it before the next poll. */
-test("A pushed event writes into the endpoint's cache and reaches its subscribers", async () => {
+test.skip("A pushed event writes into the endpoint's cache and reaches its subscribers", async () => {
   const { github } = fakeGitHub(() => [item(1)]);
   const cache = cacheOf(github);
   const seen: gh.Normalized[] = [];
@@ -123,7 +123,7 @@ test("A pushed event writes into the endpoint's cache and reaches its subscriber
 });
 
 /** An endpoint nobody reads is not polled, so it costs no rate limit. */
-test('With its last subscriber gone, gh stops polling the endpoint', async () => {
+test.skip('With its last subscriber gone, gh stops polling the endpoint', async () => {
   vi.useFakeTimers();
   const { github, requests } = fakeGitHub(() => [item(1)]);
   const unsubscribe = cacheOf(github).subscribe(endpoint, () => undefined, { interval: 1000 });

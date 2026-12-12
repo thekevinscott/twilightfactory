@@ -135,7 +135,7 @@ const withTrain = () => {
 };
 
 /** A train's run shows how long it has left before it should be done, as the waiting pull requests show their train's departure. */
-describe("The countdown clock on a testing train's run", () => {
+describe.skip("The countdown clock on a testing train's run", () => {
   /**
    * The budget is how long recent green train runs took, the same estimate the run's text gave as "about 30m left"
    * before the clock replaced it: 40 minutes. Ten minutes in, about 30 are left and a quarter of the ring is gone. The
@@ -189,7 +189,7 @@ const shareToNextFire = () => {
 };
 
 /** The pane's scheduled agents list counts down to each agent's next run (#2952). */
-describe("The countdown clock on a scheduled agent's next run", () => {
+describe.skip("The countdown clock on a scheduled agent's next run", () => {
   /**
    * The ring is the time left of the day between the cron's last fire and its next. An agent that is off has no next
    * run, so it has no clock.

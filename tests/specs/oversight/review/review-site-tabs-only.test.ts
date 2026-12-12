@@ -12,7 +12,7 @@ const read = (name: string) => readFileSync(new URL(name, site), 'utf8');
  * Kevin asked for the header gone except for the tabs, on every page of the site. Files and system are tabs of
  * index.html since #2182, so it is the one page left.
  */
-describe("The review site's header", () => {
+describe.skip("The review site's header", () => {
   /** The pane's top row is the tab row and nothing else: no title, no skyline drawing. */
   test('index.html shows only the tabs at the top', () => {
     const html = read('index.html');

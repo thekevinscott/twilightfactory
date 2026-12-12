@@ -63,7 +63,7 @@ const serve = (cwd: string, env: Record<string, string | undefined>) => {
  * without a reload. He then writes in the page: the message reaches the Claude Code session as his own prompt, and
  * shows in the page once the session has it.
  */
-test("The review site's chat follows the mod's Claude Code session and sends into it", async ({ terminal }) => {
+test.skip("The review site's chat follows the mod's Claude Code session and sends into it", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = flaggedRepo();
   const env = { ...proxyEnv('review/session-chat', log), GH_TOKEN: 'gho_mod', XDG_RUNTIME_DIR: runtimeDir() };

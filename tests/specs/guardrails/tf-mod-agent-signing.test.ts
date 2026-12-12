@@ -29,7 +29,7 @@ const script = (file: string, body: string) => {
  * with gpg; the bot identity's GIT_CONFIG_* sign with its SSH key. Each signer logs its arguments, and the fake model
  * has the agent commit, then wait a minute (#197).
  */
-test('An agent the mod starts signs its commits with the bot key from GIT_CONFIG_*, never Kevin’s', async ({ terminal }) => {
+test.skip('An agent the mod starts signs its commits with the bot key from GIT_CONFIG_*, never Kevin’s', async ({ terminal }) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-signing-'));
   const kevinLog = path.join(dir, 'kevin.log');
   const botLog = path.join(dir, 'bot.log');

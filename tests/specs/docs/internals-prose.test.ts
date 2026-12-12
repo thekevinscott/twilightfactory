@@ -20,7 +20,7 @@ const write = (base: string, files: Record<string, string>): void => {
 };
 
 /** A built page shows its file's prose, each describe's and test's prose, an area intro, and package tests (#1969). */
-test('The internals pages show the prose from each spec file and an intro page per area', { timeout: 120_000 }, () => {
+test.skip('The internals pages show the prose from each spec file and an intro page per area', { timeout: 120_000 }, () => {
   const tests = mkdtempSync(path.join(tmpdir(), 'tf-docs-prose-tests-'));
   write(tests, {
     'specs/gate/README.md': 'The gate keeps a failing main from merging more work.\n',

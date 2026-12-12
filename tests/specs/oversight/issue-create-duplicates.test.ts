@@ -111,7 +111,7 @@ const setup = async (answer: 'yes' | 'no') => {
 };
 
 /** Similar issues go to a haiku agent, and its answer decides whether tf files at once or asks first. */
-describe('tf issue create checks for a duplicate', () => {
+describe.skip('tf issue create checks for a duplicate', () => {
   /**
    * Haiku says the issue exists: nothing is filed, and tf prints the similar issue and exits 1. Run again with
    * `--confirm`, it files.

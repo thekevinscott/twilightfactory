@@ -55,7 +55,7 @@ const ticks = async (loop: ReturnType<typeof runTf>, count = 4) => {
  * riders that did nothing wrong, or hold a lone one as the culprit. Counted as passed, a train would wait for a landing
  * that never comes, since the required check never passed. So tf rebuilds the train, which runs its tests again.
  */
-describe('A train whose run was cancelled', () => {
+describe.skip('A train whose run was cancelled', () => {
   /**
    * Two riders would split into two fix trains on a failure. On a cancel, tf rebuilds `train` from main with both, and
    * pushes no fix train and opens no pull request.
@@ -127,7 +127,7 @@ describe('A train whose run was cancelled', () => {
  * moved and nothing landed for an hour. A train run that GitHub shows queued, waiting for a runner, means they are
  * full: until it gets one, tf builds, rebuilds, splits and starts no train, so the runs in flight finish first.
  */
-describe('A train run waiting for a runner', () => {
+describe.skip('A train run waiting for a runner', () => {
   /**
    * A failed train of two would split into two fix trains, which starts two runs. While another train's run is
    * queued, here `train-2`'s, tf leaves the failed train as it is and pushes no fix train for it.
@@ -212,7 +212,7 @@ describe('A train run waiting for a runner', () => {
  * its base is unconfirmed. Left open, an empty train pull request would have nothing to test and hold back the next
  * train, so tf closes it, and the next pull request opens a new one.
  */
-describe('An empty train', () => {
+describe.skip('An empty train', () => {
   /** The open train's only rider closed, so its rebuild merges nothing and leaves nothing out. */
   test('It closes the open train pull request once its only rider closed, and opens none', async () => {
     const { cwd, origin, main, heads } = trainRepo([12]);

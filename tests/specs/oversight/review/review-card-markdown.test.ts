@@ -60,7 +60,7 @@ const flag = (cwd: string, hash: string, toml: string) => {
 };
 
 /** The review diff renders a changed markdown file to HTML as it stands at the flag's commit; other files get none. */
-test("A flag's diff carries a markdown file's rendered HTML at the commit, and nothing for other files", async () => {
+test.skip("A flag's diff carries a markdown file's rendered HTML at the commit, and nothing for other files", async () => {
   const cwd = gitRepo();
   const git = (...args: string[]) => commitAs(cwd, ...args);
   writeFileSync(path.join(cwd, 'notes.md'), '# Guide\n');
@@ -84,7 +84,7 @@ test("A flag's diff carries a markdown file's rendered HTML at the commit, and n
 }, 60_000);
 
 /** The card shows the rendered markdown in place of its diff lines, with a button to switch to the line diff. */
-test('A review card renders a markdown file by default, and a toggle shows its line diff', async () => {
+test.skip('A review card renders a markdown file by default, and a toggle shows its line diff', async () => {
   const review = {
     hash: 'cccc',
     target: 'commit',

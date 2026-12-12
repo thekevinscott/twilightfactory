@@ -39,7 +39,7 @@ const calls = async (next: (match: (request: Logged) => boolean) => Promise<Logg
  * Every answer says ten calls are left with 20s to the reset. About one call every two seconds spends them in time; 200ms polling
  * unpaced would make dozens.
  */
-test('With few calls left it spaces GitHub calls out to last until the reset', async ({ terminal }) => {
+test.skip('With few calls left it spaces GitHub calls out to last until the reset', async ({ terminal }) => {
   const reset = Math.ceil(Date.now() / 1000) + 20;
   const requests = await proxyRequests();
   const { term } = await startTf(terminal, {

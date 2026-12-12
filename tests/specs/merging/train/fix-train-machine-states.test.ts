@@ -75,7 +75,7 @@ const fixTrain = (machines: Machine[], branch: string) => machines.find(each => 
  * pull request #42 with #17 alone, its run failed on the current main, which names #17 the culprit. Each shows in the
  * stream with its state and inputs. Once #41 closes, split-40-a leaves the stream (#2699).
  */
-test('Under merge = train, each open fix train is in the machine stream until its pull request closes', async () => {
+test.skip('Under merge = train, each open fix train is in the machine stream until its pull request closes', async () => {
   const { author, checkout, heads } = repos([12, 15, 17]);
   writeFileSync(path.join(checkout, '.twilightfactory.toml'), 'merge = "train"\n\n[review.server]\nport = 0\n');
   const a = buildBranch(author, 'split-40-a', [12, 15], heads);

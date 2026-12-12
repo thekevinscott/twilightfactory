@@ -53,7 +53,7 @@ const drag = async (page: Page, x: number) => {
 };
 
 /** Kevin's words: "Dragging the border to the right doesn't close to the right." */
-describe('The right side snaps shut on every tab', () => {
+describe.skip('The right side snaps shut on every tab', () => {
   /** With the border dragged into the right 20% of the window, the tab's side is gone and the chat spans the window. */
   test.each(['/trains/', '/files/', '/mod/', '/'])(
     'Dragging the border near the right edge on %s shuts the right side',

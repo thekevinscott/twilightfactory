@@ -10,7 +10,7 @@ import { feeder, github, repos } from './train-loop.ts';
  * The loop runs until the train machine has finished two ticks. Both lines print, the first before the second, and the
  * spec learns of each from the loop's output alone, with no timer of its own.
  */
-test('With --ticks, tf run prints a line for each finished train tick, so two ticks show as tick: train 1 then tick: train 2', async () => {
+test.skip('With --ticks, tf run prints a line for each finished train tick, so two ticks show as tick: train 1 then tick: train 2', async () => {
   const { checkout, heads } = repos([12]);
   const fixture = github([feeder(12, heads[12] ?? '')]);
   const requests = await proxyRequests();

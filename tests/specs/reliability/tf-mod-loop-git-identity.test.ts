@@ -27,7 +27,7 @@ const identity = {
  * The loop builds the train's merge commits itself. Without the bot's identity and signing config, git falls back to
  * Kevin's global config, cannot sign, and every build fails (#1905, #1910).
  */
-test("It gives tf's loop the session's git identity and signing config, so the loop can sign the train's merge commits", async ({ terminal }) => {
+test.skip("It gives tf's loop the session's git identity and signing config, so the loop can sign the train's merge commits", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   const runtime = mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));

@@ -85,7 +85,7 @@ const width = async (page: Page, name: 'chat' | 'tf') => {
 };
 
 /** Kevin's words: "Below say, 5% have it snap shut. Same the other way, if the right side is < 20% make it snap shut to the right." */
-test('The chat has no collapse arrow; its border drags, snaps shut at the edges and drags back open', async () => {
+test.skip('The chat has no collapse arrow; its border drags, snaps shut at the edges and drags back open', async () => {
   const page = await openSite();
   await page.locator('article.card', { hasText: 'A wide one.' }).waitFor({ timeout: WAIT_MS });
   const chat = page.getByRole('complementary', { name: 'chat' });

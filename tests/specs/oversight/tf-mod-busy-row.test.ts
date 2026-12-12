@@ -51,7 +51,7 @@ afterEach(() => {
  * x waits on tf's loop before it closes anything; a stopped loop holds it there, so the row must already show the
  * close is under way (#1070).
  */
-test("x marks the row at once, before tf's loop answers, and the mark clears once the close lands", async ({ terminal }) => {
+test.skip("x marks the row at once, before tf's loop answers, and the mark clears once the close lands", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');

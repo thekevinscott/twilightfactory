@@ -27,7 +27,7 @@ const read = (file: string) => readFileSync(path(file), 'utf8');
 const workflow = (name: string): Workflow => parse(read(`seed/.github/workflows/${name}`));
 
 /** The seed must look to tf like a real tf repository, small enough that a QA run is fast. */
-describe('The QA sample repo seed', () => {
+describe.skip('The QA sample repo seed', () => {
   /** A few specs give the train something to run, and AGENTS.md gives agents rules to follow. */
   test('has a few fast specs and an AGENTS.md', () => {
     const specs = readdirSync(path('seed/tests')).filter(file => file.endsWith('.test.ts'));

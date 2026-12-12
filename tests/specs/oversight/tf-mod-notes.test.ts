@@ -13,7 +13,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  * The note can come from the issue or from the pull request that closes it (#92 here). Comments by others,
  * such as `Any news here?`, never show.
  */
-test("It ends each issue's row with tf's latest comment on it or on the pull request that closes it", async ({ terminal }) => {
+test.skip("It ends each issue's row with tf's latest comment on it or on the pull request that closes it", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('tf-mod/notes', log), GH_TOKEN: 'gho_mod' };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });

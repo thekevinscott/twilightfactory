@@ -24,7 +24,7 @@ const buildRepoWithWorktree = () => {
 };
 
 /** The poll is set far past the test's end, so only the change in the pull request list can start the sweep (#670). TF_HUNG_MS is 1ms, so the fresh worktree doesn't look like an agent is still working in it (#687). */
-test('It removes the worktree of a pull request that merges while tf runs, without waiting for a poll', async ({ terminal }) => {
+test.skip('It removes the worktree of a pull request that merges while tf runs, without waiting for a poll', async ({ terminal }) => {
   const repo = repoWithWorktree();
   const { term, log } = await startTf(terminal, {
     fixture: 'worktrees/none',

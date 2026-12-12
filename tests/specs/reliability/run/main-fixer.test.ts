@@ -28,7 +28,7 @@ const runTf = async (fixture: string, token: string) => {
 };
 
 /** Main's last run, 7, failed on its head `aaa`, and no fixer is open: tf files the fixer's issue naming that run and commit. */
-test('It files a red claim issue for the commit a failed run on main tested', async () => {
+test.skip('It files a red claim issue for the commit a failed run on main tested', async () => {
   const requests = await runTf('run/red-main', 'gho_main_fixer');
   const filed = () =>
     requestLog(requests.log)
@@ -45,7 +45,7 @@ test('It files a red claim issue for the commit a failed run on main tested', as
  * A fixer for an earlier failure is still open, so the failure on `aaa` waits in the queue and tf files nothing yet. tf
  * prints main's state once its tick has acted, so the spec checks then.
  */
-test('It files no second fixer issue while one is open', async () => {
+test.skip('It files no second fixer issue while one is open', async () => {
   const requests = await runTf('run/fixer-queued', 'gho_main_fixer_queued');
   await expect.poll(requests.output, { timeout: 20_000 }).toMatch(/^main: /m);
   expect(requestLog(requests.log).filter(isFiled)).toEqual([]);

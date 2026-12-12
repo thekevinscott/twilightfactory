@@ -62,7 +62,7 @@ const buildRepoBehind = () => {
  * tf pulls `main`, after_pull rewrites its build, and the same session shows the new code. The chat from before the reload is still
  * there.
  */
-test('It runs its new code in the same session once after_pull rebuilds it', async ({ terminal }) => {
+test.skip('It runs its new code in the same session once after_pull rebuilds it', async ({ terminal }) => {
   const copy = tfCopy();
   // The rebuild: the status row's release button gets a new word.
   const { repo, sha } = repoBehind(`sed -i '${rebuild}' ${path.join(copy, 'dist/status-row.js')}`);
@@ -75,7 +75,7 @@ test('It runs its new code in the same session once after_pull rebuilds it', asy
 });
 
 /** A local rebuild, as when the code is edited in the checkout tf runs from to preview a change, also reloads tf (#501). */
-test('It runs its new code in the same session once its build changes without a pull', async ({ terminal }) => {
+test.skip('It runs its new code in the same session once its build changes without a pull', async ({ terminal }) => {
   const copy = tfCopy();
   const command = ['env', '-C', gitRepo(), 'node', path.join(copy, 'dist/cli.js'), 'pi'].join(' ');
   const term = terminal(command, { cols: 160, env: { ...proxyEnv('hot-reload/quiet'), GH_TOKEN: 'gho_worktrees', TF_POLL_MS: '50' } });

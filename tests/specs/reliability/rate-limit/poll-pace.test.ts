@@ -40,7 +40,7 @@ const issuePollsPer = async (files: Record<string, string>, token: string) => {
  * Every issue list read fails with a 500, so the poll's wait doubles after each failure: about five reads while the pull-request
  * poll, at the same interval, makes fifty. Without the backoff the two would read about as often.
  */
-test('A poll that keeps failing waits twice as long after each failure', async () => {
+test.skip('A poll that keeps failing waits twice as long after each failure', async () => {
   const reads = await issuePollsPer({ [`${ISSUES}.500.json`]: JSON.stringify({ message: 'Server Error' }) }, 'gho_poll_backoff');
   expect(reads).toBeGreaterThanOrEqual(2);
   expect(reads).toBeLessThanOrEqual(WINDOW / 5);
@@ -50,7 +50,7 @@ test('A poll that keeps failing waits twice as long after each failure', async (
  * GitHub's `X-Poll-Interval` names the least seconds it wants between polls. The issue list asks for two, so its poll reads a
  * few times while the pull-request poll makes fifty.
  */
-test("A poll waits at least as long as GitHub's X-Poll-Interval asks", async () => {
+test.skip("A poll waits at least as long as GitHub's X-Poll-Interval asks", async () => {
   const reads = await issuePollsPer({ [`${ISSUES}.json`]: '[]', [`${ISSUES}.headers.json`]: JSON.stringify({ 'x-poll-interval': '2' }) }, 'gho_poll_interval');
   expect(reads).toBeGreaterThanOrEqual(1);
   expect(reads).toBeLessThanOrEqual(WINDOW / 5);

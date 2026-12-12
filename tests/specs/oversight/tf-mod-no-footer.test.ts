@@ -22,7 +22,7 @@ const screen = (term: ReturnType<typeof startClaude>) =>
  * the screen only once it shows that run: a read counted on the loop is not yet drawn, and a read caught while the spec
  * restarts its loop draws "did not answer" until the next one (#2410).
  */
-test("It keeps tf's state out of Claude Code's footer across a refresh", async ({ terminal }) => {
+test.skip("It keeps tf's state out of Claude Code's footer across a refresh", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const journal = loopJournal();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: journal.file };

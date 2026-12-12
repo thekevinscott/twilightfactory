@@ -33,7 +33,7 @@ const throughput = async (cwd: string, config: string, ...args: string[]) =>
  * of tf's issue or pull-request agents doesn't count. Each start in the window counts, and a restart is any start but
  * the target's first.
  */
-test('tf throughput counts the agent starts and restarts of each issue and pull request', async () => {
+test.skip('tf throughput counts the agent starts and restarts of each issue and pull request', async () => {
   const cwd = gitRepo();
   const config = mkdtempSync(path.join(tmpdir(), 'tf-claude-'));
   started(config, cwd, 'issue #5', '2026-12-06T09:00:00Z');

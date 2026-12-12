@@ -22,7 +22,7 @@ const prompts = async () => {
  * Both prompts tell the agent to decide and flag rather than stop to ask. An issue agent with nothing to change commits a review
  * file, not a comment.md (#1463).
  */
-test.each(['issue', 'pullRequest'] as const)(
+test.skip.each(['issue', 'pullRequest'] as const)(
   "The %s agent's task says nobody will answer, so it decides, flags and commits",
   async kind => {
     const prompt = (await prompts())[kind];

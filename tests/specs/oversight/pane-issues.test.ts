@@ -47,12 +47,12 @@ const listed = async (fixture: string) => {
  * from the issues endpoint too, and are left out. Iceboxed issues are parked on purpose, so the pane hides them, whether the
  * label comes as an object or a bare name. A sub-issue shows only under its epic.
  */
-test('The pane lists every open issue, leaving out pull requests, iceboxed issues and sub-issues', async () => {
+test.skip('The pane lists every open issue, leaving out pull requests, iceboxed issues and sub-issues', async () => {
   expect((await listed('pane-issues/list')).map(({ number }) => number)).toEqual([5, 4, 3, 1]);
 }, 60_000);
 
 /** An epic shows its sub-issues beneath it with a done count, and they don't appear a second time at the top level. */
-test('The pane nests sub-issues under their epic, with its progress', async () => {
+test.skip('The pane nests sub-issues under their epic, with its progress', async () => {
   const epic = (await listed('pane-issues/list')).find(({ number }) => number === 5);
   expect(epic?.progress).toEqual({ done: 1, total: 2 });
   expect(epic?.subIssues?.map(({ number, state }) => ({ number, state }))).toEqual([
@@ -62,6 +62,6 @@ test('The pane nests sub-issues under their epic, with its progress', async () =
 }, 60_000);
 
 /** An empty repo gives an empty list rather than an error. */
-test('The pane lists nothing when the repo has no issues', async () => {
+test.skip('The pane lists nothing when the repo has no issues', async () => {
   expect(await listed('pane-issues/empty')).toEqual([]);
 }, 60_000);

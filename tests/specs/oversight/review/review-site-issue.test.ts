@@ -63,7 +63,7 @@ const opened = async (issues: Record<string, unknown>[], shown = detail(), epic?
 };
 
 /** The page's markup, built from the loop's issue read, as the mod's issue tab shows it. */
-describe('The issue page', () => {
+describe.skip('The issue page', () => {
   beforeAll(async () => {
     const cwd = gitRepo();
     freeReviewPort(cwd);
@@ -120,7 +120,7 @@ describe('The issue page', () => {
  * The page acts through tf's loop: its start agent posts there, and the loop claims the issue. Sent through the review
  * server to a running loop, which labels the issue `claim` on GitHub.
  */
-test("POST /issues/<N>/start on tf's loop claims that issue", async () => {
+test.skip("POST /issues/<N>/start on tf's loop claims that issue", async () => {
   const cwd = gitRepo();
   freeReviewPort(cwd);
   const { log } = await proxyRequests();

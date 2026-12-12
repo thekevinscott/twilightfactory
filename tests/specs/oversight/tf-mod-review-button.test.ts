@@ -36,7 +36,7 @@ const fg = (term: ReturnType<typeof startClaude>, text: string) => () => {
  * tf tracks no reviews, so the button reads only "review", in the row's plain colour (#1447). The repo holds an old
  * reviews/ record with 1500 lines past it, which the old meter would have counted.
  */
-test('The status row shows a plain review button with no meter', async ({ terminal }) => {
+test.skip('The status row shows a plain review button with no meter', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/release-due', log), GH_TOKEN: 'gho_mod', COLORTERM: 'truecolor' };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd: oldRecordRepo() });

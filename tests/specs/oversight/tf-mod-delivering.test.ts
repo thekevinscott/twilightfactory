@@ -13,7 +13,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  * #91's agent finished with a commit and tf has not opened its pull request yet. The row says so, rather than showing
  * neither an agent nor a pull request (#1316).
  */
-test('An issue whose finished agent left commits with no pull request yet shows delivering', async ({ terminal }) => {
+test.skip('An issue whose finished agent left commits with no pull request yet shows delivering', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();
   const dir = path.join(cwd, '.worktrees/issue-91');

@@ -125,7 +125,7 @@ const input = (machine: Locator, name: string) => machine.locator(`[data-input="
 const query = (fields: Record<string, string>) => new URLSearchParams(fields).toString();
 
 /** An opened machine is drawn by mermaid from its README's flowchart, with only the node of its current state lit. */
-describe('The review site draws machines as their flowcharts', () => {
+describe.skip('The review site draws machines as their flowcharts', () => {
   /** The issue's own machine: its flowchart drawn as SVG, its AGENT state as the subroutine node, and no row of names. */
   test("An opened issue draws its machine's flowchart with its current state lit", async () => {
     const { diagram } = await opened();

@@ -58,7 +58,7 @@ const startIn = async (terminal: Parameters<typeof startTf>[0], repo: string, fi
   (await startTf(terminal, { fixture, cwd: repo, cols: 160, env: { GH_TOKEN: 'gho_worktrees', TF_POLL_MS: '50', TF_HUNG_MS: hungMs } })).term;
 
 /** Merged work is on main, so tf cleans up after it without being asked. */
-test('It removes the worktree and branch of a merged pull request', async ({ terminal }) => {
+test.skip('It removes the worktree and branch of a merged pull request', async ({ terminal }) => {
   const repo = repoWith('merged');
   await waitForStatus(await startIn(terminal, repo), '#44 merged: removed .worktrees/merged and branch merged');
   expect(existsSync(path.join(repo, '.worktrees/merged'))).toBe(false);
@@ -66,7 +66,7 @@ test('It removes the worktree and branch of a merged pull request', async ({ ter
 });
 
 /** A removal cut short leaves the directory without its `.git`, which `git worktree remove` refuses (#1422). tf clears the rest of it. */
-test('It removes what is left of a merged worktree that lost its .git', async ({ terminal }) => {
+test.skip('It removes what is left of a merged worktree that lost its .git', async ({ terminal }) => {
   const repo = repoWith('merged');
   writeFileSync(path.join(repo, '.gitignore'), '.worktrees/\n');
   git(repo, 'add', '.gitignore');
@@ -80,7 +80,7 @@ test('It removes what is left of a merged worktree that lost its .git', async ({
 });
 
 /** A closed pull request whose commits are all pushed loses nothing when its worktree goes. */
-test('It removes the worktree and branch of a pull request closed without merging', async ({ terminal }) => {
+test.skip('It removes the worktree and branch of a pull request closed without merging', async ({ terminal }) => {
   const repo = repoWith('unmerged');
   await waitForStatus(await startIn(terminal, repo), '#41 closed: removed .worktrees/unmerged and branch unmerged');
   expect(existsSync(path.join(repo, '.worktrees/unmerged'))).toBe(false);
@@ -88,7 +88,7 @@ test('It removes the worktree and branch of a pull request closed without mergin
 });
 
 /** The branch of a pull request closed unmerged goes with `git branch -D`, so the worktree is all that keeps an undelivered commit (#1518). */
-test('It keeps the worktree and branch of a pull request closed without merging that hold a commit no remote has', async ({ terminal }) => {
+test.skip('It keeps the worktree and branch of a pull request closed without merging that hold a commit no remote has', async ({ terminal }) => {
   const repo = repoWith('unmerged');
   git(path.join(repo, '.worktrees/unmerged'), 'commit', '-q', '--allow-empty', '-m', 'after close');
   const head = git(repo, 'rev-parse', 'unmerged');
@@ -99,7 +99,7 @@ test('It keeps the worktree and branch of a pull request closed without merging 
 });
 
 /** With no pull request to go by, a branch already in main is enough to clean up on start. */
-test('It removes at startup a worktree whose pushed branch is merged into main', async ({ terminal }) => {
+test.skip('It removes at startup a worktree whose pushed branch is merged into main', async ({ terminal }) => {
   const repo = repoWith('old');
   git(repo, 'update-ref', 'refs/remotes/origin/old', 'old');
   await waitForStatus(await startIn(terminal, repo, 'worktrees/none'), 'old merged into main: removed .worktrees/old and branch old');
@@ -108,7 +108,7 @@ test('It removes at startup a worktree whose pushed branch is merged into main',
 });
 
 /** A fresh worktree is where an agent is about to work, so the sweep must not take it. */
-test('It keeps a new worktree that has not been pushed', async ({ terminal }) => {
+test.skip('It keeps a new worktree that has not been pushed', async ({ terminal }) => {
   const repo = repoWith('old');
   git(repo, 'update-ref', 'refs/remotes/origin/old', 'old');
   git(repo, 'worktree', 'add', '-q', '.worktrees/fresh', '-b', 'fresh', 'origin/main');
@@ -118,7 +118,7 @@ test('It keeps a new worktree that has not been pushed', async ({ terminal }) =>
 });
 
 /** The checkout tf runs from follows main, so tf runs the code that just merged. */
-test('It fast-forwards main when a pull request merges', async ({ terminal }) => {
+test.skip('It fast-forwards main when a pull request merges', async ({ terminal }) => {
   const repo = repoWith();
   const sha = upstreamAhead(repo);
   await waitForStatus(await startIn(terminal, repo), `tf: pulled main to ${sha}`);
@@ -126,7 +126,7 @@ test('It fast-forwards main when a pull request merges', async ({ terminal }) =>
 });
 
 /** after_pull runs on the new commit, so the build matches the code tf will run next. */
-test('It runs after_pull once it fast-forwards main', async ({ terminal }) => {
+test.skip('It runs after_pull once it fast-forwards main', async ({ terminal }) => {
   const repo = repoWith();
   writeFileSync(path.join(repo, '.twilightfactory.toml'), 'after_pull = "git rev-parse --short HEAD > built"\n');
   git(repo, 'add', '.twilightfactory.toml');
@@ -137,7 +137,7 @@ test('It runs after_pull once it fast-forwards main', async ({ terminal }) => {
 });
 
 /** An unknown key in the config warns but must not stop the build. */
-test('It runs after_pull when the config also has a key tf does not know', async ({ terminal }) => {
+test.skip('It runs after_pull when the config also has a key tf does not know', async ({ terminal }) => {
   const repo = repoWith();
   writeFileSync(path.join(repo, '.twilightfactory.toml'), 'after_pull = "git rev-parse --short HEAD > built"\nadded_later = true\n');
   git(repo, 'add', '.twilightfactory.toml');
@@ -148,7 +148,7 @@ test('It runs after_pull when the config also has a key tf does not know', async
 });
 
 /** A failed build shows its stderr, so a broken build is seen instead of tf running stale code in silence. */
-test('It shows when after_pull fails', async ({ terminal }) => {
+test.skip('It shows when after_pull fails', async ({ terminal }) => {
   const repo = repoWith();
   writeFileSync(path.join(repo, '.twilightfactory.toml'), 'after_pull = "echo no compiler >&2; exit 3"\n');
   git(repo, 'add', '.twilightfactory.toml');
@@ -158,7 +158,7 @@ test('It shows when after_pull fails', async ({ terminal }) => {
 });
 
 /** Of a build's output, tf shows the line with the error, not the command echo or the exit status line. */
-test('It shows the error line when after_pull fails', async ({ terminal }) => {
+test.skip('It shows the error line when after_pull fails', async ({ terminal }) => {
   const repo = repoWith();
   writeFileSync(path.join(repo, '.twilightfactory.toml'), `after_pull = "echo '$ wireit' >&2; echo 'a.ts: error TS2304'; echo 'exit status 2' >&2; exit 2"\n`);
   git(repo, 'add', '.twilightfactory.toml');
@@ -168,7 +168,7 @@ test('It shows the error line when after_pull fails', async ({ terminal }) => {
 });
 
 /** A local edit in the checkout must not freeze tf's own code (#1742). The pull goes through and the edit stays. */
-test('It pulls main past an uncommitted edit and keeps the edit', async ({ terminal }) => {
+test.skip('It pulls main past an uncommitted edit and keeps the edit', async ({ terminal }) => {
   const repo = repoWith();
   writeFileSync(path.join(repo, 'tracked.txt'), 'one\n');
   git(repo, 'add', 'tracked.txt');
@@ -181,7 +181,7 @@ test('It pulls main past an uncommitted edit and keeps the edit', async ({ termi
 });
 
 /** When the pull would overwrite the local edit, tf leaves both alone and shows git's reason. */
-test('It leaves main and the edit alone when origin/main changes the edited file', async ({ terminal }) => {
+test.skip('It leaves main and the edit alone when origin/main changes the edited file', async ({ terminal }) => {
   const repo = repoWith();
   writeFileSync(path.join(repo, 'tracked.txt'), 'one\n');
   git(repo, 'add', 'tracked.txt');
@@ -201,7 +201,7 @@ test('It leaves main and the edit alone when origin/main changes the edited file
 });
 
 /** Someone switched branches by hand, so tf says so and does not move their branch. */
-test('It leaves the checkout alone when it is not on main', async ({ terminal }) => {
+test.skip('It leaves the checkout alone when it is not on main', async ({ terminal }) => {
   const repo = repoWith();
   upstreamAhead(repo);
   git(repo, 'checkout', '-q', '-b', 'elsewhere');
@@ -209,7 +209,7 @@ test('It leaves the checkout alone when it is not on main', async ({ terminal })
 });
 
 /** With no upstream, tf shows git's message instead of failing in silence. */
-test('It says it did not pull main when main tracks no branch', async ({ terminal }) => {
+test.skip('It says it did not pull main when main tracks no branch', async ({ terminal }) => {
   const repo = repoWith();
   upstreamAhead(repo);
   git(repo, 'config', '--unset', 'branch.main.merge');
@@ -217,7 +217,7 @@ test('It says it did not pull main when main tracks no branch', async ({ termina
 });
 
 /** An unreachable upstream shows git's error, so a stale checkout has a visible cause. */
-test('It says why it did not pull main when the fetch fails', async ({ terminal }) => {
+test.skip('It says why it did not pull main when the fetch fails', async ({ terminal }) => {
   const repo = repoWith();
   upstreamAhead(repo);
   const missing = mkdtempSync(path.join(tmpdir(), 'tf-gone-'));
@@ -227,7 +227,7 @@ test('It says why it did not pull main when the fetch fails', async ({ terminal 
 });
 
 /** Uncommitted files are work no remote has, so the sweep keeps them and says why. */
-test('It keeps the worktree of a merged pull request with uncommitted changes', async ({ terminal }) => {
+test.skip('It keeps the worktree of a merged pull request with uncommitted changes', async ({ terminal }) => {
   const repo = repoWith('dirty');
   writeFileSync(path.join(repo, '.worktrees/dirty/notes.txt'), 'work in progress\n');
   await waitForStatus(await startIn(terminal, repo), '#42 merged: kept .worktrees/dirty: uncommitted changes');
@@ -236,7 +236,7 @@ test('It keeps the worktree of a merged pull request with uncommitted changes', 
 });
 
 /** Removing a worktree under a live process breaks that process's shell, so the sweep names the pid and waits. */
-test('It keeps the worktree of a merged pull request while a process runs in it', async ({ terminal, onTestFinished }) => {
+test.skip('It keeps the worktree of a merged pull request while a process runs in it', async ({ terminal, onTestFinished }) => {
   const repo = repoWith('busy');
   const busy = spawn('sleep', ['600'], { cwd: path.join(repo, '.worktrees/busy') });
   onTestFinished(() => void busy.kill());
@@ -245,7 +245,7 @@ test('It keeps the worktree of a merged pull request while a process runs in it'
 });
 
 /** A Claude Code subagent runs inside its parent's process, so between commands no process is in its worktree (#687). A recent change is the sign it may still be at work. */
-test('It keeps the worktree of a merged pull request that changed within TF_HUNG_MS, as an agent may still be working in it', async ({ terminal }) => {
+test.skip('It keeps the worktree of a merged pull request that changed within TF_HUNG_MS, as an agent may still be working in it', async ({ terminal }) => {
   const repo = repoWith('merged');
   await waitForStatus(
     await startIn(terminal, repo, 'worktrees/closed', '600000'),
@@ -256,7 +256,7 @@ test('It keeps the worktree of a merged pull request that changed within TF_HUNG
 });
 
 /** The agent can go quiet for longer than TF_HUNG_MS mid-run, and then commit (#906). Its state file saying working keeps the worktree. */
-test('It keeps the worktree of a merged pull request while its agent is working', async ({ terminal }) => {
+test.skip('It keeps the worktree of a merged pull request while its agent is working', async ({ terminal }) => {
   const repo = repoWith('merged');
   const state = path.join(repo, '.worktrees/merged/.state');
   mkdirSync(path.join(state, 'pr'), { recursive: true });
@@ -268,7 +268,7 @@ test('It keeps the worktree of a merged pull request while its agent is working'
 });
 
 /** A complete agent state lets the sweep go ahead, so a finished agent's worktree doesn't linger. */
-test('It removes the worktree of a merged pull request whose agent stopped working', async ({ terminal }) => {
+test.skip('It removes the worktree of a merged pull request whose agent stopped working', async ({ terminal }) => {
   const repo = repoWith('merged');
   const state = path.join(repo, '.worktrees/merged/.state');
   mkdirSync(path.join(state, 'agent'), { recursive: true });
@@ -278,7 +278,7 @@ test('It removes the worktree of a merged pull request whose agent stopped worki
 });
 
 /** Its state file dates the last run; without it the agent would run again at once (scheduled README). The sweep removes the other merged worktree and keeps this one. */
-test('It leaves a scheduled agent worktree alone when its pull request merged', async ({ terminal }) => {
+test.skip('It leaves a scheduled agent worktree alone when its pull request merged', async ({ terminal }) => {
   const repo = repoWith('agent-qa', 'merged');
   const state = path.join(repo, '.worktrees/agent-qa/.state');
   mkdirSync(path.join(state, 'scheduled'), { recursive: true });

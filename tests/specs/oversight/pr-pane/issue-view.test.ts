@@ -30,7 +30,7 @@ const openIssue = async (terminal: TerminalFactory) => {
 };
 
 /** The view shows the title, labels and body with markdown rendered, and covers the chat behind it. */
-test('Enter on an issue shows it over the whole window', async ({ terminal }) => {
+test.skip('Enter on an issue shows it over the whole window', async ({ terminal }) => {
   const term = await openIssue(terminal);
   await expectTerminal(term.getByText(/#91\s+●\s+Open and in review/)).toBeVisible();
   await expectTerminal(term.getByText('bug, pane')).toBeVisible();
@@ -41,7 +41,7 @@ test('Enter on an issue shows it over the whole window', async ({ terminal }) =>
 });
 
 /** A body longer than the window scrolls with Page Down and Up, down to the comments and back to the top. */
-test('The issue scrolls with the keyboard down to its comments', async ({ terminal }) => {
+test.skip('The issue scrolls with the keyboard down to its comments', async ({ terminal }) => {
   const term = await openIssue(terminal);
   await expectTerminal(term.getByText('Last line of the body')).notToBeVisible();
   for (let i = 0; i < 4; i += 1) {
@@ -58,7 +58,7 @@ test('The issue scrolls with the keyboard down to its comments', async ({ termin
 });
 
 /** Leaving the view keeps Kevin's place in the list, so he can step to the next issue. */
-test('Esc goes back to the pane with the same row selected', async ({ terminal }) => {
+test.skip('Esc goes back to the pane with the same row selected', async ({ terminal }) => {
   const term = await openIssue(terminal);
   term.keyEscape();
   await expectTerminal(term.getByText('What happens')).notToBeVisible();

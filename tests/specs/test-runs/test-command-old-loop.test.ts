@@ -20,7 +20,7 @@ const log = [' FAIL  tests/specs/fails.test.ts > it fails on purpose', 'Assertio
  * A loop started before #1650 answers "no such call: POST /test". `tf test` then dispatches the run, prints the failures and deletes
  * its ref itself, so an agent isn't stuck until the loop restarts (#1873).
  */
-test('tf test runs the specs on Actions itself when the running loop does not serve POST /test', async () => {
+test.skip('tf test runs the specs on Actions itself when the running loop does not serve POST /test', async () => {
   const { cwd, origin: bare } = originRepo();
   const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8' }).trim();
 

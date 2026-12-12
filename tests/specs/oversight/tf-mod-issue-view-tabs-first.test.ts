@@ -21,7 +21,7 @@ const firstRow = (term: ReturnType<typeof startClaude>, text: string) => Math.mi
  * Issue #91 in the claude-code/issue-tabs fixture is by thekevinbot, labeled bug, with pull request #95 open. On the PR
  * tab the issue's byline would describe the wrong thing, so it goes.
  */
-test('The issue view draws its tabs above the issue title and byline, which show only on the Issue tab (#994)', async ({ terminal }) => {
+test.skip('The issue view draws its tabs above the issue title and byline, which show only on the Issue tab (#994)', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-tabs', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });

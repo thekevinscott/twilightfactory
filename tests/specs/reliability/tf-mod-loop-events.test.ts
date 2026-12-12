@@ -17,7 +17,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  * The refresh clock is set to ten minutes, so only the journal line can make the pane show #41 merged. The journal is a
  * pipe that the stub journalctl prints from as the spec writes to it.
  */
-test("The pane refreshes when tf's loop says GitHub changed, not on its clock", async ({ terminal }) => {
+test.skip("The pane refreshes when tf's loop says GitHub changed, not on its clock", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const journal = path.join(mkdtempSync(path.join(tmpdir(), 'tf-journal-')), 'journal');
   execFileSync('mkfifo', [journal]);

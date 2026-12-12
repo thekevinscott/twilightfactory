@@ -48,7 +48,7 @@ const SYSTEM = {
  * The board's cards show within 500 ms of the click on its toggle, while the loop takes seconds to say which pull
  * requests ride a train. The table needs no such read, so the board shouldn't wait on it either (#2874).
  */
-test(`The board shows its cards within ${BUDGET_MS}ms of the click, while the train read is slow`, { timeout: 120_000 }, async () => {
+test.skip(`The board shows its cards within ${BUDGET_MS}ms of the click, while the train read is slow`, { timeout: 120_000 }, async () => {
   const url = await serve();
   const context = await browser.newContext({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => context.close());

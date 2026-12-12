@@ -18,7 +18,7 @@ const root = fileURLToPath(new URL('../../../', import.meta.url));
  * Pull request #92 closes #91. tf asks for an agent on the pull request, which leaves #91 without a robot. The fixture
  * records no model answers, so the agent keeps retrying and stays at work. The spinner holds its first frame.
  */
-test('The dot spins on a row whose pull request has an agent at work, though the row shows no robot', async ({ terminal }) => {
+test.skip('The dot spins on a row whose pull request has an agent at work, though the row shows no robot', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();
   cpSync(path.join(root, '.claude/hooks'), path.join(cwd, '.claude/hooks'), { recursive: true });

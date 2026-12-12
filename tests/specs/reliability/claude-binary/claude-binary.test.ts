@@ -17,7 +17,7 @@ const bridgeConfig = (log: string) => {
 };
 
 /** The bridge's configured executable sits outside node_modules and is executable, read from its debug log at startup. */
-test("It runs Claude from a copy of the binary that a node_modules reinstall can't remove", async ({ terminal }) => {
+test.skip("It runs Claude from a copy of the binary that a node_modules reinstall can't remove", async ({ terminal }) => {
   const log = path.join(mkdtempSync(path.join(tmpdir(), 'tf-bridge-')), 'bridge.log');
   const { term } = await startTf(terminal, {
     fixture: 'state/tests-due',

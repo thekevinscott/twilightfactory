@@ -62,7 +62,7 @@ const openSite = async () => {
 const pane = (page: Page) => page.locator('section.pane[aria-label="tf"] .mod-pane');
 
 /** A click on #9's row opens #9's issue view in the pane, as Enter does. */
-test("A click on an issue row opens that issue's view", async () => {
+test.skip("A click on an issue row opens that issue's view", async () => {
   const page = await openSite();
   await pane(page).locator('.issue-row[data-number="9"] .title').click();
   const heading = pane(page).locator('.issue-view h2');
@@ -72,7 +72,7 @@ test("A click on an issue row opens that issue's view", async () => {
 }, 60_000);
 
 /** A click on the pull request link in #9's row opens the pull request on GitHub and leaves the list in the pane. */
-test("A click on an issue row's pull request link does not open the issue view", async () => {
+test.skip("A click on an issue row's pull request link does not open the issue view", async () => {
   const page = await openSite();
   const popup = page.waitForEvent('popup', { timeout: WAIT_MS });
   await pane(page).locator('.issue-row[data-number="9"] .pr a').click();

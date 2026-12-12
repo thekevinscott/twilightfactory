@@ -93,7 +93,9 @@
           },
           "suspicious": {
             // Dropping `async` turns a rejected promise into a sync throw.
-            "useAwait": "off"
+            "useAwait": "off",
+            // Every test is skipped to unclog the train queue (#3769).
+            "noSkippedTests": "off"
           },
           "nursery": {
             // Splitting long functions is a refactor, not a lint fix.

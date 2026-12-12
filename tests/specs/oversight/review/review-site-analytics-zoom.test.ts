@@ -53,7 +53,7 @@ const merged = (cwd: string, branch: string, pullRequest: number, lines: number,
 };
 
 /** Each metric's chart zooms from minutes out to weeks, summing its events into the bucket the zoom shows. */
-describe('Zoomable throughput charts on the system tab', () => {
+describe.skip('Zoomable throughput charts on the system tab', () => {
   /**
    * Two pull requests merged a minute apart in the last local hour. Zoomed in to minutes, the merges chart has a bar of
    * one at each of their minutes and the lines chart their own lines. Zoomed out to hours, both fall in one bar that

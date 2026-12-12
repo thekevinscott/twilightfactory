@@ -9,7 +9,7 @@ import { remoteBranch, standInAgents } from '../../../stand-in-agents.ts';
  * Pull request #95 from `fix-widget` has a comment from Kevin newer than its head commit, and tf has not acted on it
  * since. tf starts the pull request's agent in the branch's worktree, with a task that carries the comment.
  */
-test('A new comment on a pull request starts an agent on it', async () => {
+test.skip('A new comment on a pull request starts an agent on it', async () => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();
   remoteBranch(cwd, 'fix-widget');

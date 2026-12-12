@@ -65,7 +65,7 @@ const chatState = (page: Page) =>
  * The chat holds a draft and is scrolled up from its end. Clicking each tab, then going back, shows that tab's page
  * under its own URL with no page load, and the chat still holds the same draft at the same scroll position.
  */
-test('Switching tabs changes only the page area: the chat keeps its draft and scroll position', async () => {
+test.skip('Switching tabs changes only the page area: the chat keeps its draft and scroll position', async () => {
   const page = await openSite();
   // A scroll near the top asks the loop for earlier turns, and the log lays itself out again with them.
   const earlier = new Set<Request>();

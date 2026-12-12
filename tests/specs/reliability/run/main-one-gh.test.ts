@@ -14,7 +14,7 @@ const TICK_MS = 50;
 const TICKS = 15;
 
 /** The main machine kept no client between ticks, so every tick listed main's runs again (#1390). One client watches them at the watch interval, and each tick reads what it last heard. A loop that never draws main prints its stderr and requests on failure (#1897). */
-test("tf run's main machine lists main's runs once across many ticks", async () => {
+test.skip("tf run's main machine lists main's runs once across many ticks", async () => {
   const { log } = await proxyRequests();
   const env = {
     ...process.env,

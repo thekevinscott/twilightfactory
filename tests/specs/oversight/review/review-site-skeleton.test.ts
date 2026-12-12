@@ -32,7 +32,7 @@ const open = async () => {
 };
 
 /** Each tab with slow data shows its shape at once, never a blank page. */
-describe('Skeleton placeholders while a tab loads', () => {
+describe.skip('Skeleton placeholders while a tab loads', () => {
   /**
    * A direct load of `/system/` whose read has not answered shows a throughput card with a placeholder for each of
    * its five charts, lead (#3210) and the queue's (#3245) among them, and a tokens card. Once the read answers, the

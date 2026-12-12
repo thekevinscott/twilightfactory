@@ -8,7 +8,7 @@ const manifest = (name: string) => JSON.parse(readFileSync(new URL(`../../../pac
  * The global tf runs from the main checkout's `dist/`, and after_pull rebuilds it while tf and agents call it. A clean build would
  * leave them nothing to run for a moment (#734).
  */
-test.each([
+test.skip.each([
   'twilight-factory',
   'gh',
   'state-machines/state-machine',

@@ -23,7 +23,7 @@ const dependencies = (dir: string) => JSON.parse(readFileSync(path.join(dir, 'pa
  * allow only the Agent tool and never ask, so the first runs only if the mod allows it. The second stays refused: the mod
  * lets an agent add dependencies to its own worktree, nowhere else.
  */
-test("The mod lets an issue agent's pnpm add run in its own worktree", async ({ terminal }) => {
+test.skip("The mod lets an issue agent's pnpm add run in its own worktree", async ({ terminal }) => {
   const cwd = gitRepo();
   packageDir(cwd, 'worktree');
   const scratch = mkdtempSync(path.join(tmpdir(), 'tf-pnpm-add-'));

@@ -44,7 +44,7 @@ const toStatus = (term: Term) => {
 };
 
 /** The status row is one more stop above the issues, and Down goes back to them. */
-test('Up past the oldest row highlights the status row', async ({ terminal }) => {
+test.skip('Up past the oldest row highlights the status row', async ({ terminal }) => {
   const { term } = await pane(terminal);
   toStatus(term);
   await expect.poll(() => reversed(term, 'tests running')).toBe(true);
@@ -55,7 +55,7 @@ test('Up past the oldest row highlights the status row', async ({ terminal }) =>
 });
 
 /** The menu offers both kinds of run. Closing it must not dispatch anything. */
-test('Enter on the status row opens a menu of runs, and Esc closes it without dispatching', async ({ terminal }) => {
+test.skip('Enter on the status row opens a menu of runs, and Esc closes it without dispatching', async ({ terminal }) => {
   const { term, requests } = await pane(terminal);
   toStatus(term);
   await expect.poll(() => reversed(term, 'tests running')).toBe(true);
@@ -68,7 +68,7 @@ test('Enter on the status row opens a menu of runs, and Esc closes it without di
 });
 
 /** The pick becomes a workflow dispatch on main with its kind, and tf says it started one. */
-test('Picking a run dispatches tests.yml on main and says so', async ({ terminal }) => {
+test.skip('Picking a run dispatches tests.yml on main and says so', async ({ terminal }) => {
   const { term, requests } = await pane(terminal);
   toStatus(term);
   await expect.poll(() => reversed(term, 'tests running')).toBe(true);

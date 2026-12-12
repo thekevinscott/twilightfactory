@@ -18,7 +18,7 @@ const steps = (): Step[] => parse(read('.github/actions/setup-tests/action.yml')
 const imageKey = (step: Step) => step.with?.key?.startsWith('test-image-');
 
 /** How each job gets the tf-tests image before it installs the repo inside it (#2028). */
-describe('The test image in CI', () => {
+describe.skip('The test image in CI', () => {
   /** The key hashes the Dockerfile, so an edit to it misses and builds afresh. */
   test('is restored from a cache keyed on the Dockerfile', () => {
     const restore = steps().find(step => step.uses?.startsWith('actions/cache/restore@') && imageKey(step));

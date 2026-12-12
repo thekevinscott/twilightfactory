@@ -15,7 +15,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  * A loaded unit made without the key starts with the user manager's copy, which the mod unsets after, so systemd's restart
  * on new code ran the loop with no key (#1404). A drop-in on the unit keeps the key.
  */
-test("It gives a loaded loop unit the session's SSH command, so systemd's restart on new code keeps it", async ({ terminal }) => {
+test.skip("It gives a loaded loop unit the session's SSH command, so systemd's restart on new code keeps it", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   const runtime = mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));

@@ -11,7 +11,7 @@ import { buildBranch, feeder, git, github, landOnMain, repos, runLoop } from './
  * Main and a fix train move, several rounds over, while the loop ticks the train every few hundred milliseconds and
  * pulls main on each new head. Every round's main gets pulled, and no pull or train tick fails on a ref lock.
  */
-test('A train tick fetching while main is pulled never fails on a ref lock', async () => {
+test.skip('A train tick fetching while main is pulled never fails on a ref lock', async () => {
   const { author, checkout, heads } = repos([12]);
   const fixTrain = buildBranch(author, 'split-40-a', [12], heads);
   const pulls = (sha: string) => [feeder(12, heads[12] ?? ''), { number: 41, ref: 'split-40-a', sha, autoMerge: true }];

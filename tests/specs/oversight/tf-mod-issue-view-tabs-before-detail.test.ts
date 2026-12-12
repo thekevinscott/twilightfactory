@@ -44,7 +44,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
  * `tf state` lists issue #91 with pull request #95, and `tf issue` never answers. The PR tab still shows beside Esc back
  * while the body reads loading.
  */
-test("The issue view draws its tabs from the list at once, before the issue's detail loads (#1017)", async ({ terminal }) => {
+test.skip("The issue view draws its tabs from the list at once, before the issue's detail loads (#1017)", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod: tfWith(stub), env: { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });

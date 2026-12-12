@@ -24,7 +24,7 @@ const silentTf = () => {
  * With a `tf state` that never answers, the loop's unit still starts. Waiting on state first left a stopped loop stopped
  * (#724).
  */
-test("It starts tf's loop without waiting on tf's state", async ({ terminal }) => {
+test.skip("It starts tf's loop without waiting on tf's state", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', TF_SYSTEMD_LOG: systemd };

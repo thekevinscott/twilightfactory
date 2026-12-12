@@ -15,7 +15,7 @@ const FILE = {
 };
 
 /** Every file opens expanded, and its chevron turns with the accordion. */
-test("Each file in a review card's diff collapses under an accordion toggle at the top left of its header", async () => {
+test.skip("Each file in a review card's diff collapses under an accordion toggle at the top left of its header", async () => {
   const { diffView } = (await import(new URL('diff.js', site).href)) as { diffView: DiffView };
   const drawn = diffView({ target: 'commit' }, [FILE, { ...FILE, path: 'src/b.ts' }]);
 

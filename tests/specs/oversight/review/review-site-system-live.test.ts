@@ -131,7 +131,7 @@ const reads = (page: Page) => {
 const queued = (page: Page) => page.locator('section.apart li.cell .number').allInnerTexts();
 
 /** The open system tab follows the loop's stream (#2536). */
-describe('The live system tab', () => {
+describe.skip('The live system tab', () => {
   /**
    * A pull request opened on GitHub shows in the open tab with no reload, and in all that time the page asks the loop
    * for the view at most once: it listens rather than polls.

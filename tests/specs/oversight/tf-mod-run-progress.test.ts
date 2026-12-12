@@ -52,14 +52,16 @@ const rowOf = (term: ReturnType<typeof startClaude>, text: string | RegExp) => {
 };
 
 /** A run 412 of 840 in with no failures shows a bar and the count, and no failed text. */
-test("While tests run on main, the status row shows the run's progress as a bar and done/total (#1027)", async ({ terminal }) => {
+test.skip("While tests run on main, the status row shows the run's progress as a bar and done/total (#1027)", async ({ terminal }) => {
   const term = await start(terminal, running([]));
   await expectTerminal(term.getByText(/tests running \(plain\) ▰+▱+ 412\/840/)).toBeVisible({ timeout: 15_000 });
   expect(rowOf(term, 'tests running (plain)')).not.toMatch(/failed/);
 });
 
 /** A long first failure name is cut so the release button still fits on the row. The count uses Claude Code's error colour. */
-test('Once a test has failed, the status row adds the failed count in the error color and the first failed name, cut to fit (#1027)', async ({ terminal }) => {
+test.skip('Once a test has failed, the status row adds the failed count in the error color and the first failed name, cut to fit (#1027)', async ({
+  terminal,
+}) => {
   const long = `It ${'keeps a very long name '.repeat(10)}end`;
   const term = await start(terminal, running([long, 'It shows help']));
   await expectTerminal(term.getByText(/412\/840 · 2 failed It keeps a very long name/)).toBeVisible({ timeout: 15_000 });

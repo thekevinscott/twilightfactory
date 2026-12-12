@@ -19,7 +19,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
 };
 
 /** Opens issue #91 from the pane and finds its full URL under the body, on the tab that opens first. */
-test('The Issue tab shows the issue URL (#1091)', async ({ terminal }) => {
+test.skip('The Issue tab shows the issue URL (#1091)', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });

@@ -18,14 +18,14 @@ const pullRequestPrompt = async (token: string) => {
  * GitHub can call a PR conflicting while git merges it cleanly. Merging the base in anyway gives GitHub a new head to
  * recompute (#844).
  */
-test('The PR agent merges the base in even when git finds no conflict', async () => {
+test.skip('The PR agent merges the base in even when git finds no conflict', async () => {
   const prompt = await pullRequestPrompt('gho_pr_prompt_merge');
   expect(prompt).not.toContain('If the branch conflicts');
   expect(prompt).toMatch(/Always merge it.*even when.*merges cleanly/s);
 }, 60_000);
 
 /** The agent gets the merge command, the PR's branch, Kevin's comments and where to write its reply (#782). */
-test("The agent's prompt names the PR's branches and carries its comments", async () => {
+test.skip("The agent's prompt names the PR's branches and carries its comments", async () => {
   const prompt = await pullRequestPrompt('gho_pr_prompt_thread');
   expect(prompt).toContain('git merge origin/main');
   expect(prompt).toContain('`fix-thing`');

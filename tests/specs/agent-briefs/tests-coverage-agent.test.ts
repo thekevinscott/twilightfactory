@@ -9,7 +9,7 @@ const path = (file: string) => new URL(`${AGENT}/${file}`, import.meta.url);
 const read = (file: string) => readFileSync(path(file), 'utf8');
 
 /** A scheduled agent that looks for behaviour tf ships but no spec checks (#374). */
-describe('The tests-coverage agent', () => {
+describe.skip('The tests-coverage agent', () => {
   /** The scheduled machine starts it from agent.json on its cron, and its findings carry the label. */
   test('is scheduled under agents/tests-coverage with a cron and a label for its findings', () => {
     expect(existsSync(path('agent.json'))).toBe(true);

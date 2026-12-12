@@ -15,7 +15,7 @@ const agentDir = () => {
 };
 
 /** A fake model runs a bash command. Neither the command nor its output shows until Ctrl+O expands tool calls (#516). */
-test('It hides tool calls in the chat until Ctrl+O shows them', async ({ terminal }) => {
+test.skip('It hides tool calls in the chat until Ctrl+O shows them', async ({ terminal }) => {
   const { term } = await startTf(terminal, {
     fixture: 'chat-context/hidden-tools',
     env: { GH_TOKEN: 'gho_hidden_tools', PI_CODING_AGENT_DIR: agentDir() },

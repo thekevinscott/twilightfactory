@@ -52,7 +52,7 @@ const firstAnswer = async (cwd: string, env: NodeJS.ProcessEnv, started: number,
 const COMMANDS = [['--help'], ['settings', '--json'], ['agents', '--json'], ['issue', 'list', '--json'], ['pane', '--json'], ['active', '--json']];
 
 /** The median of five runs of each command after a warm-up, against a loop that runs. Soft asserts report every command that misses. */
-test(`each common tf command answers within ${COMMAND_MS}ms`, { timeout: 60_000 }, async () => {
+test.skip(`each common tf command answers within ${COMMAND_MS}ms`, { timeout: 60_000 }, async () => {
   const cwd = gitRepo();
   const { env, started } = startLoop(cwd);
   await firstAnswer(cwd, env, started, ['pane', '--json']);
@@ -73,7 +73,7 @@ test(`each common tf command answers within ${COMMAND_MS}ms`, { timeout: 60_000 
 });
 
 /** The median of five loop starts after a warm-up: the time from spawning `tf run` until `tf settings --json` answers from it. */
-test(`tf's loop answers a command within ${LOOP_READY_MS}ms of starting`, { timeout: 60_000 }, async () => {
+test.skip(`tf's loop answers a command within ${LOOP_READY_MS}ms of starting`, { timeout: 60_000 }, async () => {
   const start = async () => {
     const cwd = gitRepo();
     const { env, started } = startLoop(cwd);

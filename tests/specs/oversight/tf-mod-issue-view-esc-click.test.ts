@@ -17,7 +17,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
  * The hint looks like a control, so a click on it must act like Escape. Claude Code reports clicks to a mod only in
  * the fullscreen layout (#874).
  */
-test('Clicking the Esc back hint in the issue view goes back to the list (#874)', async ({ terminal }) => {
+test.skip('Clicking the Esc back hint in the issue view goes back to the list (#874)', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, {
     mod,

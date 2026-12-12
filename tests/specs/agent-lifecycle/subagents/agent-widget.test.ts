@@ -17,7 +17,7 @@ const agentDir = () => {
 };
 
 /** The fake model's every turn runs `sleep 5`, so the issue agent on #91 keeps working and its row shows 🟡. The chat shows neither the agent's session nor the async widget for it. */
-test("It keeps a running tf agent out of Pi's chat", async ({ terminal }) => {
+test.skip("It keeps a running tf agent out of Pi's chat", async ({ terminal }) => {
   const { term } = await startTf(terminal, {
     fixture: 'subagents/working',
     env: { GH_TOKEN: 'gho_issue_agent_widget', PI_CODING_AGENT_DIR: agentDir(), TF_REFRESH_MS: '200' },

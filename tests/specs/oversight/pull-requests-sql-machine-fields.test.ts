@@ -27,7 +27,7 @@ const query = async (cwd: string, sql: string): Promise<unknown[]> => {
 };
 
 /** The fixture holds #12, merged, and #13, an open draft with auto-merge on and two labels. */
-describe('pull requests on disk, as the machines read them', () => {
+describe.skip('pull requests on disk, as the machines read them', () => {
   /** Each pull request's row carries its node id, draft flag, auto-merge and labels, as the machines need them. */
   test('the pull_requests table holds node_id, draft, auto_merge and labels', async () => {
     const cwd = gitRepo();

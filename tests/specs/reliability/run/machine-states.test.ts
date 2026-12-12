@@ -57,7 +57,7 @@ beforeAll(async () => {
 const named = (machines: Machine[], machine: string, id: string) => machines.find(each => each.machine === machine && each.id === id);
 
 /** On connect the stream sends the whole system at once, then again as ticks decide: main's system machine, each issue's and each pull request's machine, each with its state and inputs (#2533). */
-test("tf's loop streams every machine's state and inputs over /api/machines", async () => {
+test.skip("tf's loop streams every machine's state and inputs over /api/machines", async () => {
   const { type, first, last } = await followUntil(
     `${site}api/machines`,
     each => named(each, 'system', 'main') !== undefined && named(each, 'issue', '55') !== undefined && named(each, 'pull-request', '101') !== undefined,
@@ -72,7 +72,7 @@ test("tf's loop streams every machine's state and inputs over /api/machines", as
 }, 30_000);
 
 /** The review site's state diagram reads one machine on `/api/machine`. It answers from the same record the stream sends, so a diagram and the live view never disagree on a machine's state or inputs, and tf keeps one copy of them (#2706). */
-test('/api/machine answers the state and inputs /api/machines streams', async () => {
+test.skip('/api/machine answers the state and inputs /api/machines streams', async () => {
   const { last } = await followUntil(
     `${site}api/machines`,
     each => named(each, 'issue', '55') !== undefined && named(each, 'pull-request', '101') !== undefined,

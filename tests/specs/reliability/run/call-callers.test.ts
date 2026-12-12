@@ -57,7 +57,7 @@ const byCaller = (when: string) => new RegExp(`^github calls by caller: ${when}:
  * The kinds alone said pull request reads cost most, but not whose (#2954). Each count names its caller and route. The other
  * reads answer late, so the pause can't print before /pulls is counted (#3601).
  */
-test('tf run prints its GitHub calls by caller and route', async () => {
+test.skip('tf run prints its GitHub calls by caller and route', async () => {
   const reset = Math.ceil(Date.now() / 1000) + 600;
   const requests = await proxyRequests();
   const child = spawn('node', [cli, 'run'], {

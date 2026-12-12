@@ -5,7 +5,7 @@ const isDispatch = ({ method, url }: { method: string; url: string }) => method 
 const isMark = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/statuses/bbb');
 
 /** tf marks the head's `tf/tests` status as an error, so the pane can show the refusal instead of a silent stall (#1343). */
-test("When GitHub refuses tf's dispatch of tests on main, tf marks the head's tf/tests status as an error", async () => {
+test.skip("When GitHub refuses tf's dispatch of tests on main, tf marks the head's tf/tests status as an error", async () => {
   const requests = await proxyRequests();
   runTf({ fixture: 'run/dispatch-refused', log: requests.log, env: { GH_TOKEN: 'gho_refused', TF_REFRESH_MS: '200' } });
   await vi.waitFor(

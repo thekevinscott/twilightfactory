@@ -38,7 +38,7 @@ const reviewRepo = () => {
  * Kevin opens the review view from the status row, once it shows the site's link, moves to copy link and presses it.
  * tf tells him the link is copied.
  */
-test('The review view copies the review site’s link', async ({ terminal }) => {
+test.skip('The review view copies the review site’s link', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, {
     mod,

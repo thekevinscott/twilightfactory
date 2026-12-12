@@ -19,7 +19,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
 };
 
 /** An earlier start left .worktrees/issue-91 and branch issue-91 behind, with no agent in it; the new agent starts there instead of failing (#941). */
-test('Starting an agent on an issue whose worktree already exists starts it there', async ({ terminal }) => {
+test.skip('Starting an agent on an issue whose worktree already exists starts it there', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();
   execFileSync('git', ['worktree', 'add', '-q', path.join(cwd, '.worktrees/issue-91'), '-b', 'issue-91', 'origin/main'], { cwd, stdio: 'ignore' });

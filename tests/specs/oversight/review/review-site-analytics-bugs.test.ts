@@ -56,7 +56,7 @@ const filed = (cwd: string, number: number, labels: string[], createdAt: string)
 };
 
 /** The bug counts sit on the analytics tab in their own table, one row per day. */
-describe("tf throughput's bugs on the analytics tab", () => {
+describe.skip("tf throughput's bugs on the analytics tab", () => {
   /** Yesterday bug #901 and red #902 were filed, and #901's fix merged: one bug filed and fixed, one red filed. */
   test('Analytics shows bugs and red issues filed and fixed per day', async () => {
     const cwd = gitRepo();

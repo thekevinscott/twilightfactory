@@ -21,7 +21,7 @@ const reports = [
 ];
 
 /** Pure units over fixed reports: three runs of a two-shard suite with one steady, one flaky, one broken and one skipped spec. */
-describe('The flaky report', () => {
+describe.skip('The flaky report', () => {
   /** A spec that fails every run is broken, not flaky, so only mixed results count. Its distinct failure messages say why it flaked. */
   test('It finds the specs that pass on some runs and fail on others, with counts and distinct failures', () => {
     expect(flakes(reports)).toEqual([{ file: 'tests/specs/a.test.ts', name: 'flaky', passed: 1, failed: 2, failures: ['Timed out in 5000ms'] }]);

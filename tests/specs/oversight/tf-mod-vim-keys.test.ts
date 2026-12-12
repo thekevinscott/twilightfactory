@@ -42,7 +42,7 @@ const expanded = async (terminal: Parameters<typeof startClaude>[0]) => {
  * Uses the pr-pane/epics fixture with epic #120 expanded. The row that toggles closed sub-issues sits first under the epic
  * (#1834), so j stops there before #121.
  */
-test('j and k move the ring down and up the pane, as the arrows do', async ({ terminal }) => {
+test.skip('j and k move the ring down and up the pane, as the arrows do', async ({ terminal }) => {
   const term = await expanded(terminal);
   // The row that toggles closed sub-issues sits first under the epic (#1834).
   term.write('j');
@@ -56,7 +56,7 @@ test('j and k move the ring down and up the pane, as the arrows do', async ({ te
 });
 
 /** G lands on plain issue #90, the last row, and g returns to epic #120 at the top. */
-test('G jumps the ring to the last row of the pane and g back to the first', async ({ terminal }) => {
+test.skip('G jumps the ring to the last row of the pane and g back to the first', async ({ terminal }) => {
   const term = await expanded(terminal);
   term.write('G');
   await expect.poll(holdsFocus(term, '#90 A plain issue')).toBe(true);

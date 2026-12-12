@@ -27,7 +27,7 @@ const click = (term: Term, text: string) => {
  * The pr-pane/epics fixture lists epic #120 first and plain issue #90 last, so Enter opening #90 shows the click moved
  * the selection, not just the ring. Claude Code reports clicks only in fullscreen (#969).
  */
-test('Enter after a click on an issue row opens the clicked issue', async ({ terminal }) => {
+test.skip('Enter after a click on an issue row opens the clicked issue', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics', CLAUDE_CODE_NO_FLICKER: '1' };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });

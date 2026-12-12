@@ -64,7 +64,7 @@ const running: RunOn = { status: 'in_progress', at: '2099-01-01T01:00:00Z' };
 const ended = (conclusion: 'success' | 'failure'): RunOn => ({ status: 'completed', conclusion, at: '2099-01-01T01:30:00Z' });
 
 /** What tf does to trains when main moves under them, and to pull requests waiting behind a train in flight (#2379). */
-describe('Trains when main moves', () => {
+describe.skip('Trains when main moves', () => {
   /**
    * The regular train's run tests the train as built, and rebuilding the branch mid-run would cancel it. So while its
    * run is in progress tf leaves `train` alone even behind main. Main requires its check but not up to date, so once the

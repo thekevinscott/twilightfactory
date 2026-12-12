@@ -10,7 +10,7 @@ import { branchHead, contains, env, fixture, git, listed, members, opened, pushe
 import { moveMain } from './train-harness.ts';
 
 /** A failed train or fix train narrowing down to its culprit (#2401). */
-describe('A failed train splits', () => {
+describe.skip('A failed train splits', () => {
   /**
    * A failed train of four splits into its lower and upper halves by pull request number (#2401): `split-40-a` with
    * #12 and #15, `split-40-b` with #18 and #21, named after the train's pull request #40 (#2580). Each is main with

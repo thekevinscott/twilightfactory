@@ -113,7 +113,7 @@ const setUp = () => {
 const issueCells = (page: Page, number: number) => page.locator('.board li.cell', { has: page.locator(`a.issue[href$="/issues/${number}"]`) });
 
 /** An issue tf is working on shows on the system tab, with or without a pull request, and never twice. */
-describe('Working issues on the system tab', () => {
+describe.skip('Working issues on the system tab', () => {
   /** Its agent's worktree is enough for a circle; its pull request then takes the issue over, in the queued column. */
   test('An issue with an agent and no pull request shows as its own circle, then once on its pull request', async () => {
     const { cwd, fixture } = setUp();

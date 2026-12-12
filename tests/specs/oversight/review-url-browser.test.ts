@@ -32,7 +32,7 @@ const shownUrl = (term: ReturnType<typeof startClaude>) =>
 const FLAG = 'target = "pr"\nlevel = 2\ncomment = "Opened from the pane."\nsource = "issue #1627"\n';
 
 /** A flag in .tf/review shows up as one card on the page, so the served site reads the repository it runs in. */
-test('The review URL the pane shows opens the review page with its card', async ({ terminal }) => {
+test.skip('The review URL the pane shows opens the review page with its card', async ({ terminal }) => {
   const { dir } = repo({ '.tf/review/abcd/comment.toml': FLAG, '.twilightfactory.toml': '[review.server]\nport = 0\n' });
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };

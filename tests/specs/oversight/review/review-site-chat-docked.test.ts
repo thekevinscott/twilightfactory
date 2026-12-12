@@ -79,7 +79,7 @@ const leftEdge = async (page: Page, selector: string) => {
 };
 
 /** A flag with a 600-character code line is the widest content; the check holds with the chat open and dragged shut (#2174). */
-test('The chat docks as a column beside the page, so no content sits behind it, open or shut', async () => {
+test.skip('The chat docks as a column beside the page, so no content sits behind it, open or shut', async () => {
   const page = await openSite();
   await page.locator('article.card', { hasText: 'A wide one.' }).waitFor({ timeout: WAIT_MS });
   const chat = page.getByRole('complementary', { name: 'chat' });

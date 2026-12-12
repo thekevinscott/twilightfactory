@@ -8,6 +8,6 @@ const manifest = JSON.parse(readFileSync(new URL('../../../packages/twilight-fac
  * tf runs from its built JavaScript, so `typescript` belongs in dev dependencies. As a runtime dependency it adds weight to every
  * install.
  */
-test('tf does not ship the TypeScript compiler as a runtime dependency', () => {
+test.skip('tf does not ship the TypeScript compiler as a runtime dependency', () => {
   expect(Object.keys(manifest.dependencies)).not.toContain('typescript');
 });

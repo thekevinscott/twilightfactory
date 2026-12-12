@@ -135,7 +135,7 @@ const setUp = () => {
 };
 
 /** The first use of tf's countdown clock: the time until the next train leaves (#2944). */
-describe('The countdown clock on a pull request waiting for the next train', () => {
+describe.skip('The countdown clock on a pull request waiting for the next train', () => {
   /**
    * Kevin: "the PRs that are waiting on the next train should have a small clock icon at the top left or whatever
    * showing how much time is left till departure." One pushed 10 minutes ago has about 20 of its 30 minutes left.

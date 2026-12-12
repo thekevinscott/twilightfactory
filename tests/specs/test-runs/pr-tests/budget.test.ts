@@ -13,7 +13,7 @@ const pick = (...paths: string[]) =>
   );
 
 /** The budgets run only with SUITE=budget, alone on a runner, so other specs' load doesn't move their numbers (#268). */
-describe('Timing budgets', () => {
+describe.skip('Timing budgets', () => {
   /** A budget change needs only the budgets to check it. */
   test('a changed budget runs the budgets and nothing else', () => {
     expect(pick('tests/budget/startup.test.ts')).toMatchObject({ mode: 'subset', specs: [], budget: true, repeat: [] });

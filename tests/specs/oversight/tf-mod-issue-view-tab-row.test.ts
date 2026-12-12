@@ -19,7 +19,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
  * Issue #91 in the claude-code/issue-tabs fixture has pull request #95 open on its branch. Sharing the row saves a line of
  * a short pane.
  */
-test('The issue view draws its tabs on the Esc back row, with a rule under them (#1018)', async ({ terminal }) => {
+test.skip('The issue view draws its tabs on the Esc back row, with a rule under them (#1018)', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-tabs', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });

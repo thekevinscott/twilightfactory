@@ -17,7 +17,7 @@ afterEach(() => {
 const session = (pid: number) => `--user\n--unit=tf-session-thekevinscott-twilightfactory-${pid}\n\n`;
 
 /** A loop killed with SIGKILL leaves its socket file behind. The next loop must take it over, or every `tf` command after a crash finds no loop (#1542). */
-test("tf's loop restarted after a crash answers on the socket the dead loop left", async () => {
+test.skip("tf's loop restarted after a crash answers on the socket the dead loop left", async () => {
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   writeFileSync(systemd, session(1));
   const { log } = await proxyRequests();

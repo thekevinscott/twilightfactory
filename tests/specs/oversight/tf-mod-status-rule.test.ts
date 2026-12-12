@@ -17,7 +17,7 @@ const text = (term: ReturnType<typeof startClaude>, row: number) => term.getBuff
  * The claude-code/issue-table fixture: #91, #90 and #89, so the list draws its header row. The pane grows by the rule's
  * row, so the last issue keeps its place under the others.
  */
-test("A rule sits between the status row and the table's header row, and the pane still shows every row (#1105)", async ({ terminal }) => {
+test.skip("A rule sits between the status row and the table's header row, and the pane still shows every row (#1105)", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-table', log), GH_TOKEN: 'gho_mod' }, cols: COLS, cwd: gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });

@@ -11,7 +11,7 @@ const diagnostic = (path: string, line: number, score: number) => ({
 });
 
 /** Pure units over `isSource`, `scores` and `report`. */
-describe('The complexity measure', () => {
+describe.skip('The complexity measure', () => {
   /** Tests, fixtures, builds, type stubs and the QA seed are left out, since cutting them doesn't simplify tf. */
   test('It counts only non-test code', () => {
     expect(isSource('packages/state-machines/scheduled/src/scheduled.ts')).toBe(true);
