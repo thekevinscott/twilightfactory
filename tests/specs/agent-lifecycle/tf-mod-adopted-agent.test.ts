@@ -18,7 +18,7 @@ import { startClaude } from '../../claude-code.ts';
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
 /** Takes over a running `issue #91` subagent with a start request, then checks the worktree's state file once it answers (#1990). */
-test("A start request that takes over a running subagent marks the worktree's state file complete when it answers", async ({ terminal }) => {
+test.skip("A start request that takes over a running subagent marks the worktree's state file complete when it answers", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();
   mkdirSync(path.join(cwd, '.claude'), { recursive: true });

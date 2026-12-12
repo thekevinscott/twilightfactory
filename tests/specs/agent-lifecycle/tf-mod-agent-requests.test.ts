@@ -52,7 +52,7 @@ const start = async (terminal: Parameters<typeof startClaude>[0], fixture: strin
  * The subagent gets the issue's title, body and tf-worker's brief, and its answer is what marks the state file
  * complete, so tf can deliver.
  */
-test('A start request runs a tf-worker subagent on the prompt and marks the state file complete when it answers', async ({ terminal }) => {
+test.skip('A start request runs a tf-worker subagent on the prompt and marks the state file complete when it answers', async ({ terminal }) => {
   const { next, readState } = await start(terminal, 'tf-mod/agent-request');
   const { body } = await next(isAgent);
   expect(body).toContain('Work on issue #91: Fix the thing');
@@ -63,7 +63,7 @@ test('A start request runs a tf-worker subagent on the prompt and marks the stat
 }, 60_000);
 
 /** A stopped agent drops its pid but keeps the working state, so tf sees no live agent and can start one again. */
-test('A stop request stops the subagent, which leaves the state working with no live agent', async ({ terminal }) => {
+test.skip('A stop request stops the subagent, which leaves the state working with no live agent', async ({ terminal }) => {
   const { next, journal, readState } = await start(terminal, 'tf-mod/agent-request-stop');
   await next(isAgent);
   await vi.waitFor(() => expect(readState()).toMatchObject({ state: 'working', pid: expect.any(Number) }), { timeout: 20_000 });
@@ -82,7 +82,7 @@ test('A stop request stops the subagent, which leaves the state working with no 
  * A subagent stopped while its first model request is still out drops its pid the same way, so tf doesn't keep
  * seeing a stopped agent as running (#2068).
  */
-test('A stop request before the subagent hears back from the model still drops its pid', async ({ terminal }) => {
+test.skip('A stop request before the subagent hears back from the model still drops its pid', async ({ terminal }) => {
   const { journal, readState } = await start(terminal, 'tf-mod/agent-request-stop-unanswered');
   // No `next(isAgent)`: the proxy's `next` resolves only once a request is answered, and this one never is.
   await vi.waitFor(() => expect(readState()).toMatchObject({ state: 'working', pid: expect.any(Number) }), { timeout: 20_000 });

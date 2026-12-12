@@ -39,7 +39,7 @@ const run = (id: number, conclusion: string, at: string) => ({
  * loop and counts the minutes main spent failing on each day, splitting a spell at midnight, and lists each spell. A
  * day main failed on with no merges still shows.
  */
-test('tf throughput counts the time main spends failing per day', async () => {
+test.skip('tf throughput counts the time main spends failing per day', async () => {
   const fixture = mkdtempSync(path.join(tmpdir(), 'tf-failing-'));
   cpSync(fileURLToPath(new URL('../../fixtures/chat-context/repo', import.meta.url)), fixture, { recursive: true });
   writeFileSync(

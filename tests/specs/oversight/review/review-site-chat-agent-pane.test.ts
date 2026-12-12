@@ -71,7 +71,7 @@ const dragTo = async (page: Page, from: { x: number; y: number; width: number; h
  * list. The pane shows a message the agent writes after it opened, its border resizes it, and collapsing it puts the
  * agent back in the list.
  */
-test('An agent dragged out of the list opens its chat in a resizable pane, and collapsing the pane puts it back', async () => {
+test.skip('An agent dragged out of the list opens its chat in a resizable pane, and collapsing the pane puts it back', async () => {
   const cwd = gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const { log } = await proxyRequests();

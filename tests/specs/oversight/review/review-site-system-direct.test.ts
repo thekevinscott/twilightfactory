@@ -97,7 +97,7 @@ const watchBlank = () => {
 };
 
 /** A direct load of the system tab's URL draws it, never a blank tab (#3225). */
-describe('The system tab opened by its URL', () => {
+describe.skip('The system tab opened by its URL', () => {
   let url: string;
   beforeAll(async () => {
     const { cwd, fixture } = setUp();

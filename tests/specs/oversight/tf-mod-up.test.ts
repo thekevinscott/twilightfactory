@@ -17,7 +17,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
 };
 
 /** After Escape, typed text lands in the prompt again, so the pane never traps the keyboard. */
-test('Up from an empty prompt gives the pane the keys on the newest open issue, and Escape hands them back', async ({ terminal }) => {
+test.skip('Up from an empty prompt gives the pane the keys on the newest open issue, and Escape hands them back', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });

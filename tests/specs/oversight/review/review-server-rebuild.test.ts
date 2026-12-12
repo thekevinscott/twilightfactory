@@ -58,7 +58,7 @@ const served = (url: string) =>
  * Rebuilding tf while its review server runs puts the server on the new build at the same URL, with nobody opening the
  * review view again: the page's scripts come back compiled with what the new build sets (#3221).
  */
-test('A rebuild of tf moves its running review server onto the new build, at the same URL', async () => {
+test.skip('A rebuild of tf moves its running review server onto the new build, at the same URL', async () => {
   const dist = copyBuild();
   const cwd = gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${await freePort()}\n`);

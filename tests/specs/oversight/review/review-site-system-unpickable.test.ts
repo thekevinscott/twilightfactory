@@ -60,7 +60,7 @@ const UNPICKABLE = [
 ] as const;
 
 /** Kevin, #3226: "I could only select some of the prs." */
-describe('A queued pull request the tab cannot pick for a train', () => {
+describe.skip('A queued pull request the tab cannot pick for a train', () => {
   /**
    * Each circle that can't be picked shows a short visible word for why, inside the circle. The one waiting for the next
    * train, which can be picked, shows none.

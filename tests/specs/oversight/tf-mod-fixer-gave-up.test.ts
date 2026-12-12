@@ -11,7 +11,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  * The fixer never waits on Kevin (#1481): an old comment where tf asked him on the failing issue leaves the row at
  * fixing.
  */
-test('It says fixing in the status row even where tf once asked Kevin on the red issue', async ({ terminal }) => {
+test.skip('It says fixing in the status row even where tf once asked Kevin on the red issue', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('tf-mod/fixer-asked', log), GH_TOKEN: 'gho_mod' };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });

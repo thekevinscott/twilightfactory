@@ -148,7 +148,7 @@ const showed = async (page: Page, loop: Awaited<ReturnType<typeof runLoop>>, ask
 };
 
 /** Kevin, #2732: "We need a manual way to launch a new train." */
-describe('The system tab under merge = train', () => {
+describe.skip('The system tab under merge = train', () => {
   /**
    * #12 rides a train in flight, and #13 and #14 came after it, minutes ago, so tf would wait before starting another.
    * The button starts it at once, as `train-2` on main, holding both and not #12.

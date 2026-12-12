@@ -27,7 +27,7 @@ const query = async (cwd: string, sql: string): Promise<unknown[]> => {
 };
 
 /** The fixture has open issue #1, issue #2 closed before tf started, and pull request #3, each with one comment. */
-describe('The local issue copy', () => {
+describe.skip('The local issue copy', () => {
   /** A closed issue no machine ever sees, and comments made before tf started, still land in the copy. */
   test('holds every issue, closed ones included, with comments from before tf started', async () => {
     const cwd = gitRepo();

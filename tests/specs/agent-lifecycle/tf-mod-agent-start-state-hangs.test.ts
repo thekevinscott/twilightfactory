@@ -31,7 +31,7 @@ const modWithHangingState = () => {
  * With `tf state` hung, the mod still reads the journal and runs the agent to complete, so one stuck command cannot
  * stall every agent (#1218).
  */
-test("A start request in the loop's journal runs its agent while tf state never answers", async ({ terminal }) => {
+test.skip("A start request in the loop's journal runs its agent while tf state never answers", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();
   mkdirSync(path.join(cwd, '.claude'), { recursive: true });

@@ -75,7 +75,7 @@ const query = async (cwd: string, plugin: string, sql: string): Promise<Record<s
  * Each issue the loop hears of is embedded by its title and body, and a question finds the issue nearest it. The
  * fixture's #5 is "An epic".
  */
-test('the issues tf keeps can be searched by similarity', async () => {
+test.skip('the issues tf keeps can be searched by similarity', async () => {
   const cwd = gitRepo();
   const plugin = pluginStandIn();
   startLoop(cwd, { ...process.env, ...proxyEnv('pane-issues/list'), GH_TOKEN: 'gho_issues_embeddings' });

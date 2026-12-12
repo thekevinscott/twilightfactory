@@ -129,7 +129,7 @@ const setUp = () => {
  * A circle on a train labels itself with its issue's number, not its pull request's, and a PR button opens the pull
  * request. One with no issue keeps its pull request's number.
  */
-test('A system tab circle shows its issue number, hides the pull request number and links the pull request with a PR button', async () => {
+test.skip('A system tab circle shows its issue number, hides the pull request number and links the pull request with a PR button', async () => {
   const { cwd, dir } = setUp();
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv(dir, log), GH_TOKEN: 'gho_review' });

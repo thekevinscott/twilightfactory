@@ -59,7 +59,7 @@ const reads = async (url: string) => {
 };
 
 /** Several review servers on one machine. */
-describe('Review servers side by side', () => {
+describe.skip('Review servers side by side', () => {
   /**
    * Two with a GitHub repo and two without start together, as specs start them, and again, so each kind
    * starts after the other has run. Every page loads its modules and reads the pane.

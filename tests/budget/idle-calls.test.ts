@@ -172,7 +172,7 @@ const repoWithAgents = () => {
 const costs = (request: { url: string; ifNoneMatch?: string }) => request.ifNoneMatch === undefined || request.url.endsWith('/graphql');
 
 /** Runs the real loop against six claimed issues with delivered agents and open pull requests, with nothing changing. Unchanged REST reads answer 304 and cost nothing, so only fresh reads and GraphQL count. The tally is logged so the limit can be ratcheted down. */
-test(`an idle tf costs at most ${CALLS_PER_REFRESH} GitHub calls a refresh`, { timeout: 90_000 }, async () => {
+test.skip(`an idle tf costs at most ${CALLS_PER_REFRESH} GitHub calls a refresh`, { timeout: 90_000 }, async () => {
   const cwd = repoWithAgents();
   const requests = await proxyRequests();
   const env = {

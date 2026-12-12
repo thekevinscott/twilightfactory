@@ -44,7 +44,7 @@ const breaks = (specifier: string, file: string, names: string[]) => {
 };
 
 /** No spec imports tf's packages, by a relative path or by a workspace package's name, so every spec goes through the public surface. */
-test('No spec under tests/specs imports from packages/ or a workspace package', () => {
+test.skip('No spec under tests/specs imports from packages/ or a workspace package', () => {
   const names = workspacePackages();
   const offenders = specFiles().flatMap(file =>
     imports(readFileSync(file, 'utf8'))

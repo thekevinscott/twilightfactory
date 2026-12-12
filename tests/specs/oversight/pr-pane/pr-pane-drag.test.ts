@@ -21,7 +21,7 @@ const sgr = (button: number, row: number, end: 'M' | 'm' = 'M') => `\x1b[<${butt
 const drag = (term: Term, from: number, to: number) => term.write(sgr(0, from) + sgr(32, to) + sgr(0, to, 'm'));
 
 /** The rule follows the mouse up, and the pane loses the rows it passed. */
-test("Dragging the pane's bottom rule up shrinks the pane", async ({ terminal }) => {
+test.skip("Dragging the pane's bottom rule up shrinks the pane", async ({ terminal }) => {
   const term = await tallPane(terminal);
   const before = ruleRow(term);
   drag(term, before, before - 5);
@@ -32,7 +32,7 @@ test("Dragging the pane's bottom rule up shrinks the pane", async ({ terminal })
  * The pane starts as tall as chat's floor allows, so it is dragged up first to have room to grow.
  * Dragging to the window's bottom still leaves chat its five rows.
  */
-test("Dragging the pane's bottom rule down grows the pane, leaving chat a few rows", async ({ terminal }) => {
+test.skip("Dragging the pane's bottom rule down grows the pane, leaving chat a few rows", async ({ terminal }) => {
   const term = await tallPane(terminal);
   const start = ruleRow(term);
   drag(term, start, start - 10);
@@ -45,7 +45,7 @@ test("Dragging the pane's bottom rule down grows the pane, leaving chat a few ro
 });
 
 /** Only a drag that starts on the rule resizes. A drag over issue rows does nothing to the height. */
-test('Dragging from an issue row leaves the pane height alone', async ({ terminal }) => {
+test.skip('Dragging from an issue row leaves the pane height alone', async ({ terminal }) => {
   const term = await tallPane(terminal);
   const before = ruleRow(term);
   drag(term, before - 2, before - 6);

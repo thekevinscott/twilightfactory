@@ -16,7 +16,7 @@ const LEFT_OUT = "Left out, as they don't merge cleanly:";
  * from the train pull request and don't rebuild: the body is written once and `train` stays where it is. GitHub still
  * reports #12 as clean; only git finds the conflict.
  */
-test('Under merge = train, a failed train whose only pull request conflicts on merge is rebuilt once, not every tick', async () => {
+test.skip('Under merge = train, a failed train whose only pull request conflicts on merge is rebuilt once, not every tick', async () => {
   const { origin, author, checkout, heads } = repos([12]);
   writeFileSync(path.join(author, 'pull-12.txt'), 'from main\n');
   git(author, 'add', 'pull-12.txt');

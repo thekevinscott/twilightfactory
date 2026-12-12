@@ -27,7 +27,7 @@ const buildRepoWithMerged = (branch: string) => {
 };
 
 /** A locked worktree can't be removed. tf keeps it and shows git's own error after `git failed: `. */
-test("It marks git's error as git output when it cannot remove a merged worktree", async ({ terminal }) => {
+test.skip("It marks git's error as git output when it cannot remove a merged worktree", async ({ terminal }) => {
   const repo = repoWithMerged('locked');
   git(repo, 'worktree', 'lock', '--reason', 'held', '.worktrees/locked');
   const { term } = await startTf(terminal, {

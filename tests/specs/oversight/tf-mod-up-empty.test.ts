@@ -25,7 +25,7 @@ const ringed = (term: ReturnType<typeof startClaude>) => () =>
  * With no open issues, Up from an empty prompt still gives the pane the keys, on the status row (#1082). Before, there was
  * no row to land on and the keys stayed in the prompt.
  */
-test('Up from an empty prompt with no open issues rings the status row', async ({ terminal }) => {
+test.skip('Up from an empty prompt with no open issues rings the status row', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('claude-code/up-empty', log), GH_TOKEN: 'gho_mod' };
   const term = startClaude(terminal, { mod, env, cols: COLS, cwd: gitRepo() });

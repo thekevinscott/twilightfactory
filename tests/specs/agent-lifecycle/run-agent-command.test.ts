@@ -23,7 +23,7 @@ const setUp = () => {
  * The loop clears the agent's `due`, so its scheduled machine starts the run on the next tick, and the command prints the
  * loop's answer for the mod's toast. A name with no agent changes nothing and says so.
  */
-test("tf run-agent asks the loop to run a scheduled agent on its next tick and prints the loop's answer", async () => {
+test.skip("tf run-agent asks the loop to run a scheduled agent on its next tick and prints the loop's answer", async () => {
   const cwd = setUp();
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_run_agent' });

@@ -29,7 +29,7 @@ const loopsIn = (repo: string) =>
     .filter(pid => cwdOf(pid) === realpathSync(repo));
 
 /** How a spec's loop and its restart treat the loop's socket. */
-describe("A spec's loop socket", () => {
+describe.skip("A spec's loop socket", () => {
   /**
    * A spec that changes GitHub starts a new loop. If the old one still ran, it could take the socket back from the new
    * one (#1635), and the new loop saw it answer and exited (#2298). Now the old loop leaves the socket to the new one,

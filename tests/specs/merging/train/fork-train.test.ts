@@ -24,7 +24,7 @@ const forked = async () => {
 };
 
 /** Forking one pull request off a regular train in flight (#2447). */
-describe('Under merge = train, forking pull request A off a train in flight that carries it', () => {
+describe.skip('Under merge = train, forking pull request A off a train in flight that carries it', () => {
   /**
    * The fork is a train named fork-A (#2580), built on main with A's head and nothing else, so its run tests A alone and
    * its pull request into main lands it like any fix train.

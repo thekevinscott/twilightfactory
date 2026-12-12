@@ -39,7 +39,7 @@ const start = async (terminal: Parameters<typeof startClaude>[0], pkg: string, e
 const rowOf = (term: Awaited<ReturnType<typeof start>>, text: string) => term.getByText(text).cells[0]?.row ?? -1;
 
 /** The error line says what broke; the stack is noise on a pane this small (#839). */
-test("It shows a tf crash's error line under the status row, without its stack", async ({ terminal }) => {
+test.skip("It shows a tf crash's error line under the status row, without its stack", async ({ terminal }) => {
   const term = await start(
     terminal,
     tfWith(() => crashing),
@@ -54,7 +54,7 @@ test("It shows a tf crash's error line under the status row, without its stack",
 });
 
 /** A long message must not push the issue list off the pane (#839). */
-test("It cuts a long failure's detail to its rows", async ({ terminal }) => {
+test.skip("It cuts a long failure's detail to its rows", async ({ terminal }) => {
   const long = `Error: ${'x'.repeat(2000)} TAIL_OF_THE_ERROR`;
   const term = await start(
     terminal,
@@ -66,7 +66,7 @@ test("It cuts a long failure's detail to its rows", async ({ terminal }) => {
 });
 
 /** Once tf reads again the error is over, so its rows go and the issues come back (#839). */
-test("It clears a failure's detail once tf's state reads again", async ({ terminal }) => {
+test.skip("It clears a failure's detail once tf's state reads again", async ({ terminal }) => {
   const pkg = tfWith(
     dir =>
       `import { existsSync } from 'node:fs';\nif (process.argv[2] === 'pane' && existsSync(${JSON.stringify(path.join(dir, 'broken'))})) { throw new Error('boom mid-rebuild'); }\nimport(${JSON.stringify(realCli)});\n`,

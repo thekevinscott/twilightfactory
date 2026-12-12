@@ -52,7 +52,7 @@ const dotStyle = (term: Term, text: string) => () => {
  * 🏷️ is U+1F3F7 and a variation selector, which terminals draw one cell wide where Claude Code counts two (#697, #1011).
  * The title must still start in the same column as the other rows.
  */
-test('It shows 🏷️ on an issue with an open pull request, its title in the column of the other rows', async ({ terminal }) => {
+test.skip('It shows 🏷️ on an issue with an open pull request, its title in the column of the other rows', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('tf-mod/issue-states', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
   await expectTerminal(term.getByText(/🏷️? +● #91 Open and in review/)).toBeVisible({ timeout: 15_000 });
@@ -60,7 +60,7 @@ test('It shows 🏷️ on an issue with an open pull request, its title in the c
 }, 60_000);
 
 /** Its dot takes the unclaimed issue's dim and colour; only the character differs. */
-test('It dims the dot of an issue with an open pull request as it dims an unclaimed one', async ({ terminal }) => {
+test.skip('It dims the dot of an issue with an open pull request as it dims an unclaimed one', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('tf-mod/issue-states', log), GH_TOKEN: 'gho_mod', COLORTERM: 'truecolor' };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });

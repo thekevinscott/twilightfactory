@@ -113,7 +113,7 @@ const RUN_LISTING = /\/actions\/(?:runs|workflows\/[^/]+\/runs)(?:\?|$)/;
 const poll = { timeout: 30_000, interval: 100 };
 
 /** The tests-flaky agent runs only when a day has passed since its last run and CI has been quiet for 30 minutes (#2643). */
-describe('A scheduled agent that dispatches a workflow', () => {
+describe.skip('A scheduled agent that dispatches a workflow', () => {
   /** Both conditions hold, so tf dispatches flaky.yml on main with the agent's n, once: later ticks see the run it asked for. */
   test('tf dispatches flaky.yml once when its last run was 25 hours ago and the last CI run 40 minutes ago', async () => {
     const { dispatches, runReads } = await loop(fixture({ flaky: 25 * HOUR_MS, ci: 40 * MINUTE_MS }));

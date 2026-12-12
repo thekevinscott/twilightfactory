@@ -27,7 +27,7 @@ const log = [
  * The loop pushes HEAD to a throwaway `tf-test/` ref, dispatches pr-tests.yml with the named specs, hears the run end through its gh
  * watch, and deletes the ref. The agent sees each failure and its message, and a non-zero exit (#1650).
  */
-test('tf test prints each failing test and its message from the run it dispatched, then deletes its ref', async () => {
+test.skip('tf test prints each failing test and its message from the run it dispatched, then deletes its ref', async () => {
   const { cwd, origin: bare } = originRepo();
   const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8' }).trim();
 

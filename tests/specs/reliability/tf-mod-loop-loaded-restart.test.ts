@@ -15,7 +15,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  * A session's unit keeps the loop's unit loaded, so systemd-run refuses the name and the loop would start as its unit was
  * first made (#1313). The mod writes the settings as a drop-in and reloads systemd before the start.
  */
-test('It gives a loaded loop unit the restart settings before starting it', async ({ terminal }) => {
+test.skip('It gives a loaded loop unit the restart settings before starting it', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   const runtime = mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));

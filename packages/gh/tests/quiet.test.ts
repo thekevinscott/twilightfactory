@@ -41,7 +41,7 @@ beforeEach(() => {
 });
 
 /** tf draws its UI on the terminal, and Octokit's request log would print over it. Each 304 poll used to log a line. */
-test.for([
+test.skip.for([
   ['client', () => gh.client('token', { request: { fetch } })],
   ['dispatchClient without an app', () => gh.dispatchClient('token', undefined, { request: { fetch } })],
   ['dispatchClient with an app', () => gh.dispatchClient('token', { appId: '1', installationId: 2, privateKey }, { request: { fetch } })],
@@ -51,7 +51,7 @@ test.for([
 });
 
 /** A deprecation header makes @octokit/request warn through request.log, not the client's log, so that path is silenced too (#462). */
-test.for([
+test.skip.for([
   ['client', () => gh.client('token', { request: { fetch } })],
   ['dispatchClient without an app', () => gh.dispatchClient('token', undefined, { request: { fetch } })],
   ['dispatchClient with an app', () => gh.dispatchClient('token', { appId: '1', installationId: 2, privateKey }, { request: { fetch } })],

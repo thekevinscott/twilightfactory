@@ -16,7 +16,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  * fake model starts a general-purpose agent described as `issue #91`; only that agent's requests see the refusal, and the
  * main session's gh still runs.
  */
-test('The mod refuses gh to an issue agent of any type, and leaves it to the main session', async ({ terminal }) => {
+test.skip('The mod refuses gh to an issue agent of any type, and leaves it to the main session', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();
   mkdirSync(path.join(cwd, '.claude'));

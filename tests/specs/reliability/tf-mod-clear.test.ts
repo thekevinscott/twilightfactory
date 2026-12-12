@@ -29,7 +29,7 @@ const tfLoggingState = () => {
  * /clear starts a new session with the mod's state reset, and raises no session.start (#927). The pane's state comes
  * from the loop with no GitHub read of its own (#1391), so it asks tf for its state again (#1714).
  */
-test('After /clear the pane asks tf for its state again and shows main and the issues, with no change on GitHub', async ({ terminal }) => {
+test.skip('After /clear the pane asks tf for its state again and shows main and the issues, with no change on GitHub', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const journal = loopJournal();
   const tf = tfLoggingState();

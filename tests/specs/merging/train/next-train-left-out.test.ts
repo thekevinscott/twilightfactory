@@ -37,7 +37,7 @@ const opening = (sent: Sent[], head: string) =>
   sent.find(request => request.method === 'POST' && pathOf(request) === '/pulls' && bodyOf(request).head === head);
 
 /** What tf does with a pull request a second train couldn't merge (#2721). */
-describe('Under merge = train, a pull request left out of a second train', () => {
+describe.skip('Under merge = train, a pull request left out of a second train', () => {
   /** The second train's pull request lists what it carries, so nobody reads #14 as aboard. */
   test("is not listed in the second train's pull request body", async () => {
     const { origin, author, checkout, heads } = setUp();

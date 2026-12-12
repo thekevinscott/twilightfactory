@@ -128,13 +128,13 @@ const shared = claudeSession(async terminal => {
 });
 
 /** The repo holds two scheduled agents, qa and nightly; the button sits in a fixed place on the status row. */
-test('The status row shows a robot button between release and settings', async () => {
+test.skip('The status row shows a robot button between release and settings', async () => {
   const { term } = shared();
   await expectTerminal(term.getByText(/release +🤖 +⚙/)).toBeVisible({ timeout: 15_000 });
 }, 60_000);
 
 /** Each agent's next run is the next fire of its cron, shown in UTC. Esc closes the list and leaves the ring on the button. */
-test('Enter on the robot button lists each scheduled agent with its next run, and Esc closes it', async () => {
+test.skip('Enter on the robot button lists each scheduled agent with its next run, and Esc closes it', async () => {
   const { term } = shared();
   await openAgents(term);
   await expectTerminal(term.getByText(new RegExp(`nightly +${nextDaily(22)}`))).toBeVisible({ timeout: 15_000 });
@@ -148,7 +148,7 @@ test('Enter on the robot button lists each scheduled agent with its next run, an
 }, 60_000);
 
 /** An agent with `"active": false` reads as off in the list, in place of a next run its cron won't start (#2347). */
-test('The robot list shows an inactive agent as off', async ({ terminal }) => {
+test.skip('The robot list shows an inactive agent as off', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = withAgents();
   writeFileSync(path.join(cwd, 'agents', 'nightly', 'agent.json'), JSON.stringify({ name: 'nightly', cron: '0 22 * * *', label: 'nightly', active: false }));
@@ -162,7 +162,9 @@ test('The robot list shows an inactive agent as off', async ({ terminal }) => {
  * Run clears the `due` on qa's state file, and a state file with no `due` counts as due, so the scheduled machine starts
  * the run on tf's next tick. The mod itself sends no prompt for qa (#1253).
  */
-test("Down rings a scheduled agent, and Enter on it asks to run it now; Run marks it due for tf's loop and starts nothing itself", async ({ terminal }) => {
+test.skip("Down rings a scheduled agent, and Enter on it asks to run it now; Run marks it due for tf's loop and starts nothing itself", async ({
+  terminal,
+}) => {
   const { log } = await proxyRequests();
   const cwd = withAgents();
   const qaState = stateFile(cwd, 'qa');

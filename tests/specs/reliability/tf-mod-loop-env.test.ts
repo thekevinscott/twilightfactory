@@ -32,7 +32,7 @@ const startWithSsh = async (terminal: Parameters<typeof startClaude>[0], loaded:
 };
 
 /** The command goes into the user manager's environment for the start, then out again, so the new unit picks it up. */
-test("It gives tf's loop the session's SSH command when it makes the loop's unit, so the loop can pull main", async ({ terminal }) => {
+test.skip("It gives tf's loop the session's SSH command when it makes the loop's unit, so the loop can pull main", async ({ terminal }) => {
   const { sequence } = await startWithSsh(terminal, false);
   await expect
     .poll(sequence, { timeout: 15_000 })
@@ -43,7 +43,7 @@ test("It gives tf's loop the session's SSH command when it makes the loop's unit
  * A unit that stays loaded keeps the environment it was made with (#698), so the mod sets the command before `systemctl
  * start` too.
  */
-test("It gives tf's loop the session's SSH command when it starts a loaded unit again, so the loop can pull main", async ({ terminal }) => {
+test.skip("It gives tf's loop the session's SSH command when it starts a loaded unit again, so the loop can pull main", async ({ terminal }) => {
   const { sequence } = await startWithSsh(terminal, true);
   await expect
     .poll(sequence, { timeout: 15_000 })

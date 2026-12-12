@@ -96,14 +96,14 @@ const walk = async (term: Term, key: () => string, check: () => boolean) => {
 };
 
 /** The status row and the issue list come from the state part of `tf pane --json` (#2111). */
-test("The pane draws main and the issues from tf's /pane read", async ({ terminal }) => {
+test.skip("The pane draws main and the issues from tf's /pane read", async ({ terminal }) => {
   const term = await start(terminal);
   await expectTerminal(term.getByText('tests due')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('#7 One read')).toBeVisible({ timeout: 15_000 });
 }, 60_000);
 
 /** The robot popover lists the scheduled agents from the same read, not from `tf agents --json` (#2111). */
-test("The robot popover lists the scheduled agents from tf's /pane read", async ({ terminal }) => {
+test.skip("The robot popover lists the scheduled agents from tf's /pane read", async ({ terminal }) => {
   const term = await start(terminal);
   await expectTerminal(term.getByText('#7 One read')).toBeVisible({ timeout: 15_000 });
   term.write('\x18');

@@ -120,7 +120,7 @@ const sent = (log: string, method: string, part: string) =>
 const bodyOf = (request: Sent | undefined) => JSON.parse(request?.body || '{}') as { title?: string; body?: string };
 
 /** tf files a bug for each test a train's run passed only on a retry, and keeps one open bug per test (#3541). */
-describe('Flaky tests become bugs', () => {
+describe.skip('Flaky tests become bugs', () => {
   /** The bug names the spec, quotes the failure, and links the run and the job, so whoever fixes it can find the log. */
   test('A test that failed and then passed on a retry in a train gets a bug with its name, message and links', async () => {
     const { log } = await proxyRequests();

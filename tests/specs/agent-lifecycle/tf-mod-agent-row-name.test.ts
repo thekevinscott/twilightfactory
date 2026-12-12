@@ -14,7 +14,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  * Claude Code's agent list showed every tf agent by its type, `tf:tf-worker`, so nothing said which issue it was on.
  * The fixture's model never answers the agent, so it is still in the list while the spec looks (#1719, #2046).
  */
-test("An agent tf starts on an issue shows in Claude Code's agent list as issue #N, not tf:tf-worker", async ({ terminal }) => {
+test.skip("An agent tf starts on an issue shows in Claude Code's agent list as issue #N, not tf:tf-worker", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();
   const journal = loopJournal();

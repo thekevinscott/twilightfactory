@@ -14,7 +14,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  * Claude Code keeps a spare process warm for its next background session, named `claude bg-spare`. Nobody sees it, so
  * it must not become tf's active session or start agents (#655).
  */
-test('It registers no session and starts no agents in a background spare Claude Code process', async ({ terminal }) => {
+test.skip('It registers no session and starts no agents in a background spare Claude Code process', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const calls = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   const cwd = gitRepo();

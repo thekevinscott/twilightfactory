@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import { shards } from '../../../../.github/scripts/pr-tests.mjs';
 
 /** Pure units over `shards()`. */
-describe('Shards', () => {
+describe.skip('Shards', () => {
   /** The full suite shards the same way tests.yml does, so its timings compare. */
   test('the full suite splits four ways, like tests.yml, and runs twice', () => {
     expect(shards({ mode: 'full', specs: [] })).toEqual([

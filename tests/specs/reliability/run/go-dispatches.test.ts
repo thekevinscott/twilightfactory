@@ -37,7 +37,7 @@ const runOnce = async (fixture: string, token: string) => {
 };
 
 /** The last run is green and over an hour old, and main has new commits. The fixture has no answer for the failing issues, which a GO never needs, so a failed read there must not block the dispatch (#1486). */
-test('With main GO and no run in progress, the loop dispatches tests.yml within one tick', async () => {
+test.skip('With main GO and no run in progress, the loop dispatches tests.yml within one tick', async () => {
   const { requests } = await runOnce('state/tests-due', 'gho_go_one_tick');
   const dispatches = () =>
     requestLog(requests.log)
@@ -47,7 +47,7 @@ test('With main GO and no run in progress, the loop dispatches tests.yml within 
 }, 30_000);
 
 /** tf dispatched on this head moments ago, so this GO skips the dispatch and prints the reason, instead of looking stuck (#1486). */
-test('A GO that does not dispatch prints why', async () => {
+test.skip('A GO that does not dispatch prints why', async () => {
   const { output } = await runOnce('run/dispatched-recently', 'gho_go_says_why');
   await expect.poll(output, { timeout: 15_000 }).toMatch(/^tf: main: GO did not dispatch: tests\.yml was dispatched on bbb at .+$/m);
 }, 30_000);

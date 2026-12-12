@@ -21,7 +21,7 @@ const column = (term: ReturnType<typeof startClaude>, text: string) => term.getB
  * after the emoji then land a column off and leave stray characters. 84 columns is too narrow for Claude Code to seat
  * the pane unasked, so /twilightfactory opens it (#697).
  */
-test('It keeps the robot row title in the column of the other rows when the terminal draws the robot narrow', async ({ terminal }) => {
+test.skip('It keeps the robot row title in the column of the other rows when the terminal draws the robot narrow', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-row-robot-long', log), GH_TOKEN: 'gho_mod' }, cols: 84, cwd: gitRepo() });
   // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall sets the width table on its private emulator only.

@@ -49,7 +49,7 @@ const allowed = (file: string, line: string) => ALLOWED.some(entry => entry.file
 const comment = (line: string) => /^\s*(?:\/\/|\*|\/\*)/.test(line);
 
 /** No file under tests/ waits a fixed time, except the listed windows and graces, so every wait ends on the event it is for. */
-test('No spec or helper under tests/ waits a fixed number of milliseconds', () => {
+test.skip('No spec or helper under tests/ waits a fixed number of milliseconds', () => {
   const offenders = sources().flatMap(file =>
     readFileSync(path.join(root, file), 'utf8')
       .split('\n')

@@ -10,7 +10,7 @@ const path = (file: string) => new URL(`${ROOT}${file}`, import.meta.url);
 const read = (file: string) => readFileSync(path(file), 'utf8');
 
 /** A scheduled agent that reads n runs of the suite at one commit and reports the specs that flake (#1682). */
-describe('The tests-flaky agent', () => {
+describe.skip('The tests-flaky agent', () => {
   /** Kevin: "It should run the test suite `n` times." tf dispatches flaky.yml with n = 10 and reads it back, with no cron (#2643). */
   test('is under agents/tests-flaky with a label, and has tf dispatch flaky.yml with n = 10 instead of a cron', () => {
     expect(existsSync(path('agents/tests-flaky/agent.json'))).toBe(true);

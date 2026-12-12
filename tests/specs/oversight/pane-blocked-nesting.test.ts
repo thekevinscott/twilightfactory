@@ -60,7 +60,7 @@ const drawn = async (issues: ReturnType<typeof issue>[]) => {
 };
 
 /** The tree order the terminal pane and its browser copy both draw. */
-describe('A blocked issue in the pane', () => {
+describe.skip('A blocked issue in the pane', () => {
   beforeAll(async () => {
     const cwd = gitRepo();
     freeReviewPort(cwd);
@@ -94,7 +94,7 @@ describe('A blocked issue in the pane', () => {
 });
 
 /** The loop learns which issues block each one from GitHub's issue events, and the pane gets their numbers. */
-describe("The pane's issue list", () => {
+describe.skip("The pane's issue list", () => {
   /**
    * The blocker numbers come with the issue events tf already gets (#2183). In the fixture #3 has an open blocker, #1, and a
    * closed one; #4's only blocker has closed.

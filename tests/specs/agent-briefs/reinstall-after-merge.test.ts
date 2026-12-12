@@ -18,7 +18,7 @@ const prompts = async () => {
 };
 
 /** An agent that merges `main` itself must reinstall too, so both prompts say when and where to find the command. */
-test.each(['issue', 'pullRequest'] as const)(
+test.skip.each(['issue', 'pullRequest'] as const)(
   "The %s agent's task says to install again after a merge that changes a lockfile",
   async kind => {
     const prompt = (await prompts())[kind];

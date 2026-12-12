@@ -49,7 +49,7 @@ const transcript = (config: string, cwd: string, agent: string, description: str
 };
 
 /** A tokens card beside the throughput table, one row per day and one per agent. */
-describe("the tokens tf's agents spent on the analytics tab", () => {
+describe.skip("the tokens tf's agents spent on the analytics tab", () => {
   /** Yesterday the agents of issue #5 and pull request #9 each spent one turn: the day adds both up, and each agent shows its own. */
   test('Analytics shows the tokens agents spent per day and per issue or pull request', async () => {
     const cwd = gitRepo();

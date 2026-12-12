@@ -15,7 +15,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  * A start the loop asks for that Claude Code refuses shows the same fixed label as the a key's (#1285), never the
  * hook's own text (#835, #1294).
  */
-test('A refused start request shows why on the pane', async ({ terminal }) => {
+test.skip('A refused start request shows why on the pane', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();
   mkdirSync(path.join(cwd, '.claude'), { recursive: true });

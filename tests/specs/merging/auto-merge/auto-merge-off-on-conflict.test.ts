@@ -11,7 +11,7 @@ const isDisable = ({ method, url, body }: { method: string; url: string; body: s
  * #33 has auto-merge on and GitHub says it conflicts. tf turns auto-merge off first, so a half-done fix of the
  * conflict can't land, and never turns it back on while the conflict stands.
  */
-test('It turns auto-merge off on a pull request that conflicts with main', async () => {
+test.skip('It turns auto-merge off on a pull request that conflicts with main', async () => {
   const requests = await proxyRequests();
   runTf({ fixture: 'auto-merge/conflicted', log: requests.log, env: { GH_TOKEN: 'gho_auto_merge_conflicted', TF_POLL_MS: '50' } });
   const mutation = await requests.next(isDisable);

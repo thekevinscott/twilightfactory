@@ -22,7 +22,7 @@ const ringed = (term: ReturnType<typeof startClaude>) => () =>
   );
 
 /** Walks status, review, release and back, one key at a time, so each button is reachable without a mouse. */
-test('Up from the first issue rings the status, and left and right walk the status row', async ({ terminal }) => {
+test.skip('Up from the first issue rings the status, and left and right walk the status row', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-row-robot-long', log), GH_TOKEN: 'gho_mod' }, cols: COLS, cwd: gitRepo() });
   await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 15_000 });

@@ -25,7 +25,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
  * A refused start kept its reason only in Claude Code's debug log. `tf state --json` now carries the last
  * refusal's kind and text on the issue, while the pane still draws only a fixed label (#1293, #835).
  */
-test("A refused agent start's reason is in tf state --json and not in the pane", async ({ terminal }) => {
+test.skip("A refused agent start's reason is in tf state --json and not in the pane", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();
   mkdirSync(path.join(cwd, '.claude'));

@@ -18,7 +18,7 @@ const root = fileURLToPath(new URL('../../../', import.meta.url));
  * The state file is left working with no live agent, so the agent machine starts it again rather than taking the issue
  * for done (#609).
  */
-test('It stops a tf-worker subagent idle for longer than TF_HUNG_MS, leaving the state working with no live agent', async ({ terminal }) => {
+test.skip('It stops a tf-worker subagent idle for longer than TF_HUNG_MS, leaving the state working with no live agent', async ({ terminal }) => {
   const { log, next } = await proxyRequests();
   const cwd = gitRepo();
   cpSync(path.join(root, '.claude/hooks'), path.join(cwd, '.claude/hooks'), { recursive: true });

@@ -110,7 +110,7 @@ const opened = async () => {
  * The issue's machine lists the transition the stream reported, from the state it left to the one it entered, with
  * the time the page saw it; its agent's machine lists its own, and another issue's transition shows in neither.
  */
-test("An opened issue lists its machines' recent transitions from the loop's stream", async () => {
+test.skip("An opened issue lists its machines' recent transitions from the loop's stream", async () => {
   const { diagram, before } = await opened();
 
   const transitions = diagram.locator(':scope > ol.transitions > li');

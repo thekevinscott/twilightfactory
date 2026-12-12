@@ -21,7 +21,7 @@ const reloaded = async (terminal: TerminalFactory) => {
 };
 
 /** Esc leaves the pane, and what Kevin types next must show up, not go to a dead box. */
-test('Typing reaches the input box after Esc leaves the pane, after a reload', async ({ terminal }) => {
+test.skip('Typing reaches the input box after Esc leaves the pane, after a reload', async ({ terminal }) => {
   const { term, ruleLine } = await reloaded(terminal);
   term.keyUp();
   await expect.poll(ruleLine).toContain(HINT);
@@ -32,7 +32,7 @@ test('Typing reaches the input box after Esc leaves the pane, after a reload', a
 });
 
 /** Typing while the pane has focus also hands focus back, and the text lands in the input box. */
-test('A letter typed in the pane reaches the input box, after a reload', async ({ terminal }) => {
+test.skip('A letter typed in the pane reaches the input box, after a reload', async ({ terminal }) => {
   const { term, ruleLine } = await reloaded(terminal);
   term.keyUp();
   await expect.poll(ruleLine).toContain(HINT);

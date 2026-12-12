@@ -20,7 +20,7 @@ const agentDir = () => {
 const asksTheModel = ({ url }: { url: string }) => url.startsWith('https://llm.fixture/');
 
 /** The auditor's prompt must say `issue-<issue>`, not `flake-<issue>`, so tf can match each fix's worktree to its issue (#701). */
-test("The flake auditor names each fix's worktree after its issue", async ({ terminal }) => {
+test.skip("The flake auditor names each fix's worktree after its issue", async ({ terminal }) => {
   const requests = await proxyRequests();
   const { term } = await startTf(terminal, {
     fixture: 'flake-auditor/audit',

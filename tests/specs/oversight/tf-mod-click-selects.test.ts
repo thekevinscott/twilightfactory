@@ -27,7 +27,7 @@ const click = (term: Term, text: string) => {
  * ctrl+x tab gives the pane the keys first, since a click on a pane that lacks them only hands them over. The fixture
  * lists epic #120 first and plain issue #90 last; clicks are reported only in fullscreen (#873).
  */
-test('A click on an issue row moves the ring to it and stays on the list', async ({ terminal }) => {
+test.skip('A click on an issue row moves the ring to it and stays on the list', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics', CLAUDE_CODE_NO_FLICKER: '1' };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });

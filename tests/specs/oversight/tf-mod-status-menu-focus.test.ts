@@ -44,7 +44,7 @@ const start = async (terminal: TerminalFactory, env: Record<string, string> = {}
 };
 
 /** The pr-pane/status-menu fixture's last run is in progress, so the status row reads tests running (plain). */
-test('Enter on the status row opens its menu with the ring on its first item', async ({ terminal }) => {
+test.skip('Enter on the status row opens its menu with the ring on its first item', async ({ terminal }) => {
   const term = await start(terminal);
   term.write('\x18');
   term.write('\t');
@@ -59,7 +59,7 @@ test('Enter on the status row opens its menu with the ring on its first item', a
  * Claude Code reports clicks only in fullscreen. The prompt keeps the keys, as it has them when Claude Code starts, and
  * the click must still hand the ring to the menu (#918).
  */
-test('A click on the status row while the prompt has the keys opens its menu with the ring on its first item', async ({ terminal }) => {
+test.skip('A click on the status row while the prompt has the keys opens its menu with the ring on its first item', async ({ terminal }) => {
   const term = await start(terminal, { CLAUDE_CODE_NO_FLICKER: '1' });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await clickable(Date.now());

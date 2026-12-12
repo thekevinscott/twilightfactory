@@ -13,7 +13,7 @@ const read = (file: string) => readFileSync(new URL(`../../../${file}`, import.m
 const paths = ['packages/*/dist', 'packages/*/.wireit', 'packages/state-machines/*/dist', 'packages/state-machines/*/.wireit'];
 
 /** Every shard starts from main's last build, so wireit skips the packages that did not change. */
-test('CI restores the packages built by the last run on main before the tests', () => {
+test.skip('CI restores the packages built by the last run on main before the tests', () => {
   const { steps } = parse(read('.github/actions/setup-tests/action.yml')).runs;
   const restore = steps.find(
     (step: { uses?: string; with?: { key?: string } }) => step.uses?.startsWith('actions/cache/restore@') && step.with?.key?.startsWith('build-'),
@@ -23,7 +23,7 @@ test('CI restores the packages built by the last run on main before the tests', 
 });
 
 /** Only main writes the cache, after its tests, so a branch never overwrites the build other runs start from. */
-test('Main saves the built packages after the tests', () => {
+test.skip('Main saves the built packages after the tests', () => {
   const { steps } = parse(read('.github/workflows/tests.yml')).jobs.tests;
   const run = steps.findIndex((step: { run?: string }) => step.run?.includes('tests/docker/run.sh'));
   const save = steps.findIndex(

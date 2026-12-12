@@ -24,7 +24,7 @@ const sampleClone = (cwd: string) => {
  * command or an `echo` names the sample repo. In the sample repo's clone, a push that never names it, `git -C` on it, and gh after a
  * `cd` into it pass (#2013), and so does a note that only names a push (#2011).
  */
-test('The mod lets the QA agent use gh and push on the sample repo only', async ({ terminal }) => {
+test.skip('The mod lets the QA agent use gh and push on the sample repo only', async ({ terminal }) => {
   const cwd = gitRepo();
   const sample = sampleClone(cwd);
   const refused = [

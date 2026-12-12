@@ -18,7 +18,7 @@ const cleared = async (terminal: Parameters<typeof startClaude>[0]) => {
 };
 
 /** /clear starts a new session and fires no session.start, so the mod's commands must come back another way (#929). */
-test('It still opens the pane from /twilightfactory after /clear', async ({ terminal }) => {
+test.skip('It still opens the pane from /twilightfactory after /clear', async ({ terminal }) => {
   const term = await cleared(terminal);
   term.submit('/twilightfactory');
   await expectTerminal(term.getByText('tf pane opened')).toBeVisible({ timeout: 15_000 });

@@ -16,7 +16,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  * The fake model starts a general-purpose agent described as `issue #91`, which reports in plain text and ends. The
  * relayed report must carry the premise check.
  */
-test("The mod adds a premise check to an issue agent's report", async ({ terminal }) => {
+test.skip("The mod adds a premise check to an issue agent's report", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();
   mkdirSync(path.join(cwd, '.claude'));

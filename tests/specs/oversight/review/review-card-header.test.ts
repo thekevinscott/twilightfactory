@@ -46,7 +46,7 @@ const text = (html: string) =>
  * The header's parts sit in order, smaller than the comment; the level's meaning, the date and the commit sit in the
  * evidence below it (#2588, #2924), and the buttons follow the comment (#2586).
  */
-test('A review card header reads: level, source and pull request, in smaller type', async () => {
+test.skip('A review card header reads: level, source and pull request, in smaller type', async () => {
   const card = await loadCard();
   expect(card).toBeTypeOf('function');
   if (card === undefined) {

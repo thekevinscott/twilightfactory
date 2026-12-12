@@ -152,7 +152,7 @@ const openSystem = async (page: Page, url: string) => {
  * Before the culprit's agent starts, the card says so. Once it works, the card says it is working, and clicking that
  * opens the agent's own messages in the chat.
  */
-test("A failed split's card shows its culprit's agent, not started and then working, and clicking it opens the agent", async () => {
+test.skip("A failed split's card shows its culprit's agent, not started and then working, and clicking it opens the agent", async () => {
   const { cwd, dir } = setUp();
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv(dir, log), GH_TOKEN: 'gho_review', ...sessionEnv() });

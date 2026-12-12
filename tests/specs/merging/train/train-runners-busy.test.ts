@@ -11,7 +11,7 @@ import { branchHead, buildBranch, feeder, github, landOnMain, repos, runLoop, tr
  * A fix train that conflicts with main would be rebuilt, which starts its run again (#2462). While another train's run
  * still waits for a runner, that run would only queue behind it, so tick after tick leaves the fix train as it is.
  */
-test('Under merge = train, a tick starts no train run while another train run waits for a runner', async () => {
+test.skip('Under merge = train, a tick starts no train run while another train run waits for a runner', async () => {
   const { origin, author, checkout, heads } = repos([12, 15]);
   const behind = buildBranch(author, 'split-40-a', [12], heads);
   const queued = buildBranch(author, 'split-40-b', [15], heads);

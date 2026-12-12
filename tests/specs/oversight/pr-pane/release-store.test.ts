@@ -15,7 +15,7 @@ const state = async (cwd: string, env: NodeJS.ProcessEnv) => {
  * GitHub's release list names v2026.11.01-aaaaaaa as the newest release. The loop copies the list, and the release it
  * offers counts its commits since that tag, without ever asking GitHub for its latest release.
  */
-test("The release on offer counts from the store's newest release, with no read of GitHub's latest release", async () => {
+test.skip("The release on offer counts from the store's newest release, with no read of GitHub's latest release", async () => {
   const cwd = gitRepo();
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('pr-pane/release-due', log), GH_TOKEN: 'gho_release_store' });

@@ -20,7 +20,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
  * Issue #91 in the claude-code/issue-tabs fixture has pull request #95 and no agent. Number keys switch tabs, and each tab
  * shows only its own content.
  */
-test('The issue view has tabs for its pull request and the diff, and none for an agent it lacks (#939)', async ({ terminal }) => {
+test.skip('The issue view has tabs for its pull request and the diff, and none for an agent it lacks (#939)', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-tabs', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });

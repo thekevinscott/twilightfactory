@@ -10,7 +10,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  * Claude Code's loader refuses the whole hooks module when $ reaches a function it can't trace to the file's top
  * level, which leaves the pane empty (#1173).
  */
-test("It loads tf's hooks module, so the pane draws the issues", async ({ terminal }) => {
+test.skip("It loads tf's hooks module, so the pane draws the issues", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });

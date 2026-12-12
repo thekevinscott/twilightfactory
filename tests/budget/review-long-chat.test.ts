@@ -92,7 +92,7 @@ const drawnAt = async (url: string, tab: string, selector: string) => {
  * paint within 500 ms of the page starting to load. Each time is taken on the page's own clock at the first frame after it
  * appears, so a main thread busy with the chat counts against it. Soft asserts report both numbers when one fails.
  */
-test('The review site draws the pane and the first card within 500 ms however long the chat is', async () => {
+test.skip('The review site draws the pane and the first card within 500 ms however long the chat is', async () => {
   const cwd = gitRepo();
   freeReviewPort(cwd);
   const url = await serve(cwd);

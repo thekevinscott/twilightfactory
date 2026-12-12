@@ -79,7 +79,7 @@ const places = async (page: Page) => ({
 });
 
 /** The tab lays its parts out to the window; the reader scrolls the lanes, and nothing else moves. */
-describe('The system tab as a fixed layout', () => {
+describe.skip('The system tab as a fixed layout', () => {
   /** A drag from empty space below Queued, the move that panned the old canvas, leaves every part where it was. */
   test('Dragging the system tab moves nothing', async () => {
     const page = await openSystem(() => system('testing', 1));

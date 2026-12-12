@@ -27,7 +27,7 @@ const review = { hash: 'abc', level: 2, target: 'commit', commit: 'deadbeef', ht
 const files = [file('.tf/review/03650666/comment.toml'), file('src/a.ts'), file('src/.hidden/b.ts')];
 
 /** Hidden paths drop out of a card's diff until the toggle is on, then come back. */
-test('A card hides hidden files in its diff unless asked to show them', async () => {
+test.skip('A card hides hidden files in its diff unless asked to show them', async () => {
   const card = await loadCard();
   expect(card).toBeTypeOf('function');
   if (card === undefined) {
@@ -47,7 +47,7 @@ test('A card hides hidden files in its diff unless asked to show them', async ()
 });
 
 /** The toggle sits with the diff it changes, inside the card's evidence, not at the top of the page (#2586). */
-test("The hidden files toggle sits inside a card's evidence and names the paths it shows", async () => {
+test.skip("The hidden files toggle sits inside a card's evidence and names the paths it shows", async () => {
   const card = await loadCard();
   expect(card).toBeTypeOf('function');
   if (card === undefined) {

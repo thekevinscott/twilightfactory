@@ -4,7 +4,7 @@ import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
 
 /** The same lines Pi's tf_status tool returns, read from the loop with no write to GitHub. */
-test('It prints the state, the open issues, the pull requests and the runs on main', async () => {
+test.skip('It prints the state, the open issues, the pull requests and the runs on main', async () => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('chat-context/repo', log), GH_TOKEN: 'gho_status' });

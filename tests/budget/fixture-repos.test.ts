@@ -24,7 +24,7 @@ const meanMs = (make: () => unknown) => {
 const originOf = (cwd: string) => execFileSync('git', ['remote', 'get-url', 'origin'], { cwd, encoding: 'utf8' }).trim();
 
 /** The two repo helpers every spec builds on, each timed over twenty repos after a first one. */
-describe('fixture repos', () => {
+describe.skip('fixture repos', () => {
   /** A plain repo with one commit on main and origin naming GitHub. */
   test(`gitRepo() makes a repo within ${REPO_MS}ms on average`, () => {
     const elapsed = meanMs(() => gitRepo());

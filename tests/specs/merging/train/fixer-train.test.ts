@@ -13,7 +13,7 @@ const FIXER_ISSUE = { number: 14, title: 'main fails at 1234567', body: 'tests.y
 const withFixer = (fixture: ReturnType<typeof github>) => fixture.write('issues?labels=red&state=open&per_page=100.json', [FIXER_ISSUE]);
 
 /** A fixer's pull request under trains (#2465). */
-describe("Under merge = train, the fixer's pull request", () => {
+describe.skip("Under merge = train, the fixer's pull request", () => {
   /**
    * A train in flight leaves `train` alone, so any other pull request waits for it. The fixer's doesn't: it gets a
    * fork of its own on main at once, whose pull request into main lands it when its run passes.

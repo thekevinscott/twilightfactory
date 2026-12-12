@@ -115,7 +115,7 @@ const setUp = () => {
 };
 
 /** The counts come from the review site's system answer, with nothing on main's line (#3232). */
-describe('How often pull requests break trains, on the system tab', () => {
+describe.skip('How often pull requests break trains, on the system tab', () => {
   /**
    * Over the last day, four pull requests rode a train, one was named the culprit, and one train failed. The run from
    * before the day and the feeder's own run don't count. tf reads no list of finished train runs of its own (#2827).

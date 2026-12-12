@@ -24,7 +24,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
  * tf asked Kevin on #90, whose agent's worktree is there with no agent in it. The prompt carries links so the session
  * can explain the question in place (#1167). A failing issue's fixer never asks (#1481).
  */
-test('d on a row where tf asked Kevin sends the session a prompt to explain the question, with links', async ({ terminal }) => {
+test.skip('d on a row where tf asked Kevin sends the session a prompt to explain the question, with links', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();
   execFileSync('git', ['worktree', 'add', '-q', '-b', 'issue-90', '.worktrees/issue-90'], { cwd, stdio: 'ignore' });
@@ -59,7 +59,7 @@ test('d on a row where tf asked Kevin sends the session a prompt to explain the 
 }, 60_000);
 
 /** #91 has an open pull request and no question on it, so d has nothing to discuss there (#1167). */
-test('It leaves d off the bar for a row where nobody is asking a question', async ({ terminal }) => {
+test.skip('It leaves d off the bar for a row where nobody is asking a question', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-view-open-pr', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });

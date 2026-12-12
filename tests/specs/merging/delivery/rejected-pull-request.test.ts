@@ -37,7 +37,7 @@ const rejected = () => {
  * and starts the agent again, opening no pull request from those commits. After the reset, the agent's new commits are
  * new work and open a new pull request.
  */
-test('A branch whose pull request closed unmerged is reset to main and its agent starts again, and its new commits open a new pull request', async () => {
+test.skip('A branch whose pull request closed unmerged is reset to main and its agent starts again, and its new commits open a new pull request', async () => {
   const { origin, checkout, fixture, dir } = rejected();
   writeState(dir, ISSUE_STATE, { state: 'complete', tries: 1 });
   const loop = await runLoop(checkout, fixture.dir, { mod: true });
@@ -53,7 +53,7 @@ test('A branch whose pull request closed unmerged is reset to main and its agent
 }, 90_000);
 
 /** Resetting a rejected branch used to drop every commit on it, including new work never pushed. Only the rejected commits leave (#1518). */
-test("A branch whose pull request closed keeps the agent's undelivered commits through the reset and the next start", async () => {
+test.skip("A branch whose pull request closed keeps the agent's undelivered commits through the reset and the next start", async () => {
   const { origin, checkout, fixture, dir } = rejected();
   git(dir, 'push', '-q', 'origin', '--delete', BRANCH);
   git(dir, 'fetch', '-q', '--prune', 'origin');

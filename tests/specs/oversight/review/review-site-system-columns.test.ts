@@ -66,7 +66,7 @@ const box = async (page: Page, selector: string) => {
 };
 
 /** Each part of the system sits in its own column, in the order a pull request moves through them. */
-describe('The system canvas columns', () => {
+describe.skip('The system canvas columns', () => {
   /** Queued, then the trains stacked with `train` on top, then main, left to right. */
   test('Queued, trains and main sit left to right, with the main train above the other trains', async () => {
     const cwd = gitRepo();

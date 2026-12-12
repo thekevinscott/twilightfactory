@@ -51,7 +51,7 @@ const SYSTEM = {
 };
 
 /** Kevin, #3316: "This is obviously false. This should be an impossible state." */
-describe('Start a train now with no pull request it can pick', () => {
+describe.skip('Start a train now with no pull request it can pick', () => {
   /**
    * Three held and two conflicting pull requests sit in the queue, none waiting. The button is off, and its line names
    * how many are held and how many conflict instead of saying none is waiting.

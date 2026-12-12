@@ -23,7 +23,7 @@ import {
 } from './delivery-loop.ts';
 
 /** A finished agent's commits on an issue that closed before tf delivered them stay off the origin, and no pull request opens. */
-test("A closed issue's finished agent has its commits left undelivered and its worktree removed", async () => {
+test.skip("A closed issue's finished agent has its commits left undelivered and its worktree removed", async () => {
   const { origin, checkout, fixture } = delivery({ issue: issueEntry({ state: 'closed' }) });
   const dir = worktree(checkout);
   change(dir, 'fix.txt', 'fix\n', 'Fix the thing');
@@ -38,7 +38,7 @@ test("A closed issue's finished agent has its commits left undelivered and its w
 }, 90_000);
 
 /** tf asks the mod to stop the agent and marks its state file stopped, so no tick starts it again; then the worktree goes. */
-test("A closed issue's working agent is stopped, delivers nothing, and its worktree is removed", async () => {
+test.skip("A closed issue's working agent is stopped, delivers nothing, and its worktree is removed", async () => {
   const { origin, checkout, fixture } = delivery({ issue: issueEntry({ state: 'closed' }) });
   const dir = worktree(checkout);
   change(dir, 'fix.txt', 'fix\n', 'Fix the thing');

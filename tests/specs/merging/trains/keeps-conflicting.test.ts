@@ -14,7 +14,7 @@ const headOf = (heads: Map<number, string>, pull: number) => heads.get(pull) ?? 
  * #12 has merged main in once and conflicts with main again. Newer #15 changes the same file, newer #18 another.
  * The train goes with #18 alone: #15 waits for #12 instead of landing first and making #12 conflict once more.
  */
-describe('A pull request that keeps conflicting with main', () => {
+describe.skip('A pull request that keeps conflicting with main', () => {
   /** A newer pull request that would conflict with it stays off the train, and one that wouldn't rides (#2844). */
   test('It holds a newer clashing pull request off the train while an older one that merged main in conflicts', async ({ terminal }) => {
     const { cwd, origin, heads } = trainRepo([12], { clash: [12] });

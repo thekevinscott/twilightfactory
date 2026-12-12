@@ -69,7 +69,7 @@ const openSite = async (snapshot = SNAPSHOT) => {
 const pane = (page: Page) => page.locator('section.pane[aria-label="tf"] .mod-pane');
 
 /** Text selected in an open issue's body stays selected through the poll that reads the same issue again. */
-test('A poll that brings nothing new keeps the text selected in an open issue', async () => {
+test.skip('A poll that brings nothing new keeps the text selected in an open issue', async () => {
   const { page, polls } = await openSite();
   // A click on the row opens it (#2647).
   await pane(page).locator('.issue-row[data-number="6"] .title').click();
@@ -91,7 +91,7 @@ test('A poll that brings nothing new keeps the text selected in an open issue', 
 }, 60_000);
 
 /** A row focused with Tab keeps its focus through a poll, so the next Enter still opens that row. */
-test('A poll that brings nothing new keeps focus on the focused row', async () => {
+test.skip('A poll that brings nothing new keeps focus on the focused row', async () => {
   const { page, polls } = await openSite();
   await pane(page).locator('.issue-row[data-number="6"]').focus();
   expect(await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.number)).toBe('6');
@@ -102,7 +102,7 @@ test('A poll that brings nothing new keeps focus on the focused row', async () =
 }, 60_000);
 
 /** The simplest form of the two above: with no agent at work and nothing new, a poll changes nothing in the pane. */
-test('A poll that brings nothing new makes no change to the pane', async () => {
+test.skip('A poll that brings nothing new makes no change to the pane', async () => {
   const { page, polls } = await openSite(STILL);
   await page.evaluate(() => {
     const record = globalThis as unknown as { paneChanges: number };

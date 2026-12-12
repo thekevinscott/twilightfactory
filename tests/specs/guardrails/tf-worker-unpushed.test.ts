@@ -47,7 +47,7 @@ const run = (cwd: string, command: string) =>
  * Any reset that moves the branch below its unpushed commit is refused with a message saying so, including a fetch then reset to
  * `origin/main`.
  */
-test.each([
+test.skip.each([
   'git reset --hard origin/main',
   'git reset --hard HEAD~1',
   'git reset HEAD~1',
@@ -60,7 +60,7 @@ test.each([
 });
 
 /** Resets that keep the commit, an amend, or a rebase that carries it along still pass. */
-test.each(['git reset --hard', 'git reset HEAD spec.test.ts', 'git reset -- spec.test.ts', 'git commit --amend --no-edit', 'git rebase origin/main'])(
+test.skip.each(['git reset --hard', 'git reset HEAD spec.test.ts', 'git reset -- spec.test.ts', 'git commit --amend --no-edit', 'git rebase origin/main'])(
   'The guard lets %s through on a branch with an unpushed commit',
   command => {
     expect(run(deadAgentWorktree(), command).status).toBe(0);

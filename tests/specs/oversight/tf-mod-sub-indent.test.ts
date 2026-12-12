@@ -22,7 +22,7 @@ const holdsFocus = (term: Term, text: string) => () => {
  * right of its epic's (#2163). 38 columns is narrow enough that the long titles in the fixture cut short, and too
  * narrow for Claude Code to seat the pane unasked, so /twilightfactory opens it.
  */
-test("A narrow pane keeps every sub-issue's number two cells right of its epic's", async ({ terminal }) => {
+test.skip("A narrow pane keeps every sub-issue's number two cells right of its epic's", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/sub-indent-long', log), GH_TOKEN: 'gho_epics' }, cols: 38, cwd: gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });

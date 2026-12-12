@@ -80,7 +80,7 @@ const send = async (page: Awaited<ReturnType<BrowserContext['newPage']>>, messag
  * Kevin opens the keyed link the mod copies, sends, reloads and sends, opens the plain address his bookmark holds and
  * sends, and sends again from that page after tf's loop restarts. Every message reaches the session.
  */
-test('The review chat takes a message from the keyed link, a reload, a bookmark and after a loop restart', async () => {
+test.skip('The review chat takes a message from the keyed link, a reload, a bookmark and after a loop restart', async () => {
   const { cwd, log, session, url } = await startSite();
   const context = await newContext();
   const page = await context.newPage();

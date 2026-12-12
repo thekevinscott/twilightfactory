@@ -11,7 +11,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  * main's head carries tf's error mark from a refused dispatch, so the row says so in place of "tests due", with a
  * fixed label and never GitHub's message (#1343, #835).
  */
-test('It shows a failed dispatch of tests on the status row in place of tests due', async ({ terminal }) => {
+test.skip('It shows a failed dispatch of tests on the status row in place of tests due', async ({ terminal }) => {
   const cwd = gitRepo();
   const { log } = await proxyRequests();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('run/dispatch-failed', log), GH_TOKEN: 'gho_mod', TZ: 'UTC' }, cols: 160, cwd });

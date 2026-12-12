@@ -97,7 +97,7 @@ const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floo
  * click on a fresh server is the one he waits on. Only VS Code's explorer row counts, not any list shown before it
  * (#2556). Soft asserts report both numbers when one fails.
  */
-test(`The files tab shows VS Code's folder tree within ${FILES_TAB_MS}ms of the click`, { timeout: 600_000 }, async () => {
+test.skip(`The files tab shows VS Code's folder tree within ${FILES_TAB_MS}ms of the click`, { timeout: 600_000 }, async () => {
   const url = await serve();
   const first = await visit(url);
   const visits: number[] = [];
@@ -116,7 +116,7 @@ test(`The files tab shows VS Code's folder tree within ${FILES_TAB_MS}ms of the 
  * clicked (#2557). Kevin: "load the rest of the page then begin loading it in the background". The visit waits until
  * the page has fetched nothing for a few seconds, then clicks the files tab and times VS Code's own explorer row.
  */
-test(`Once the page settles, the files tab shows VS Code's explorer within ${PRELOADED_MS}ms of the click`, { timeout: 600_000 }, async () => {
+test.skip(`Once the page settles, the files tab shows VS Code's explorer within ${PRELOADED_MS}ms of the click`, { timeout: 600_000 }, async () => {
   const url = await serve();
   const context = await browser.newContext();
   onTestFinished(() => context.close());

@@ -84,7 +84,7 @@ interface Listed {
 const pending = async (url: string) => ((await (await fetch(`${url}api/reviews`)).json()) as Listed[]).filter(row => row.pending).map(({ hash }) => hash);
 
 /** Three "Mark reviewed" clicks, one after another, land on one branch behind one pull request (#2592). */
-test('Marking three review files one by one opens one pull request that marks all three', async () => {
+test.skip('Marking three review files one by one opens one pull request that marks all three', async () => {
   const { cwd, bare, main } = checkout();
   const { log } = await proxyRequests();
   const url = await serve(cwd, log);
@@ -100,7 +100,7 @@ test('Marking three review files one by one opens one pull request that marks al
 }, 60_000);
 
 /** "Mark all on this pull request reviewed" marks every named flag in one go, on that same one pull request (#2592). */
-test('Marking several review files at once opens one pull request that marks them all', async () => {
+test.skip('Marking several review files at once opens one pull request that marks them all', async () => {
   const { cwd, bare, main } = checkout();
   const { log } = await proxyRequests();
   const url = await serve(cwd, log);

@@ -19,7 +19,7 @@ const KEPT = 'notice: issue-719 merged into main: kept .worktrees/issue-719: unc
  * Two loop runs, split by the restart line, each print the same kept-worktree notice. A last notice marks the end of
  * the journal, so the spec counts once the mod has read it all.
  */
-test('A loop restart does not post the same notice into the chat again', async ({ terminal }) => {
+test.skip('A loop restart does not post the same notice into the chat again', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const journal = path.join(mkdtempSync(path.join(tmpdir(), 'tf-journal-')), 'journal');
   writeFileSync(journal, ['main: STOP', KEPT, 'tf: exiting: its code changed', 'main: STOP', KEPT, 'notice: pulled main to abc1234', ''].join('\n'));

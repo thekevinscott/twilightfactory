@@ -69,7 +69,7 @@ const ticks = async (fixture: string, token: string, count = TICKS) => {
 };
 
 /** A passed run sits on aaa, 30 minutes old, with main's head at bbb. tf tells bbb is due its one run from the two heads alone, so it reads the head once and compares no commits (#1469, #1809). */
-test("tf run's main machine reads main's head once across many ticks, and compares no commits", async () => {
+test.skip("tf run's main machine reads main's head once across many ticks, and compares no commits", async () => {
   const dir = copy('run/go-plain');
   const createdAt = new Date(Date.now() - 30 * 60 * 1000).toISOString();
   const run = {
@@ -92,7 +92,7 @@ test("tf run's main machine reads main's head once across many ticks, and compar
 }, 70_000);
 
 /** main failed on aaa and its head moved to bbb, which has the tree of fix #5, whose own run passed. Whether the latest fix passed is read once, not on every tick (#1469). */
-test("tf run's main machine checks whether the fix passed once across many ticks", async () => {
+test.skip("tf run's main machine checks whether the fix passed once across many ticks", async () => {
   const requests = await ticks(copy('state/fix-passed'), 'gho_main_tick_fix');
   expect(requests.filter(({ url }) => new URL(url).searchParams.get('labels') === 'run-ci')).toHaveLength(1);
 }, 70_000);

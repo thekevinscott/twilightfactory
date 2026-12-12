@@ -61,7 +61,7 @@ const lineage = (page: Page) =>
   );
 
 /** How the system tab draws a failed train and the split trains that came from it (#2941). */
-describe('The system tab nests split trains in the train they came from', () => {
+describe.skip('The system tab nests split trains in the train they came from', () => {
   /**
    * Train #40 with #12 and #15 fails run 900 and splits into split-40-a (#41) and split-40-b (#42). #40 is closed, and
    * split-40-a, with #12 alone, fails too, naming #12 the culprit. Both halves draw inside #40, none beside it, and

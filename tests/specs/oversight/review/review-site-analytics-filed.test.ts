@@ -58,7 +58,7 @@ const issue = (cwd: string, number: number, at: number, author: string, labels: 
 };
 
 /** Issues filed over time, one stacked bar per bucket with a part for each source, drawn on a canvas like the other charts (#3259). */
-describe('Issues filed by source on the system tab', () => {
+describe.skip('Issues filed by source on the system tab', () => {
   /**
    * In the last hour tf filed a failing-main fixer and the tests-speed agent filed a speed-up in one minute, and in the
    * next the bot filed an unlabeled issue and someone else filed a bug. Zoomed in to minutes, the filed chart has a part

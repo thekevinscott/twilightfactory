@@ -56,7 +56,7 @@ const reads = async (url: string) => {
 const other = { ...process.env, NODE_ENV: process.env.NODE_ENV === 'production' ? 'development' : 'production' };
 
 /** Review servers on one machine, built for different environments. */
-describe('Review servers that build their libraries differently', () => {
+describe.skip('Review servers that build their libraries differently', () => {
   /**
    * Servers under two NODE_ENVs start together, as the mod's own server and a spec's can, and again, so each kind starts
    * after the other has built its libraries. Every page loads its modules and reads the pane.

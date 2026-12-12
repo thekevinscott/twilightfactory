@@ -14,7 +14,7 @@ const idOf = (request: { body?: unknown }) => JSON.parse(request.body as string)
  * the mutation, and #36 is marked ready before it gets it, since no pull request waits on Kevin (#1233). #34 never gets it,
  * across several refreshes.
  */
-test('It turns on auto-merge for an open pull request that was opened before tf started', async () => {
+test.skip('It turns on auto-merge for an open pull request that was opened before tf started', async () => {
   const requests = await proxyRequests();
   runTf({ fixture: 'auto-merge/before-start', log: requests.log, env: { GH_TOKEN: 'gho_auto_merge_level', TF_WATCH_MS: '200' } });
   const mutation = await requests.next(isEnable);

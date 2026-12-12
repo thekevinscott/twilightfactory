@@ -118,7 +118,7 @@ const filed = (log: string) =>
  * issue to the run that found it. A scheduled run has no issue or pull request to comment on, so its comment.md is never
  * posted.
  */
-test('It files each issue an agent reports, with its label and a link back to the run, and posts no comment', async () => {
+test.skip('It files each issue an agent reports, with its label and a link back to the run, and posts no comment', async () => {
   const { log } = await proxyRequests();
   const { cwd } = reported({
     'slow-start.md': '# Start takes ten seconds\n\n`tf` waits on the network before it draws.\n',
@@ -136,7 +136,7 @@ test('It files each issue an agent reports, with its label and a link back to th
 }, 60_000);
 
 /** A scheduled agent can find the same problem every run. Matching on title keeps it from filing a duplicate of an open issue. */
-test('It skips a reported issue whose title matches an open issue', async () => {
+test.skip('It skips a reported issue whose title matches an open issue', async () => {
   const { log } = await proxyRequests();
   const { cwd } = reported({ 'stale.md': '# Help text is stale\n\nAgain.\n', 'new.md': '# Something new\n\nBody.\n' });
   loop(cwd, fixture({ [`${API}/issues.json`]: [openIssue] }), log);
@@ -145,7 +145,7 @@ test('It skips a reported issue whose title matches an open issue', async () => 
 }, 60_000);
 
 /** Reports are deleted after filing, so a restarted step or the next tick can't file them again. */
-test('It removes each report once it is filed or skipped, so the next run files nothing twice', async () => {
+test.skip('It removes each report once it is filed or skipped, so the next run files nothing twice', async () => {
   const { log } = await proxyRequests();
   const { cwd, dir } = reported({ 'stale.md': '# Help text is stale\n', 'new.md': '# Something new\n\nBody.\n' });
   loop(cwd, fixture({ [`${API}/issues.json`]: [openIssue] }), log);

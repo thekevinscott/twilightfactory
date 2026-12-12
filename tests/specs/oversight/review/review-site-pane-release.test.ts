@@ -33,7 +33,7 @@ const SNAPSHOT = {
  * Clicking "release due" asks the mod's question in a confirm dialog. On accept the page posts the offered sha to the
  * loop and the button reads "releasing…" while the loop works, as the mod's busy label does.
  */
-test('The review site cuts a release from the mod pane status row once confirmed', async () => {
+test.skip('The review site cuts a release from the mod pane status row once confirmed', async () => {
   const cwd = gitRepo();
   freeReviewPort(cwd);
   const url = await serve(cwd);

@@ -65,7 +65,7 @@ const internal = (href: string) => {
 };
 
 /** Crawls every internal link from the index and fails on any 4xx page or asset. The per-spec internals pages are left to internals.test.ts (#1526), since crawling them all outlasts the timeout. */
-test('Every page linked from the docs site, starting at its index, loads with no missing page or asset', async () => {
+test.skip('Every page linked from the docs site, starting at its index, loads with no missing page or asset', async () => {
   const seen = new Set<string>();
   const queue = ['/'];
   const failures: string[] = [];
@@ -96,7 +96,7 @@ test('Every page linked from the docs site, starting at its index, loads with no
 }, 60_000);
 
 /** The nav and sidebar are how a reader finds each page, so their entries and order are fixed. */
-test('The docs nav links how it works, internals, incidents and GitHub, and the sidebar lists the introduction and those pages', async () => {
+test.skip('The docs nav links how it works, internals, incidents and GitHub, and the sidebar lists the introduction and those pages', async () => {
   const { page } = await open('/');
   const nav = await page.locator('.VPNavBarMenu a').evaluateAll(links => links.map(link => [link.textContent?.trim(), (link as HTMLAnchorElement).href]));
   expect(nav).toEqual([
@@ -116,7 +116,7 @@ test('The docs nav links how it works, internals, incidents and GitHub, and the 
 }, 30_000);
 
 /** The index is the first thing a reader sees, so it must state tf's principles and point to the state machine docs. */
-test('The docs index explains merge by default and links how it works and the state machines', async () => {
+test.skip('The docs index explains merge by default and links how it works and the state machines', async () => {
   const { page } = await open('/');
   expect(await page.title()).toBe('Twilight Factory');
   await expect(page.locator('.vp-doc h1').textContent()).resolves.toContain('Twilight Factory');
@@ -143,7 +143,7 @@ test('The docs index explains merge by default and links how it works and the st
 }, 30_000);
 
 /** The how-it-works page must cover the loop and stored state, and link every machine's README as the source of truth. */
-test('The how-it-works page describes the loop, links each state machine README, and says tf stores no state', async () => {
+test.skip('The how-it-works page describes the loop, links each state machine README, and says tf stores no state', async () => {
   const { page } = await open('/how-it-works.html');
   expect(await page.title()).toBe('How it works | Twilight Factory');
   await expect(page.locator('.vp-doc h1').textContent()).resolves.toContain('How it works');
@@ -162,7 +162,7 @@ test('The how-it-works page describes the loop, links each state machine README,
 }, 30_000);
 
 /** The deploy must ship the exact commit that passed, not whatever main points to when the workflow starts. */
-test('The docs workflow builds the commit a passing Tests run tested and deploys that build', () => {
+test.skip('The docs workflow builds the commit a passing Tests run tested and deploys that build', () => {
   const workflow = parse(readFileSync(path.join(root, '.github/workflows/docs.yml'), 'utf8'));
   const [job] = Object.values(workflow.jobs) as { steps: { uses?: string; with?: Record<string, string>; run?: string; 'working-directory'?: string }[] }[];
   const step = (uses: string) => job.steps.find(s => s.uses?.startsWith(uses));

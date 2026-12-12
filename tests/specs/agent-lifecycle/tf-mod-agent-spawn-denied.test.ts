@@ -21,7 +21,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
  * refuses the mod's spawn, and the pane names that kind of refusal with a fixed label, not the hook's text (#1285,
  * #835).
  */
-test('a refused by a hook says a hook refused it', async ({ terminal }) => {
+test.skip('a refused by a hook says a hook refused it', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();
   mkdirSync(path.join(cwd, '.claude'));

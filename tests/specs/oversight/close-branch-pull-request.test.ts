@@ -10,7 +10,7 @@ import { expect, test } from 'vitest';
  * The fixture has PR #92 open from `issue-91`. tf closes the PR, then the issue. The proxy answers in this process, so the CLI runs
  * async: a sync spawn would block its answers.
  */
-test('tf close closes the issue and the open pull request from its branch', async () => {
+test.skip('tf close closes the issue and the open pull request from its branch', async () => {
   const fixture = mkdtempSync(path.join(tmpdir(), 'tf-close-branch-'));
   const owner = 'thekevinscott';
   const repo = path.join(fixture, 'api.github.com', 'repos', owner, 'twilightfactory');

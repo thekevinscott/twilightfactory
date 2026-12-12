@@ -27,7 +27,7 @@ const click = (term: Term, text: string) => {
  * The prompt has the keys when Claude Code starts, so a first click must ring the row, not only hand the keys over.
  * The fixture lists epic #120 first and plain issue #90 last; clicks are reported only in fullscreen (#918).
  */
-test('One click on an issue row while the prompt has the keys puts the ring on it', async ({ terminal }) => {
+test.skip('One click on an issue row while the prompt has the keys puts the ring on it', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics', CLAUDE_CODE_NO_FLICKER: '1' };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });

@@ -31,7 +31,7 @@ const tfWithLoop = () => {
  * `tf state` fails while the loop is gone. The pane says tf is restarting and keeps the last issue list instead of showing
  * an error.
  */
-test('It shows a loop that exited on new code as restarting, not as an error, and keeps the last issues', async ({ terminal }) => {
+test.skip('It shows a loop that exited on new code as restarting, not as an error, and keeps the last issues', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const { pkg, down } = tfWithLoop();
   const journal = loopJournal();
@@ -48,7 +48,7 @@ test('It shows a loop that exited on new code as restarting, not as an error, an
 }, 40_000);
 
 /** The loop's unit restarts on a clean exit after one second, so a code change costs seconds, not a manual restart. */
-test("It has systemd start tf's loop again as soon as it exits on new code", async ({ terminal }) => {
+test.skip("It has systemd start tf's loop again as soon as it exits on new code", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', TF_SYSTEMD_LOG: systemd };

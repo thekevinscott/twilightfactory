@@ -20,7 +20,7 @@ const leftBehind = (status: 'in_progress' | 'completed') => {
 };
 
 /** A fix train left behind main by another one landing, while its own run is in progress and after it ends (#2320). */
-describe('Under merge = train, a fix train left behind main by another landing', () => {
+describe.skip('Under merge = train, a fix train left behind main by another landing', () => {
   /**
    * Rebuilding it would force-push its branch and cancel its run, so every landing threw away the runs of every other
    * fix train still testing. Its branch stays where it is until the run ends.

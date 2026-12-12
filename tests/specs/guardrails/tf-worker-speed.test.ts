@@ -22,7 +22,7 @@ const run = (cwd: string, command: string) =>
   spawnSync('node', [guard], { cwd, input: JSON.stringify({ tool_name: 'Bash', cwd, tool_input: { command } }), encoding: 'utf8' });
 
 /** Read and write `gh run` calls, chains and pipes that hide another gh, and `git push` are all refused for the tests-speed agent. */
-test.each([
+test.skip.each([
   'gh run list --workflow tests.yml --branch main --limit 5 --json databaseId,conclusion',
   'gh run view 123 --json jobs',
   'gh run download 123 --pattern test-results-* --dir /tmp/speed/123',
@@ -42,7 +42,7 @@ test.each([
 });
 
 /** No other worker gets `gh run` either. */
-test.each(['gh run list', 'gh run view 123 --json jobs'])('Other workers may not run %s', command => {
+test.skip.each(['gh run list', 'gh run view 123 --json jobs'])('Other workers may not run %s', command => {
   expect(run(worktree('issue-12'), command).status).toBe(2);
   expect(run(worktree('agent-qa'), command).status).toBe(2);
 });

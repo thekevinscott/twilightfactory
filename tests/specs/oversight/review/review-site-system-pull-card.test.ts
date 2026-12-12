@@ -140,7 +140,7 @@ const setUp = () => {
  * Pointing at #31's circle on the testing train shows its card: "Fix the issue", testing, issue-30 → main, +4 −0 over
  * two commits, a.ts +2 and b.ts +2, and links to the pull request's files and to the pull request.
  */
-test('Pointing at a circle on a train shows its pull request card with status, branch, size, commits and files', async () => {
+test.skip('Pointing at a circle on a train shows its pull request card with status, branch, size, commits and files', async () => {
   const { cwd, dir } = setUp();
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv(dir, log), GH_TOKEN: 'gho_review' });

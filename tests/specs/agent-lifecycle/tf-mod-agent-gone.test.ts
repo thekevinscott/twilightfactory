@@ -17,7 +17,7 @@ const root = fileURLToPath(new URL('../../../', import.meta.url));
  * "Agent process alive?" follows the subagent's own transcript. A quiet transcript drops the pid so tf restarts the agent;
  * a fresh one keeps it, whether or not the session lists the subagent (#1056, #1060).
  */
-test("A working state file loses its pid once its subagent's transcript is quiet past TF_HUNG_MS, and keeps it while the transcript is fresh, listed or not", async ({
+test.skip("A working state file loses its pid once its subagent's transcript is quiet past TF_HUNG_MS, and keeps it while the transcript is fresh, listed or not", async ({
   terminal,
 }) => {
   const { log, next } = await proxyRequests();

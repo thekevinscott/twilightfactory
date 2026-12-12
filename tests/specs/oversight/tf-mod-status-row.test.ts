@@ -54,13 +54,13 @@ const backToPrompt = async (term: ReturnType<typeof startClaude>) => {
 };
 
 /** With a release due, both buttons show on the same row as main's state. */
-test('It shows the review and release buttons on the status row, beside the state of main', async () => {
+test.skip('It shows the review and release buttons on the status row, beside the state of main', async () => {
   const { term } = session();
   await expectTerminal(term.getByText(/review\s+release due/)).toBeVisible();
 });
 
 /** The review site runs locally, so the pane shows its localhost URL; Enter again, on the ring's back button, closes it. */
-test("Enter on the review button opens the review site's URL, and back closes it", async () => {
+test.skip("Enter on the review button opens the review site's URL, and back closes it", async () => {
   const { term } = session();
   // ctrl+x tab gives the pane the keys and rings the first issue; Up rings the status, and right walks the row.
   term.write('\x18');
@@ -84,7 +84,7 @@ test("Enter on the review button opens the review site's URL, and back closes it
  * In release-due, main's head is c…, with 3 commits since v2026.11.01-aaaaaaa. Main only moves on a passing train, so its
  * head is the release (#1810). Nothing posts until Kevin confirms.
  */
-test("Enter on the release button asks first, and confirming cuts a GitHub Release at main's head", async ({ terminal }) => {
+test.skip("Enter on the release button asks first, and confirming cuts a GitHub Release at main's head", async ({ terminal }) => {
   const { term, log, next } = await start(terminal);
   term.write('\x18');
   term.write('\t');

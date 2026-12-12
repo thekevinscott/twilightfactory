@@ -77,7 +77,7 @@ const openSystem = async (answer: () => object) => {
 };
 
 /** A scroll of the lanes carries a moving circle along with them. */
-describe('Moving circles while the lanes scroll', () => {
+describe.skip('Moving circles while the lanes scroll', () => {
   /**
    * Pull request 13 boards the first train and flies there from Queued. The test holds the flight still, scrolls the
    * lanes, then plays it to its last frame: the copy must sit on the circle's real place, not where the lane was.

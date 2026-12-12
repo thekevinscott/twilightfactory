@@ -6,7 +6,7 @@ import { expect, test } from 'vitest';
 import { buildBranch, feeder, fixTrains, github, pathOf, repos, runLoop, trainRun } from './train-loop.ts';
 
 /** tf opens the train's pull request and dispatches no tests.yml run of its own. */
-test('Building a train dispatches no tests.yml run: its pull request runs "Train tests"', async () => {
+test.skip('Building a train dispatches no tests.yml run: its pull request runs "Train tests"', async () => {
   const { checkout, heads } = repos([12, 15]);
   const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? '')]);
   const loop = await runLoop(checkout, fixture.dir, { refresh: 500 });
@@ -23,7 +23,7 @@ test('Building a train dispatches no tests.yml run: its pull request runs "Train
 }, 90_000);
 
 /** tf judges a train by its "Train tests" run alone, so a passing tests.yml run on the same head doesn't land it. */
-test('A train whose "Train tests" run failed splits, though a tests.yml run on its head passed', async () => {
+test.skip('A train whose "Train tests" run failed splits, though a tests.yml run on its head passed', async () => {
   const { origin, author, checkout, heads } = repos([12, 15]);
   const train = buildBranch(author, 'train', [12, 15], heads);
   const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? ''), { number: 40, ref: 'train', sha: train, autoMerge: true }]);

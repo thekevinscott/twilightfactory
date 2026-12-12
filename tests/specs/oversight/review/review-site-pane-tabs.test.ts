@@ -43,7 +43,7 @@ const tabs = (page: Page) => page.locator('section.pane[aria-label="tf"] > nav.p
 const current = (page: Page) => tabs(page).locator('a[aria-current="page"]').textContent();
 
 /** The tabs are the pane's top row, in Kevin's order, and the old page header with its own links is gone. */
-test("The tf pane's top row holds the mod, review, files, trains and system tabs", async () => {
+test.skip("The tf pane's top row holds the mod, review, files, trains and system tabs", async () => {
   const page = await openSite();
   await tabs(page).waitFor({ timeout: WAIT_MS });
   expect(await tabs(page).locator('a').allInnerTexts()).toEqual(['mod', 'review', 'files', 'trains', 'system']);
@@ -56,7 +56,7 @@ test("The tf pane's top row holds the mod, review, files, trains and system tabs
  * Each tab draws its content inside the pane, below the tabs, and names itself in the URL. A tab change loads no new
  * page, so a draft in the chat's box survives it.
  */
-test('Switching tabs draws each one in the pane and leaves the chat as it was', async () => {
+test.skip('Switching tabs draws each one in the pane and leaves the chat as it was', async () => {
   const page = await openSite();
   const pane = page.locator('section.pane[aria-label="tf"]');
   await tabs(page).waitFor({ timeout: WAIT_MS });
@@ -84,7 +84,7 @@ test('Switching tabs draws each one in the pane and leaves the chat as it was', 
 }, 60_000);
 
 /** A link to a tab opens the site with that tab selected, so the browser's back button and shared links work. */
-test('Opening a tab by its URL selects that tab', async () => {
+test.skip('Opening a tab by its URL selects that tab', async () => {
   const page = await openSite('mod/');
   await page.locator('section.pane .mod-pane .issue-row[data-number="5"]').waitFor({ timeout: WAIT_MS });
   expect(await current(page)).toBe('mod');

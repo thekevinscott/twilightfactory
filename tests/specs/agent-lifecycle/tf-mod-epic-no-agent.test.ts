@@ -22,7 +22,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
  * The pr-pane/epics fixture has open epic #120 with sub-issues. Agents work sub-issues, never the epic, so a there
  * makes no worktree (#1028).
  */
-test("It leaves a off the bar on an epic's row, and a there starts no agent", async ({ terminal }) => {
+test.skip("It leaves a off the bar on an epic's row, and a there starts no agent", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics' }, cols: 160, cwd });

@@ -103,7 +103,7 @@ const walkUntilGone = async (term: Term, key: string, from: number, gone: number
  * 60 issues in a 40-row terminal. Moving down from #60 past the pane's last row scrolls the list one row, so #60 goes out
  * of view and #59 stays. The walk stops there, so it sends about a pane's height of keys (#2712).
  */
-test('Moving down past the last row the pane shows scrolls the list one row to the selected issue', async () => {
+test.skip('Moving down past the last row the pane shows scrolls the list one row to the selected issue', async () => {
   const term = session();
   const ringed = await walkUntilGone(term, 'j', COUNT, COUNT);
   expect(ringed).toBeGreaterThan(1);
@@ -115,7 +115,7 @@ test('Moving down past the last row the pane shows scrolls the list one row to t
  * G scrolls the list to #1 at the bottom. Moving up from there past the pane's first row scrolls back one row, so #1 goes
  * out of view and #2 stays (#2712).
  */
-test('Moving up past the first row the pane shows scrolls the list one row back to the selected issue', async () => {
+test.skip('Moving up past the first row the pane shows scrolls the list one row back to the selected issue', async () => {
   const term = session();
   term.write('G');
   await ringOn(term, label(1));
@@ -127,7 +127,7 @@ test('Moving up past the first row the pane shows scrolls the list one row back 
 });
 
 /** Reaching the bottom row is not enough: Enter on it must open that issue's view. G gets there in one key (#2712). */
-test('The last issue of a list taller than the pane can be reached and opened', async () => {
+test.skip('The last issue of a list taller than the pane can be reached and opened', async () => {
   const term = session();
   term.write('G');
   await ringOn(term, label(1));

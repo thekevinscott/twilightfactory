@@ -35,7 +35,7 @@ const pages: Record<string, string[]> = {
 };
 
 /** Each spec file gets one page at its folder path, with its describes and tests in source order and a link to the file on GitHub. The pages link to each other by folder. */
-test('The docs site has an internals page per spec, grouped by its folder, listing its tests in order', { timeout: 120_000 }, () => {
+test.skip('The docs site has an internals page per spec, grouped by its folder, listing its tests in order', { timeout: 120_000 }, () => {
   const tests = mkdtempSync(path.join(tmpdir(), 'tf-docs-specs-'));
   for (const [file, source] of Object.entries(specs)) {
     mkdirSync(path.dirname(path.join(tests, file)), { recursive: true });

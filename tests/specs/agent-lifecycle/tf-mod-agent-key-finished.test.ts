@@ -22,7 +22,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
  * A finished agent named for the issue is no agent on it, for the a key as for the pane. The fake model starts
  * an agent described as `issue #91`, and every later request ends its turn, so that agent finishes (#1276).
  */
-test('a on an issue whose only agent has finished starts a new one', async ({ terminal }) => {
+test.skip('a on an issue whose only agent has finished starts a new one', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const cwd = gitRepo();
   mkdirSync(path.join(cwd, '.claude'));

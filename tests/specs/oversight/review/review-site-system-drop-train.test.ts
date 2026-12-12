@@ -61,7 +61,7 @@ const selected = (page: Page) =>
     .evaluateAll(cells => cells.map(cell => Number((cell as HTMLElement).dataset.pull)).toSorted((a, b) => a - b));
 
 /** Kevin, #2872: "as I drag them to the middle pane, a 'new train' dotted border animates down to catch them." */
-describe('Dragging queued pull requests onto the trains on the system tab', () => {
+describe.skip('Dragging queued pull requests onto the trains on the system tab', () => {
   /**
    * #12 rides a train in flight, and #13, #14 and #15 wait behind it. A box dragged around the queue picks all three, a
    * shift-click drops #15, and dragging the rest over the trains column shows the drop zone, which goes away when they

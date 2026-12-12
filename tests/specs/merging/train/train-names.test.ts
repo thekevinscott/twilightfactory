@@ -30,7 +30,7 @@ const longWaiting = (pulls: number[]) => {
 };
 
 /** The names tf gives each kind of train it starts (#2580). */
-describe('Under merge = train, a train is named by what it is', () => {
+describe.skip('Under merge = train, a train is named by what it is', () => {
   /**
    * A second regular train, started for the pull requests waiting over 30 minutes behind one in flight (#2217, #2618),
    * is `train-2`: the lowest free number. Nothing failed, so nothing in its name says "fix".

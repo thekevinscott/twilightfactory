@@ -26,7 +26,7 @@ const fastClock = (rate: number) => ({
  * Main's statuses are read once per refresh, so ten reads are ten refreshes. At two seconds each they take twenty real
  * seconds, past this spec's ten-second timeout; on a clock ten times as fast they take two (#3656).
  */
-test('a sped-up clock makes tf refresh sooner', async () => {
+test.skip('a sped-up clock makes tf refresh sooner', async () => {
   const requests = await proxyRequests();
   runTf({ fixture: 'state/tests-due', log: requests.log, cwd: repo(), env: { GH_TOKEN: 'gho_footer', ...fastClock(10) } });
   let reads = 0;

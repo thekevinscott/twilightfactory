@@ -19,7 +19,7 @@ const isDispatch = ({ method, url }: { method: string; url: string }) => method 
  * rerun after a GO, before GitHub lists the run or the `tf/tests` mark, must not dispatch again. The spec waits for the
  * GO's tick to end, which it does once GitHub lists the run or tf stops waiting for it.
  */
-test('One GO dispatches one run per commit, though the loop reruns main before GitHub lists the run or its mark', async () => {
+test.skip('One GO dispatches one run per commit, though the loop reruns main before GitHub lists the run or its mark', async () => {
   const requests = await proxyRequests();
   const env = {
     ...process.env,

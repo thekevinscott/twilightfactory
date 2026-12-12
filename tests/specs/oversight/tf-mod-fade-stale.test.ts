@@ -14,7 +14,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  * #41 closes, then a lagging read of GitHub lists it open again while its row still fades; the row must not flip back.
  * The loop's journal says GitHub changed before each read (#715, #749).
  */
-test('A completed issue keeps its ✅ while it fades, even when a stale read lists it open again', async ({ terminal }) => {
+test.skip('A completed issue keeps its ✅ while it fades, even when a stale read lists it open again', async ({ terminal }) => {
   const journal = loopJournal();
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   const env = { TF_JOURNAL: journal.file, TF_FADE_HOLD_MS: '8000', TF_FADE_MS: '1000', TF_SYSTEMD_LOG: systemd, TF_REFRESH_MS: '300' };

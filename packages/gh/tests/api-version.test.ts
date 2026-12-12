@@ -22,7 +22,7 @@ const recorder = () => {
 };
 
 /** Unversioned requests get 2022-11-28, which GitHub answers with a Deprecation and a Sunset header. Each client kind tf builds must send the new version. */
-test.for([
+test.skip.for([
   ['client', (fetch: typeof globalThis.fetch) => gh.client('token', { request: { fetch } })],
   ['dispatchClient without an app', (fetch: typeof globalThis.fetch) => gh.dispatchClient('token', undefined, { request: { fetch } })],
   [

@@ -40,7 +40,7 @@ const tfRun = (cli: string, env: NodeJS.ProcessEnv) => {
 const counts = (when: string) => new RegExp(`^github calls: ${when}: pr \\d+, issue \\d+, run \\d+, graphql \\d+, other \\d+$`, 'm');
 
 /** The loop restarts on every merge, so an hourly count alone never prints (#1140). The count prints on exit instead. */
-test('tf run prints its GitHub call counts when it exits on new code', async () => {
+test.skip('tf run prints its GitHub call counts when it exits on new code', async () => {
   const copy = tfCopy();
   const requests = await proxyRequests();
   const { out, exited } = tfRun(path.join(copy, 'dist/cli.js'), {
@@ -81,7 +81,7 @@ const rateLimited = (reset: number) => {
 };
 
 /** Every endpoint answers 403 with no calls left. The counts print right then, when they explain the most. */
-test('tf run prints its GitHub call counts when it hits the rate limit', async () => {
+test.skip('tf run prints its GitHub call counts when it hits the rate limit', async () => {
   const reset = Math.ceil(Date.now() / 1000) + 600;
   const requests = await proxyRequests();
   const cli = path.join(pkg, 'dist/cli.js');

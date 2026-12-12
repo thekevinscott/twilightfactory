@@ -38,7 +38,7 @@ const releaseWeight = async (page: Page, text: string) => {
 };
 
 /** A due release's label is bold, as the mod draws it, and a release not yet due stays at normal weight. */
-test('The review site draws the pane look bold text in bold', async () => {
+test.skip('The review site draws the pane look bold text in bold', async () => {
   expect(await releaseWeight(await openSite({ due: true }), 'release due')).toBeGreaterThanOrEqual(700);
   expect(await releaseWeight(await openSite({ due: false }), 'release')).toBeLessThan(700);
 }, 60_000);

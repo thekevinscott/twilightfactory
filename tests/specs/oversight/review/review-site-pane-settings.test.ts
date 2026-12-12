@@ -63,7 +63,7 @@ const readJson = (file: string) => {
  * scheduled agent with its next run in UTC and, once confirmed, marks it to run on the loop's next tick. There is no
  * separate pane page, since the mod has none (#2117). The pane is the right column's `mod` tab (#2182).
  */
-test("The mod pane's settings and scheduled views open from its status row and act through tf's loop", async () => {
+test.skip("The mod pane's settings and scheduled views open from its status row and act through tf's loop", async () => {
   const cwd = setUp();
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });

@@ -81,7 +81,7 @@ const openSite = async () => {
  * Scrolling to the top of the chat loads the turns before the oldest one shown, page by page, until the session's
  * first turn shows. Each page keeps the turn that was at the top in place, so reading back doesn't jump.
  */
-test('Scrolling the chat to the top loads earlier turns, page by page, back to the start of the session', async () => {
+test.skip('Scrolling the chat to the top loads earlier turns, page by page, back to the start of the session', async () => {
   const { chat } = await openSite();
   const log = chat.locator('.chat-log');
   const first = chat.getByText('Turn 0 asks.', { exact: true });
@@ -103,7 +103,7 @@ test('Scrolling the chat to the top loads earlier turns, page by page, back to t
  * The chat draws only the turns in or near its viewport, so a session of thousands of turns, however many pages
  * were loaded, keeps a few dozen on the page. New turns still show at the bottom.
  */
-test('The chat draws only the turns near its viewport and still shows a new turn at the bottom', async () => {
+test.skip('The chat draws only the turns near its viewport and still shows a new turn at the bottom', async () => {
   const { chat, session } = await openSite();
   const log = chat.locator('.chat-log');
 

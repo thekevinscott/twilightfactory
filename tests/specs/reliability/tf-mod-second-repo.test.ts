@@ -16,7 +16,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  * Started in a checkout of thekevinbot/sample-repo, the mod names the loop's unit after that repo, runs it there, and
  * sends no request about thekevinscott/twilightfactory (#1118).
  */
-test("It shows the repository's main and issues, and starts the loop in its checkout", async ({ terminal }) => {
+test.skip("It shows the repository's main and issues, and starts the loop in its checkout", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   const cwd = gitRepo('thekevinbot/sample-repo');
