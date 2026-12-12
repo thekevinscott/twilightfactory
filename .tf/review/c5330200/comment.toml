@@ -1,0 +1,14 @@
+target = "file"
+commit = "c227b92c4"
+file = "packages/twilight-factory/src/train.ts"
+line = 493
+column = 1
+level = 2
+comment = """
+Changed: Main counts as failing only while a `red` issue's body names the failed commit, as tf files it. A `red` issue without one holds no train back.
+Why: tf needs the commit to tell trains built on the failing main from those built before it (#3542).
+Risk: A guess without Kevin. A hand-filed `red` issue doesn't pause the trains. The existing fixer spec keeps building a train beside a `red` issue that names no commit.
+Check: Nothing, for the record.
+"""
+source = "issue #3542"
+created = 2026-12-12T00:04:51Z
