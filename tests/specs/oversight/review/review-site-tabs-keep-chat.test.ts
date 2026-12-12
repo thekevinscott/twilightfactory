@@ -101,9 +101,19 @@ test('Switching tabs changes only the page area: the chat keeps its draft and sc
       return log.scrollTop === top ? { top, end: log.scrollHeight - log.clientHeight } : undefined;
     });
   };
-  await expect.poll(settled, { timeout: WAIT_MS }).toBeDefined();
+  // The log's end comes from the settled read itself: a second read can land on another layout pass and see none.
+  let end = 0;
+  await expect
+    .poll(
+      async () => {
+        const steady = await settled();
+        end = steady?.end ?? 0;
+        return steady;
+      },
+      { timeout: WAIT_MS },
+    )
+    .toBeDefined();
   const before = await chatState(page);
-  const { end } = (await settled()) ?? { end: 0 };
   expect(before).toEqual({ stayed: true, draft: DRAFT, scroll: expect.any(Number) });
   expect(before.scroll).toBeGreaterThan(0);
   expect(before.scroll).toBeLessThan(end);
