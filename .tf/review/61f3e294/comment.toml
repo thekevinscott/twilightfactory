@@ -1,0 +1,14 @@
+target = "file"
+commit = "f0c4eab4"
+file = "tests/budget/pane-board.test.ts"
+line = 27
+column = 1
+level = 3
+comment = """
+Changed: nothing. This pull request's train failed on the board budget because its review server exited before printing a URL; the same spec passed on Actions at this head (run 48954411343).
+Why: The spec picks a random port between 45000 and 50000, while other specs take a free port from the system (#2511), which can land in that range, so two servers can collide.
+Risk: Left as is, since it is not this pull request's change. Any train can fail on it again.
+Check: That the board budget moves to a free port like the other review-server specs.
+"""
+source = "pr #3696"
+created = 2026-12-12T08:52:39Z
