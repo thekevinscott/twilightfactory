@@ -35,11 +35,6 @@ const ALLOWED: { file: string; line: string; why: string }[] = [
   { file: 'tests/budget/system-tab.test.ts', line: 'sleep(POLL_GAP_MS)', why: "a tab's gap between polls" },
   { file: 'tests/claude-code.ts', line: 'timers/promises', why: "clickable sits out Claude Code's mount settle" },
   { file: 'tests/claude-code.ts', line: 'export const clickable', why: "Claude Code's mountSettleMs shows on no screen" },
-  { file: 'tests/specs/merging/delivery/agent-end.test.ts', line: 'timers/promises', why: 'tf marks no armed agent-end watch' },
-  { file: 'tests/specs/merging/delivery/agent-end.test.ts', line: 'sleep(1000)', why: 'tf marks no armed agent-end watch' },
-  { file: 'tests/specs/reliability/run/state-no-reads.test.ts', line: 'timers/promises', why: 'tf marks no end of its startup polls' },
-  { file: 'tests/specs/reliability/run/state-no-reads.test.ts', line: 'sleep(quiet)', why: 'tf marks no end of its startup polls' },
-  { file: 'tests/specs/reliability/tf-mod-large-repo.test.ts', line: 'setTimeout(resolve, 3000)', why: 'the mod marks no drawn state read' },
   { file: 'tests/dialog-grace.ts', line: 'setTimeout(resolve, GRACE_MS)', why: "Claude Code's dialog grace shows on no screen" },
 ];
 
