@@ -1,5 +1,5 @@
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, relative } from 'node:path';
 import type { Reporter, TestCase, TestModule, TestRunEndReason } from 'vitest/node';
 
 const firstLine = (error: { message?: string; name?: string } | undefined) => {
@@ -13,6 +13,24 @@ const firstLine = (error: { message?: string; name?: string } | undefined) => {
   return error?.name && !line.startsWith(error.name) ? `${error.name}: ${line}` : line;
 };
 
+interface AttemptError {
+  name?: string;
+  message?: string;
+  stacks?: { file: string; line: number; column: number }[];
+}
+
+// A test that failed and then passed on a retry (#3532), as tf reads it from the job's log to file a bug (#3541).
+const flakyBlock = (name: string, error: AttemptError | undefined) => {
+  const message = (error?.message ?? '').split('\n').filter(line => line.trim() !== '');
+  const [first = '', ...rest] = message;
+  const lines = [`FLAKY ${name}`, ...(first === '' ? [] : [error?.name && !first.startsWith(error.name) ? `${error.name}: ${first}` : first, ...rest])];
+  const at = error?.stacks?.[0];
+  if (at) {
+    lines.push(` ❯ ${relative(process.cwd(), at.file)}:${at.line}:${at.column}`);
+  }
+  return `${[...lines, '⎯⎯⎯⎯⎯⎯⎯⎯'].join('\n')}\n`;
+};
+
 // Writes the run's progress to a file; .github/scripts/tests-progress.mjs posts it from the runner, since the container has no network (#1025).
 // Not under test-results/: the durations job reads every JSON file there as a test report.
 export default class ProgressReporter implements Reporter {
@@ -21,8 +39,11 @@ export default class ProgressReporter implements Reporter {
   private total = 0;
   private readonly failed: string[] = [];
 
-  constructor(file = 'tests-progress/progress.json') {
+  private readonly print: (text: string) => void;
+
+  constructor(file = 'tests-progress/progress.json', print = (text: string) => void process.stdout.write(text)) {
     this.file = file;
+    this.print = print;
   }
 
   onTestModuleCollected(module: TestModule) {
@@ -37,6 +58,8 @@ export default class ProgressReporter implements Reporter {
       const message = firstLine(result.errors?.[0]);
       // Indented under its name, so the check's summary still reads one failed test per line (#2725).
       this.failed.push(message ? `${testCase.fullName}\n  ${message}` : testCase.fullName);
+    } else if (result.state === 'passed' && (testCase.diagnostic?.()?.retryCount ?? 0) > 0) {
+      this.print(flakyBlock(`${testCase.module.relativeModuleId} > ${testCase.fullName}`, result.errors?.[0] as AttemptError | undefined));
     }
     this.write(false, 'interrupted');
   }

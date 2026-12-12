@@ -1,0 +1,11 @@
+target = "pr"
+commit = "1142cce0d"
+level = 2
+comment = """
+Changed: Nothing in tf. A report, tests/speed-profile.md, ranks what would cut the slow specs' time. Its per-test breakdowns are estimates from reading the code, not measurements.
+Why: #3654 asks where the slow specs spend their seconds before anyone changes code. The agent had no GitHub access, and local profiling runs were refused partway.
+Risk: The savings are guesses within a range. The report also finds that the ranked changes stop near a 0.7 s mean. Reaching 0.1 s needs tests to share one running tf, which is a harness design choice that only you should make.
+Check: Whether to have trains save vitest's per-test durations so the estimates can be checked, and whether tests should share a running tf.
+"""
+source = "issue #3654"
+created = 2026-12-12T03:51:33Z
