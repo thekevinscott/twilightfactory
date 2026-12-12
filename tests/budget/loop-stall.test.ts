@@ -19,6 +19,8 @@ import { pullRequestRecords, RECORDS_OPERATION } from '../pull-request-records.j
 const CLOSED_PULLS = 300;
 const REFRESH_MS = 1000;
 const MEASURED_MS = 5000;
+// Past start-up and the first reads of the pull request list.
+const WARM_UP_MS = 3 * REFRESH_MS;
 // An idle loop reads a few refs a tick, not one per pull request that ever closed. Set without a CI number; ratchet it
 // from the count the CI log keeps.
 const GIT_PER_SECOND = 20;
@@ -86,8 +88,7 @@ test(`tf's idle loop starts at most ${GIT_PER_SECOND} git processes a second and
       () => false,
     );
   }
-  // Past start-up and the first reads of the pull request list.
-  await sleep(3 * REFRESH_MS);
+  await sleep(WARM_UP_MS);
   const before = git.starts().length;
   const started = performance.now();
   const answers: number[] = [];
