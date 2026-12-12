@@ -227,3 +227,14 @@ export const storedHeadRun = async (cwd: string, sha: string, workflow: string):
     ...(row.updated ? { updatedAt: row.updated } : {}),
   };
 };
+
+// The commits of main's passed tests runs from the copy, newest first: a failed commit with a passed one after it no
+// longer holds the trains (#3650).
+export const storedMainPasses = async (cwd: string): Promise<string[]> => {
+  const db = database(cwd);
+  await db.ready;
+  const rows = (await db.query(
+    "SELECT DISTINCT sha FROM runs WHERE workflow = 'tests.yml' AND branch = 'main' AND status = 'completed' AND conclusion = 'success' ORDER BY id DESC LIMIT 20",
+  )) as unknown as { sha: string }[];
+  return rows.map(({ sha }) => sha);
+};

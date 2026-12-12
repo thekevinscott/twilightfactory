@@ -4,11 +4,9 @@
  * does, from the issue rows in the loop's pane snapshot (#2120). Read from the issue as the site's tf pane opens it,
  * and its start sent to a running loop (#2370).
  */
-import { type ChildProcess, spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
-import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { freeReviewPort, serveReview } from '../../../review-server.ts';
 
 const WAIT_MS = 15_000;
 
@@ -19,23 +17,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await browser?.close();
 });
-
-const serve = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
-  });
-};
 
 const detail = (extra: Record<string, unknown> = {}) => ({
   number: 42,
@@ -59,12 +40,11 @@ const row = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
+let siteUrl: string;
+
 // The site's tf pane with the loop stubbed at the browser, #42 opened by a click on its row (#2647). `epic` opens that epic first, so its
 // sub-issue rows show; `live` are the session's agents at work. Returns the opened issue's markup.
 const opened = async (issues: Record<string, unknown>[], shown = detail(), epic?: number, live: Record<string, unknown>[] = []) => {
-  const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
   const state = { builtAt: new Date().toISOString(), main: { state: 'STOP' }, issues };
@@ -72,7 +52,7 @@ const opened = async (issues: Record<string, unknown>[], shown = detail(), epic?
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state, settings: {}, agents: [], live }) }),
   );
   await page.route('**/api/issue?*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(shown) }));
-  await page.goto(new URL('mod/', url).href);
+  await page.goto(new URL('mod/', siteUrl).href);
   const pane = page.locator('section.pane[aria-label="tf"] .mod-pane');
   if (epic !== undefined) {
     await pane.locator(`[data-epic="${epic}"]`).click({ timeout: WAIT_MS });
@@ -84,6 +64,12 @@ const opened = async (issues: Record<string, unknown>[], shown = detail(), epic?
 
 /** The page's markup, built from the loop's issue read, as the mod's issue tab shows it. */
 describe('The issue page', () => {
+  beforeAll(async () => {
+    const cwd = gitRepo();
+    freeReviewPort(cwd);
+    siteUrl = await serveReview(cwd);
+  });
+
   /** An open issue nothing closes yet can take an agent, so the page offers one beside back, as the mod's view does. */
   test('shows the issue with back and start agent', async () => {
     const shown = await opened([row()]);
@@ -136,10 +122,10 @@ describe('The issue page', () => {
  */
 test("POST /issues/<N>/start on tf's loop claims that issue", async () => {
   const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+  freeReviewPort(cwd);
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('claim/issue', log), GH_TOKEN: 'gho_issue_start' });
-  const url = await serve(cwd, env);
+  const url = await serveReview(cwd, env);
 
   const answer = await fetch(`${url}api/issues/12/start`, { method: 'POST' });
   expect(answer.status).toBe(200);

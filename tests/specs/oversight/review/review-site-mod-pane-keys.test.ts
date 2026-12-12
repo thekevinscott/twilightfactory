@@ -5,12 +5,12 @@
  * loop at /api. A click opens a row's issue and back returns to the list with that row ringed (#2647), and the command
  * bar under the list does each key's work, so the mouse reaches all of it. The loop's side runs a real loop (#2370).
  */
-import { type ChildProcess, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { freeReviewPort, serveReview } from '../../../review-server.ts';
 
 const WAIT_MS = 15_000;
 
@@ -22,22 +22,12 @@ afterAll(async () => {
   await browser?.close();
 });
 
-const serve = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
-  });
-};
+let site: string;
+beforeAll(async () => {
+  const cwd = gitRepo();
+  freeReviewPort(cwd);
+  site = await serveReview(cwd);
+});
 
 // tf's /state: an epic, an issue tf asks Kevin about with a pull request, one nobody has started, and an agent at work.
 const SNAPSHOT = {
@@ -65,9 +55,6 @@ interface Posted {
 
 // The loop is stubbed at the browser: the page reads this snapshot, and every POST it sends is recorded.
 const openSite = async () => {
-  const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
   const posted: Posted[] = [];
@@ -89,7 +76,7 @@ const openSite = async () => {
     posted.push({ url: '/api/chat', body: route.request().postData() ?? '' });
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ reply: 'It asks this.', session: 's' }) });
   });
-  await page.goto(new URL('mod/', url).href);
+  await page.goto(new URL('mod/', site).href);
   await page.locator('.mod-pane .issue-row[data-number="9"]').waitFor({ timeout: WAIT_MS });
   return { page, posted };
 };
@@ -211,10 +198,10 @@ test("POST /issues/<N>/close on tf's loop closes that issue", async () => {
     writeFileSync(path.join(repo, file), JSON.stringify(answer));
   }
   const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+  freeReviewPort(cwd);
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture, log), GH_TOKEN: 'gho_close_loop' });
-  const url = await serve(cwd, env);
+  const url = await serveReview(cwd, env);
 
   const answer = await fetch(`${url}api/issues/42/close?pullRequests=13,14`, { method: 'POST' });
   expect(answer.status).toBe(200);

@@ -2,7 +2,6 @@ import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Browser } from 'playwright-core';
-import { onTestFinished } from 'vitest';
 
 // Port 0 takes a port the system has free, so specs in parallel never draw one already taken (#2511).
 export const freeReviewPort = (cwd: string) => writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
@@ -26,11 +25,12 @@ const start = (cwd: string, env: NodeJS.ProcessEnv) => {
   return { child, url };
 };
 
-// Starts `tf review-server` in `cwd` until the test ends, and resolves the URL it prints. A server that exits first
-// fails with its stderr, so the cause shows in the run's log.
+// Starts `tf review-server` in `cwd` and resolves the URL it prints. It lives until the test ends, or until the file ends
+// when started from a beforeAll, so a file's tests can share one (#3655). A server that exits first fails with its
+// stderr, so the cause shows in the run's log.
 export const serveReview = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
   const { child, url } = start(cwd, env);
-  onTestFinished(() => {
+  whenDone(() => {
     child.kill('SIGKILL');
   });
   return url;
