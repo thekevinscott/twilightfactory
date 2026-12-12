@@ -21,19 +21,18 @@ const stepDoing = (step: string, progress: gh.TestsProgress | undefined) => {
   return step.startsWith('Post ') || step === 'Complete job' ? 'finishing' : 'setting up';
 };
 
-// How long it has run, and about how long is left against recent green train runs (#2725); past that, elapsed alone.
-const timing = (run: gh.Run, typicalMs: number | undefined, now: number) => {
+// How long it has run, and when it should end against recent green train runs (#2725), drawn as the clock (#2952).
+const timing = (run: gh.Run, typicalMs: number | undefined, now: number): { elapsed: string[]; due?: { ends: string; totalMs: number } } => {
   const started = Date.parse(run.startedAt ?? run.createdAt);
   if (Number.isNaN(started)) {
-    return [];
+    return { elapsed: [] };
   }
-  const ran = now - started;
-  const left = typicalMs === undefined ? 0 : typicalMs - ran;
-  return left >= 60_000 ? [minutes(ran), `about ${minutes(left)} left`] : [minutes(ran)];
+  const elapsed = [minutes(now - started)];
+  return typicalMs ? { elapsed, due: { ends: new Date(started + typicalMs).toISOString(), totalMs: typicalMs } } : { elapsed };
 };
 
 // From gh's train watch, so the tab sends no read of its own (#2595).
-const doing = (run: gh.Run, activity: gh.TrainRun | undefined): { doing: string; runUrl: string } => {
+const doing = (run: gh.Run, activity: gh.TrainRun | undefined) => {
   const { jobs = [], progress, typicalMs } = activity ?? {};
   const job = jobs.find(({ status }) => status === 'in_progress');
   const step = job?.steps.find(({ status }) => status === 'in_progress')?.name;
@@ -45,7 +44,8 @@ const doing = (run: gh.Run, activity: gh.TrainRun | undefined): { doing: string;
   } else if (progress) {
     now = specs(progress);
   }
-  return { doing: [now, ...timing(run, typicalMs, Date.now())].join(', '), runUrl: job?.url || run.url };
+  const { elapsed, due } = timing(run, typicalMs, Date.now());
+  return { doing: [now, ...elapsed].join(', '), runUrl: job?.url || run.url, ...(due ? { due } : {}) };
 };
 
 const failures = (activity: gh.TrainRun | undefined) => {
