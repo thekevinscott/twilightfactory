@@ -36,7 +36,7 @@ const startTime = (pid: string) => {
   }
 };
 
-export const activeSession = async (repo: string): Promise<string | undefined> => {
+const readActiveSession = async (repo: string): Promise<string | undefined> => {
   const prefix = `tf-session-${unitName(repo)}-`;
   const { stdout } = await promisify(execFile)('systemctl', ['--user', 'list-units', '--plain', '--no-legend', '--state=active', `${prefix}*.service`]);
   const sessions = stdout
@@ -49,6 +49,18 @@ export const activeSession = async (repo: string): Promise<string | undefined> =
       return Number.isNaN(started) ? [] : [{ pid, started }];
     });
   return sessions.sort((a, b) => a.started - b.started)[0]?.pid;
+};
+
+// Asks made while one is out share its systemctl call: the pane's read makes two, and each spawn holds its answer (#3679).
+const inFlight = new Map<string, Promise<string | undefined>>();
+
+export const activeSession = (repo: string): Promise<string | undefined> => {
+  let asked = inFlight.get(repo);
+  if (!asked) {
+    asked = readActiveSession(repo).finally(() => inFlight.delete(repo));
+    inFlight.set(repo, asked);
+  }
+  return asked;
 };
 
 export type { LoopReads } from './loop-reads.js';

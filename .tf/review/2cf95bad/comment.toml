@@ -1,0 +1,14 @@
+target = "file"
+commit = "1b54f09b4"
+file = "packages/twilight-factory/src/cli.ts"
+line = 53
+column = 1
+level = 3
+comment = """
+Changed: When tf gets one of the exact command shapes the mod and agents send, such as `tf pane --json` or `tf write <action> --session <pid>`, it answers without loading its full command parser.
+Why: Loading the parser took about a third of each command's start, and Kevin wants commands under 0.1 s (#3679).
+Risk: Those shapes are parsed twice, once in the fast path and once in the full parser. If an option is added to one of these commands and only the parser learns it, the fast path stops matching and falls back, so it just runs slower.
+Check: Nothing, for the record.
+"""
+source = "issue #3679"
+created = 2026-12-12T06:30:00Z

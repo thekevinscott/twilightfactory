@@ -5,7 +5,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Argument, Command } from 'commander';
 import type { CreateAgentSessionRuntimeFactory } from '@earendil-works/pi-coding-agent';
-import { stageClaudeExecutable } from './claude-executable.js';
 import { registerThroughput } from './throughput-command.js';
 import { registerStateCommands } from './state-commands.js';
 
@@ -177,33 +176,13 @@ program
   .command('active')
   .description("print the Claude Code session tf's loop lets write in this repository, changing nothing")
   .requiredOption('--json', 'as JSON')
-  .action(async () => {
-    const [{ askLoop }, { githubRepo }] = await Promise.all([import('./loop-socket.js'), import('./github-repo.js')]);
-    const { body } = await askLoop(await githubRepo(process.cwd()), 'GET', '/active');
-    process.stdout.write(`${JSON.stringify(body)}\n`);
-  });
+  .action(async () => (await import('./loop-commands.js')).printActive());
 
 program
   .command('write <action>')
   .description("ask tf's loop whether this Claude Code session may make a write, like starting an agent")
   .requiredOption('--session <pid>', 'the Claude Code process asking')
-  .action(async (action: string, { session }: { session: string }) => {
-    const [{ askLoop }, { githubRepo }] = await Promise.all([import('./loop-socket.js'), import('./github-repo.js')]);
-    const repo = await githubRepo(process.cwd());
-    const answer = await askLoop(repo, 'POST', `/write/${action}?session=${encodeURIComponent(session)}`).catch(() => undefined);
-    // Exit 2: no loop answers, as before a session has started one. The mod writes then, as it did before the loop judged.
-    if (!answer) {
-      process.stderr.write(`tf: no loop answers for ${repo}\n`);
-      process.exitCode = 2;
-      return;
-    }
-    const { status, body } = answer;
-    if (status === 200) {
-      return;
-    }
-    process.stderr.write(body.readOnly ? `tf: read-only: session ${body.session} is active\n` : `tf: ${body.error}\n`);
-    process.exitCode = 1;
-  });
+  .action(async (action: string, { session }: { session: string }) => (await import('./loop-commands.js')).askWrite(action, session));
 
 program
   .command('run')
@@ -242,7 +221,14 @@ program
       { default: tfExtension },
       { reloadable },
       { openDatabase },
-    ] = await Promise.all([import('@earendil-works/pi-coding-agent'), import('./extension.js'), import('./hot-reload.js'), import('./pi-database.js')]);
+      { stageClaudeExecutable },
+    ] = await Promise.all([
+      import('@earendil-works/pi-coding-agent'),
+      import('./extension.js'),
+      import('./hot-reload.js'),
+      import('./pi-database.js'),
+      import('./claude-executable.js'),
+    ]);
     const extension = reloadable(tfExtension);
     const claudeExecutable = stageClaudeExecutable();
     if (claudeExecutable) {
