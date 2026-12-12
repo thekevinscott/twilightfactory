@@ -18,7 +18,6 @@ afterEach(() => {
 const HOUR_MS = String(60 * 60 * 1000);
 const REPO = 'api.github.com/repos/thekevinscott/twilightfactory';
 const TICK_MS = 50;
-// A tick that dispatches waits up to 30s for its run to be listed, which go-plain never does, so its ticks are slow.
 const TICKS = 3;
 
 const copy = (fixture: string) => {
@@ -38,6 +37,8 @@ const ticks = async (fixture: string, token: string, count = TICKS) => {
     TF_REFRESH_MS: String(TICK_MS),
     TF_WATCH_MS: HOUR_MS,
     TF_POLL_MS: HOUR_MS,
+    // A GO waits for its run to be listed, which these fixtures never do and an hourly poll would never read (#3680).
+    TF_LISTED_WAIT_MS: '1',
     XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
   };
   const child = spawn(cli[0], [...cli.slice(1), 'run', '--ticks'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });

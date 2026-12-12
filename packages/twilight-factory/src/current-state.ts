@@ -67,7 +67,8 @@ const oneShot = (github: GitHub, repo: string) => {
 };
 
 // GitHub lists a dispatched run seconds later; past this the GO gives up waiting and the tf/tests mark guards the head.
-const LISTED_WAIT = 30_000;
+// Specs whose GitHub never lists it set it short (#3680).
+const listedWait = () => Number(process.env.TF_LISTED_WAIT_MS) || 30_000;
 
 const inputWait = () => Number(process.env.TF_INPUT_WAIT_MS) || 60_000;
 
@@ -280,7 +281,7 @@ export const currentState = async (
   // The screen shows the state before the GO waits for its run, or it reads `checking` for that wait.
   const listed = () => {
     drawn?.({ ...shown, run });
-    return inputs.runListed(run?.id, LISTED_WAIT);
+    return inputs.runListed(run?.id, listedWait());
   };
   if (state !== 'STOP') {
     await inputs.statusesStored(state === 'GO' && head !== '' ? head : undefined);
