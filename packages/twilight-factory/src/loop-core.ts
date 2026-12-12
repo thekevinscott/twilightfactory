@@ -6,6 +6,7 @@ import { agentPrompt } from './agent-prompt.js';
 import { journalRequests } from './agent-requests.js';
 import { timing } from './config.js';
 import { tfCore } from './core.js';
+import { pauseControl } from './loop-pause.js';
 import { type IssueQuery, issueBackend } from './issue-backend.js';
 import { orMissing } from './missing.js';
 import { queueReader } from './queue.js';
@@ -80,44 +81,50 @@ export const loopCore = (
     }
   };
   const changedIssues = folded(cwd, () => process.stdout.write('changed: issues\n'));
-  const core = tfCore({
-    cwd,
-    agentRequests: journalRequests(line => process.stdout.write(line)),
-    ...(ticks ? { ticked: (machine: string, count: number) => process.stdout.write(`tick: ${machine} ${count}\n`) } : {}),
-    // The pane reads the release on offer on its next refresh, which a `changed:` line starts.
-    releasesChanged: () => process.stdout.write('changed: releases\n'),
-    readState: signedIn => Promise.all([snapshot(cwd, signedIn), closedIssues(signedIn.github, signedIn.repo).catch(() => [])]),
-    screen: {
-      signIn: verification => print('sign in', verification && `enter ${verification.userCode} at ${verification.verificationUri}`),
-      state: (text, running) => {
-        if (text.startsWith(PAUSED) && !last.get('main')?.startsWith(PAUSED)) {
-          void logCalls('at rate limit', onError);
-        }
-        print('main', running ? `${text} (${running} run in progress)` : text);
+  const newCore = () =>
+    tfCore({
+      cwd,
+      agentRequests: journalRequests(line => process.stdout.write(line)),
+      ...(ticks ? { ticked: (machine: string, count: number) => process.stdout.write(`tick: ${machine} ${count}\n`) } : {}),
+      // The pane reads the release on offer on its next refresh, which a `changed:` line starts.
+      releasesChanged: () => process.stdout.write('changed: releases\n'),
+      readState: signedIn => Promise.all([snapshot(cwd, signedIn), closedIssues(signedIn.github, signedIn.repo).catch(() => [])]),
+      screen: {
+        signIn: verification => print('sign in', verification && `enter ${verification.userCode} at ${verification.verificationUri}`),
+        state: (text, running) => {
+          if (text.startsWith(PAUSED) && !last.get('main')?.startsWith(PAUSED)) {
+            void logCalls('at rate limit', onError);
+          }
+          print('main', running ? `${text} (${running} run in progress)` : text);
+        },
+        warn: warning => print('warning', warning),
+        // The pane machine reruns only when GitHub's open issue list changes; the Claude Code mod refreshes on this line (#670).
+        issues: issues => {
+          print('issues', `${issues.length} open`);
+          changedIssues();
+        },
+        fail: text => print('issues', text),
+        notify: text => process.stdout.write(`${text}\n`),
       },
-      warn: warning => print('warning', warning),
-      // The pane machine reruns only when GitHub's open issue list changes; the Claude Code mod refreshes on this line (#670).
-      issues: issues => {
-        print('issues', `${issues.length} open`);
-        changedIssues();
+      agents: {
+        tend: async (token, repo) => {
+          const found = await agentIssues(cwd).catch((error: unknown) => {
+            onError(error);
+            return [];
+          });
+          await closeSuperseded(
+            gh.client(token, {}, { background: true }),
+            repo,
+            found.map(({ issue }) => issue),
+          ).catch(onError);
+        },
       },
-      fail: text => print('issues', text),
-      notify: text => process.stdout.write(`${text}\n`),
-    },
-    agents: {
-      tend: async (token, repo) => {
-        const found = await agentIssues(cwd).catch((error: unknown) => {
-          onError(error);
-          return [];
-        });
-        await closeSuperseded(
-          gh.client(token, {}, { background: true }),
-          repo,
-          found.map(({ issue }) => issue),
-        ).catch(onError);
-      },
-    },
-  });
+    });
+  let core = newCore();
+  const startCore = () => {
+    void core.show();
+    void core.start({ closed: { onNotice: printNotice, onBuilt: () => undefined }, onError });
+  };
   const readQueue = queueReader(async () => core.gitHub());
   const reads = {
     state: async () => snapshot(cwd, await core.heldGitHub()),
@@ -203,9 +210,17 @@ export const loopCore = (
         filed: issues,
       };
     },
+    ...pauseControl({
+      cwd,
+      stop: () => core.stop(),
+      start: () => {
+        core = newCore();
+        startCore();
+      },
+      forgetPrinted: () => last.clear(),
+    }),
   };
   setInterval(() => void logCalls('last hour', onError), HOUR).unref();
-  void core.show();
   // No Pi here to reload into, so the loop exits on new code and whoever started it starts it again: the mod does each refresh.
   let exiting = false;
   // Exiting mid-build would kill after_pull with the loop and leave a half-built dist to start on (#1174).
@@ -219,6 +234,6 @@ export const loopCore = (
     // biome-ignore lint/nursery/noProcessExit: the loop's timers never end, and exiting is how it restarts on new code.
     process.exit(0);
   });
-  void core.start({ closed: { onNotice: printNotice, onBuilt: () => undefined }, onError });
+  startCore();
   return reads;
 };
