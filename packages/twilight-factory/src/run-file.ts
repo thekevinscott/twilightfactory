@@ -150,7 +150,9 @@ const inShell = async (file: string, args: string[], { cwd, env = process.env, i
   const status = await new Promise<number>(resolve => {
     opened.waiting.set(id, resolve);
     idle(opened);
-    opened.child.stdin.write(`{ (${cd}${command}) <${stdin} >${quote(files.out)} 2>${quote(files.err)}; printf '%s %s\\n' ${id} $?; } &\n`);
+    // A non-interactive dash never reaps its background jobs, and their zombies ran CI's runner out of processes. Started
+    // from a subshell the shell waits for, each job is orphaned and init reaps it.
+    opened.child.stdin.write(`( { (${cd}${command}) <${stdin} >${quote(files.out)} 2>${quote(files.err)}; printf '%s %s\\n' ${id} $?; } & )\n`);
   });
   const [stdout, stderr] = await Promise.all([readFile(files.out).catch(() => Buffer.alloc(0)), readFile(files.err, 'utf8').catch(() => '')]);
   await Promise.all(Object.values(files).map(each => rm(each, { force: true })));
