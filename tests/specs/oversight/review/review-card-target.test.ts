@@ -3,40 +3,31 @@
  * Cards are read from the review site in a browser, and listed review files from the review server with tf's loop
  * running (#2370).
  */
-import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { freeReviewPort, serveReview } from '../../../review-server.ts';
 
 const WAIT_MS = 15_000;
 const REPO = 'thekevinscott/twilightfactory';
 const SHA = `4be0c3e${'0'.repeat(33)}`;
 
 let browser: Browser;
+// The cards' server reads nothing from its repo, since the browser stubs tf's loop, so the file shares one.
+let cardsUrl: string;
 beforeAll(async () => {
   browser = await chromium.launch();
+  cardsUrl = await serve(gitRepo());
 });
 afterAll(async () => {
   await browser?.close();
 });
 
 const serve = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
-  });
+  freeReviewPort(cwd);
+  return serveReview(cwd, env);
 };
 
 const flag = (extra: Record<string, unknown>) => ({
@@ -63,7 +54,6 @@ const flag = (extra: Record<string, unknown>) => ({
 // The review site's card for `flagged`, with tf's loop stubbed at the browser: /api/reviews lists only it, and it has
 // no diff or merged pull request to read.
 const cardOf = async (flagged: Record<string, unknown>) => {
-  const url = await serve(gitRepo());
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
@@ -73,7 +63,7 @@ const cardOf = async (flagged: Record<string, unknown>) => {
   await page.route('**/api/reviews', route => route.fulfill(json([flagged])));
   await page.route('**/api/reviews/*/diff', route => route.fulfill(json({ files: [], merge: null })));
   await page.route('**/api/reviews/*/pull-request', route => route.fulfill({ status: 404, contentType: 'application/json', body: '{}' }));
-  await page.goto(url);
+  await page.goto(cardsUrl);
   await page.locator('#reviews article.card').waitFor({ timeout: WAIT_MS });
   return page.locator('#reviews').innerHTML();
 };

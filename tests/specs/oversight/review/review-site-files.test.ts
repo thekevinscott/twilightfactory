@@ -3,11 +3,12 @@
  * rendered with a toggle to its source (#1629). It is one VS Code view, like a codespace: a folder tree that expands in
  * place beside the open file, with no page load while browsing, and the URL tracks the open file (#1965).
  */
-import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { freeReviewPort, serveReview } from '../../../review-server.ts';
 
 // The first page builds VS Code's modules, so it waits longer than the other review specs.
 const WAIT_MS = 60_000;
@@ -27,28 +28,11 @@ afterAll(async () => {
   await browser?.close();
 });
 
-const serve = (cwd: string, env: Record<string, string | undefined>) => {
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
-  });
-};
-
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
 // The files are committed on origin/main; a draft left in the working tree is not.
-const openSite = async () => {
+const serveSite = async () => {
   const cwd = gitRepo();
   for (const [name, text] of Object.entries(FILES)) {
     mkdirSync(path.dirname(path.join(cwd, name)), { recursive: true });
@@ -58,10 +42,19 @@ const openSite = async () => {
   git(cwd, 'commit', '-q', '-m', 'files');
   git(cwd, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
   writeFileSync(path.join(cwd, 'src', 'draft.ts'), 'export const draft = 1;\n');
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+  freeReviewPort(cwd);
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
-  const url = await serve(cwd, env);
+  return { url: await serveReview(cwd, env), cwd };
+};
+
+// The tests that only read main share one site; one that moves main starts its own.
+let shared: { url: string; cwd: string };
+beforeAll(async () => {
+  shared = await serveSite();
+});
+
+const openSite = async ({ url, cwd } = shared) => {
   const page = await browser.newPage();
   onTestFinished(() => page.close());
   await page.goto(url);
@@ -181,7 +174,7 @@ const renderedText = async (page: Page, heading: string) => {
  * tab first loaded (#2267).
  */
 test("After main moves, Refresh lists main's new files and a reopened README shows main's new text", async () => {
-  const { url, page, cwd } = await openSite();
+  const { url, page, cwd } = await openSite(await serveSite());
   await page.goto(new URL('files/README.md', url).href);
   await expect.poll(() => renderedText(page, 'Demo repo'), { timeout: WAIT_MS }).toContain('Top readme.');
   await page

@@ -17,7 +17,12 @@ afterAll(async () => {
   await browser?.close();
 });
 
-const serve = (cwd: string) => serveReview(cwd);
+let url: string;
+beforeAll(async () => {
+  const cwd = gitRepo();
+  freeReviewPort(cwd);
+  url = await serveReview(cwd);
+});
 
 const SNAPSHOT = {
   builtAt: new Date().toISOString(),
@@ -44,9 +49,6 @@ const detail = (number: number) => ({
 // The loop is stubbed at the browser, so every poll answers the same snapshot and issue; the counts say how many it made.
 // The site opens on the mod tab, since the review tab is its default (#2182).
 const openSite = async (snapshot = SNAPSHOT) => {
-  const cwd = gitRepo();
-  freeReviewPort(cwd);
-  const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
   const polls = { pane: 0, issue: 0 };

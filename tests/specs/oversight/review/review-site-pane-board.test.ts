@@ -7,41 +7,26 @@
  * epic itself shows nowhere on the board (#2877). A card dragged between Icebox, Queued and Agent working changes its
  * issue through tf's loop: ices it, thaws it, or starts an agent on it (#2879).
  */
-import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { freeReviewPort, serveReview } from '../../../review-server.ts';
 
 const WAIT_MS = 15_000;
 const REPO = 'https://github.com/thekevinscott/twilightfactory';
 
 let browser: Browser;
+let site: string;
 beforeAll(async () => {
   browser = await chromium.launch();
-});
+  const cwd = gitRepo();
+  freeReviewPort(cwd);
+  site = await serveReview(cwd);
+}, 60_000);
 afterAll(async () => {
   await browser?.close();
 });
-
-const serveWith = (cwd: string, env: NodeJS.ProcessEnv) => {
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
-  });
-};
-
-const serve = (cwd: string) => serveWith(cwd, process.env);
 
 // #9 waits, #8 has an agent, #7's pull request is open, #6's pull request #60 rides the train, and #2 and #1 are
 // iceboxed. Epic #5 waits, with sub-issue #4 at work and #3 iced under it.
@@ -79,9 +64,6 @@ const SYSTEM = {
 
 // The loop is stubbed at the browser, so the page reads exactly this snapshot and these trains.
 const openBoard = async (posted: string[] = []) => {
-  const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
   onTestFinished(() => page.close());
   await page.route(/\/api\/issues\/\d+\/\w+/, route => {
@@ -92,7 +74,7 @@ const openBoard = async (posted: string[] = []) => {
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state: SNAPSHOT, settings: {}, agents: [] }) }),
   );
   await page.route('**/api/system*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SYSTEM) }));
-  await page.goto(new URL('mod/', url).href);
+  await page.goto(new URL('mod/', site).href);
   const pane = page.locator('section.pane[aria-label="tf"] .mod-pane');
   await pane.locator('.issue-row[data-number="9"]').waitFor({ timeout: WAIT_MS });
   await pane.locator('button[data-layout="board"]').click();
@@ -185,7 +167,7 @@ test("POST /issues/<N>/icebox and /thaw on tf's loop label and unlabel that issu
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('claim/issue', log), GH_TOKEN: 'gho_board_icebox' });
-  const url = await serveWith(cwd, env);
+  const url = await serveReview(cwd, env);
 
   expect((await fetch(`${url}api/issues/12/icebox`, { method: 'POST' })).status).toBe(200);
   expect((await fetch(`${url}api/issues/12/thaw`, { method: 'POST' })).status).toBe(200);
