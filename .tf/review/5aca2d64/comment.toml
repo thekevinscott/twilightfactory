@@ -1,0 +1,11 @@
+target = "pr"
+commit = "7945b51ca"
+level = 2
+comment = """
+Changed: Two specs changed to fix main. The throughput charts spec now ignores the machine flowcharts on the system tab when it checks that no chart is SVG. The fast-delivery spec now waits until tf's agent start has finished before it marks the agent done.
+Why: Main failed on both (#3764). The flowcharts are SVG by design and only sometimes drew before the check. The delivery spec matched an earlier log line and marked the agent done while tf's start was still waiting.
+Risk: Both are test changes made without you. If an SVG chart came back inside a machine figure, the charts spec would miss it.
+Check: Nothing, for the record.
+"""
+source = "issue #3764"
+created = 2026-12-12T11:30:51Z
