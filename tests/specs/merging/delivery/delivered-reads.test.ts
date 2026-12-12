@@ -4,9 +4,8 @@
  * issue per tick spent the token's shared rate limit. Driven through `tf run` on issue 12 and its open pull request #40,
  * against a bare origin and fixture GitHub (#2370).
  */
-import { setTimeout as sleep } from 'node:timers/promises';
 import { expect, test } from 'vitest';
-import { BRANCH, change, delivery, git, ISSUE_STATE, issueEntry, remoteHead, runLoop, worktree, writeState } from './delivery-loop.ts';
+import { BRANCH, change, delivery, git, ISSUE_STATE, issueEntry, poll, remoteHead, runLoop, worktree, writeState } from './delivery-loop.ts';
 
 interface Sent {
   method: string;
@@ -28,8 +27,11 @@ test("An issue whose pull request is open costs no read of its branch's pull req
   branchPulls([{ sha: head }]);
   writeState(dir, ISSUE_STATE, { state: 'complete', tries: 1 });
   const loop = await runLoop(checkout, fixture.dir);
-  // The issues tick every refresh, two seconds under runLoop, and print no line of their own, so this waits out four.
-  await sleep(8000);
+  // The issues tick every refresh and print no line of their own. The agents machine ticks on the same refresh and does,
+  // so five of its ticks span at least four of the issues'.
+  const agentTicks = () => loop.output().match(/^tick: agents \d+$/gm)?.length ?? 0;
+  const from = agentTicks();
+  await expect.poll(agentTicks, poll).toBeGreaterThanOrEqual(from + 5);
   expect(remoteHead(origin, BRANCH)).toBe(head);
   expect(branchReads(loop.sent() as Sent[])).toEqual([]);
 }, 90_000);

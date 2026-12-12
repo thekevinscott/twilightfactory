@@ -2,7 +2,6 @@
  * `tf run` coalesces bursts of GitHub changes. Each `changed:` line makes the Claude Code mod read all of GitHub again in a new process, with no ETags (#1139).
  */
 import { type ChildProcess, spawn } from 'node:child_process';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, expect, test } from 'vitest';
 
 const started: ChildProcess[] = [];
@@ -41,10 +40,11 @@ test('tf run folds a burst of open issue list changes into a few changed: issues
   const settled = polled(FOLD_WATCHES);
   await expect.poll(listReads, { timeout: 15_000 }).toBeGreaterThanOrEqual(settled);
   const before = changes();
-  // The burst must end inside one fold, so its spacing is the scenario, not a wait.
+  // Each change waits for the loop's next read of the list, a watch, so the burst ends inside one fold.
   for (let flip = 0; flip < 10; flip += 1) {
     proxyEnv(flip % 2 === 0 ? 'pr-pane/fading-merged' : 'pr-pane/fading', log);
-    await sleep(WATCH_MS);
+    const read = listReads();
+    await expect.poll(listReads, { timeout: 15_000 }).toBeGreaterThan(read);
   }
   // Until the fold's closing line, or past the fold when there is none, then a few polls for a line after it.
   const folded = polled(FOLD_WATCHES);

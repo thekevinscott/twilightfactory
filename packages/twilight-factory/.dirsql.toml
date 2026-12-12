@@ -21,6 +21,46 @@ for (const file of process.argv.slice(1)) {
   for (const [key, value] of Object.entries(parsed)) { console.log(JSON.stringify({ key, value: JSON.stringify(value) })); }
 }"'''
 
+# A copy of the repository's rulesets, .twilightfactory/rulesets.json, as GitHub's detail read gives each (#3398). The
+# train tick reads main's from it. `conditions`, `bypass_actors` and `rules` are JSON.
+[[table]]
+name = "rulesets"
+ddl = "CREATE TABLE rulesets (id INTEGER, name TEXT, target TEXT, source_type TEXT, enforcement TEXT, conditions TEXT, bypass_actors TEXT, rules TEXT)"
+glob = "rulesets.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let parsed;
+  try { parsed = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Array.isArray(parsed)) { continue; }
+  const text = value => (typeof value === 'string' ? value : null);
+  const json = value => (value === undefined ? null : JSON.stringify(value));
+  for (const ruleset of parsed) {
+    if (!Number.isInteger(ruleset?.id)) { continue; }
+    console.log(JSON.stringify({
+      id: ruleset.id,
+      name: text(ruleset.name),
+      target: text(ruleset.target),
+      source_type: text(ruleset.source_type),
+      enforcement: text(ruleset.enforcement),
+      conditions: json(ruleset.conditions),
+      bypass_actors: json(ruleset.bypass_actors),
+      rules: json(ruleset.rules),
+    }));
+  }
+}"'''
+
+# One row once that copy is on file, so a repository with no rulesets is told apart from a copy not yet made.
+[[table]]
+name = "ruleset_copies"
+ddl = "CREATE TABLE ruleset_copies (count INTEGER)"
+glob = "rulesets.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let parsed;
+  try { parsed = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (Array.isArray(parsed)) { console.log(JSON.stringify({ count: parsed.length })); }
+}"'''
+
 # The agent machine's state file in each worktree: `agent` for an issue's agent, `pr` for a pull request's. `worktree` is
 # its directory under .worktrees/, which is its branch. `refusal` is the mod's last refused start as JSON (#1293).
 # `starting` is the pid of the session asking for the subagent, until it starts or the ask fails (#2283).
@@ -391,6 +431,27 @@ for (const file of process.argv.slice(1)) {
       url: text(comment.url),
       created_at: text(comment.createdAt),
       bot: comment.bot === true ? 1 : 0,
+    }));
+  }
+}"'''
+
+# The check runs on each running CI run's head commit, .twilightfactory/check-runs/<sha>.json (#3395). The state read
+# sums a running tests run's `tests progress` checks from them; `title` and `summary` are each check's output.
+[[table]]
+name = "check_runs"
+ddl = "CREATE TABLE check_runs (sha TEXT, id INTEGER, name TEXT, status TEXT, conclusion TEXT, title TEXT, summary TEXT, PRIMARY KEY (sha, id))"
+glob = "check-runs/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let commit;
+  try { commit = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (typeof commit?.sha !== 'string' || !Array.isArray(commit.checkRuns)) { continue; }
+  const text = value => (typeof value === 'string' ? value : null);
+  for (const check of commit.checkRuns) {
+    if (!Number.isInteger(check?.id)) { continue; }
+    console.log(JSON.stringify({
+      sha: commit.sha, id: check.id, name: text(check.name), status: text(check.status), conclusion: text(check.conclusion),
+      title: text(check.title), summary: text(check.summary),
     }));
   }
 }"'''

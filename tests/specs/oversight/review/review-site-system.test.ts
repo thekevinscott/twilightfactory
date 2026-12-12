@@ -2,7 +2,6 @@
  * The review site has a system tab (#1926). Each open train pull request is a lane with what its test run is doing
  * (#2574), every open pull request a cell on the train it rides, the rest apart with why, and a split's culprit marked.
  */
-import { setTimeout as sleep } from 'node:timers/promises';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 import { cells, lane, REPO, run, serve, setUp, WAIT_MS, write } from './system-fixture.ts';
@@ -161,9 +160,9 @@ test("A running train's step and specs count come from gh's watch, with no jobs 
 
   const sent = (pathname: string) => requestLog(loopLog(log)).filter(({ url: at }) => new URL(at).pathname === pathname);
   // Ten of gh's pull-request polls, at the same pace as its train watch, span several of the loop's ticks.
-  while (sent(`/repos/${REPO}/pulls`).filter(({ headers }) => headers['x-tf-path'] === 'event').length < 10) {
-    await sleep(100);
-  }
+  await expect
+    .poll(() => sent(`/repos/${REPO}/pulls`).filter(({ headers }) => headers['x-tf-path'] === 'event').length, { timeout: 60_000, interval: 100 })
+    .toBeGreaterThanOrEqual(10);
   for (const pathname of [jobs, checks]) {
     const reads = sent(pathname);
     expect(reads.length).toBeGreaterThan(1);

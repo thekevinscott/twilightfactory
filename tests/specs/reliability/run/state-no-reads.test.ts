@@ -50,7 +50,17 @@ const loopWithScreen = async (timers: Record<string, string>) => {
     PATH: `${stubBin()}:${process.env.PATH}`,
     XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
   };
-  started.push(spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...shared, ...proxyEnv('pr-pane/recent', loopLog) }, stdio: 'ignore' }));
+  const loop = spawn(cli[0], [...cli.slice(1), 'run', '--ticks'], {
+    cwd,
+    env: { ...shared, ...proxyEnv('pr-pane/recent', loopLog) },
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
+  started.push(loop);
+  let output = '';
+  loop.stdout.on('data', (chunk: Buffer) => {
+    output += chunk.toString();
+  });
+  const mainTicks = () => output.match(/^tick: main \d+$/gm)?.length ?? 0;
   const env = { ...shared, ...proxyEnv('pr-pane/recent', commandLog) };
   await answered(() => spawnSync(cli[0], [...cli.slice(1), 'active', '--json'], { cwd, env }).status === 0);
   const tf = (...args: string[]) =>
@@ -60,7 +70,7 @@ const loopWithScreen = async (timers: Record<string, string>) => {
     );
   const state = async () => JSON.parse((await tf('state', '--json')) ?? 'null');
   const listed = async () => (await state())?.issues?.map((issue: { number: number }) => issue.number);
-  return { loopLog, commandLog, tf, listed };
+  return { loopLog, commandLog, tf, listed, mainTicks };
 };
 
 const slow = { TF_WATCH_MS: '600000', TF_REFRESH_MS: '600000', TF_POLL_MS: '600000' };
@@ -82,12 +92,13 @@ test('tf state sends nothing to GitHub from the loop when a screen asks', async 
 
 /** The loop reads what a screen shows when a GitHub event fires, not on its refresh timer (#1391). The repository's newest comments are read only for the state, so they count its reads, from after the first polls' events settle (#1667). */
 test('the loop does not reread the state on its refresh timer', async () => {
-  const { loopLog, listed } = await loopWithScreen({ ...slow, TF_REFRESH_MS: '100' });
+  const { loopLog, listed, mainTicks } = await loopWithScreen({ ...slow, TF_REFRESH_MS: '100' });
   await expect.poll(listed, { timeout: 15_000 }).toEqual([91, 90]);
   const notes = () => requestLog(loopLog).filter(({ url }) => url.includes('/issues/comments?')).length;
   const before = await steady(notes);
-  // The loop prints nothing per tick, so this is a span of eight refreshes.
-  await sleep(800);
+  // Main reruns on the refresh timer, so eight of its ticks span eight refreshes.
+  const ticked = mainTicks();
+  await expect.poll(mainTicks, { timeout: 15_000 }).toBeGreaterThanOrEqual(ticked + 8);
   expect(notes()).toBe(before);
 }, 60_000);
 

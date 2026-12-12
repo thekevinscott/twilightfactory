@@ -7,14 +7,12 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { type Browser, type BrowserContext, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 import { chatSession, sessionEnv } from './chat-session.ts';
 import { freeReviewPort, serveReview } from '../../../review-server.ts';
 
 const WAIT_MS = 15_000;
-const DOWN_MS = 2000;
 
 let browser: Browser;
 beforeAll(async () => {
@@ -99,16 +97,20 @@ test('The review chat takes a message from the keyed link, a reload, a bookmark 
   await send(bookmark, 'From my bookmark.');
   await expect.poll(session.sent, { timeout: WAIT_MS }).toEqual(['From the link.', 'After a reload.', 'From my bookmark.']);
 
+  // The page's chat stream finds the loop gone before it starts again.
+  const down = bookmark.waitForResponse(answer => new URL(answer.url()).pathname === '/api/chat/stream' && answer.status() === 503, {
+    timeout: WAIT_MS,
+  });
   stopLoops(realpathSync(cwd));
-  await sleep(DOWN_MS);
+  await down;
   githubChanged(log);
   const chat = chatOf(bookmark);
+  const answered = () => bookmark.waitForResponse(answer => new URL(answer.url()).pathname === '/api/chat', { timeout: WAIT_MS });
   await expect
     .poll(
       async () => {
         await chat.getByRole('textbox').fill('After a restart.');
-        await chat.getByRole('button', { name: 'Send' }).click();
-        await sleep(500);
+        await Promise.all([answered(), chat.getByRole('button', { name: 'Send' }).click()]);
         return session.sent().includes('After a restart.');
       },
       { timeout: 30_000 },

@@ -47,7 +47,7 @@ Actions:
 - **NEXT**: once one of the pull requests waiting behind the train in flight has waited over 30 minutes, or Kevin asked for the next train now, starts another train for all of them: candidate feeders not riding it. It builds them on main as a fix train, `train-2`, or the lowest free number from 2, titled "Train 2",, and opens its pull request into main with auto-merge on (#2217). From then on they are that train's, as a fix train's members are: it is rebuilt when it conflicts with main, splits on failure and names a lone culprit, and the regular train leaves them out until it lands or they leave it.
 - **WAIT**: nothing. Also what BUILD and NEXT become while the runners are full. GitHub lands a passed train PR on its own; tf never moves main.
 
-Before the machine runs, each tick makes main's ruleset require the "Train tests" check, not up to date with main, and allow merge commits, so no pull request lands on main beside the train (#1877). A ruleset already set up that way is left alone. A failure is shown in tf's pane and the tick goes on.
+Before the machine runs, each tick makes main's ruleset require the "Train tests" check, not up to date with main, and allow merge commits, so no pull request lands on main beside the train (#1877). It reads the rulesets from tf's copy, which tf polls from GitHub, and the first tick waits for that copy; a tick with no copy yet skips this step (#3398). A ruleset already set up that way is left alone. A failure is shown in tf's pane and the tick goes on.
 
 A tick that hasn't finished after five minutes (`TF_TRAIN_TICK_MS`), such as one waiting on a GitHub call that never answers, shows `tf: train: tick did not finish` in tf's pane, and the next tick runs (#2383).
 
