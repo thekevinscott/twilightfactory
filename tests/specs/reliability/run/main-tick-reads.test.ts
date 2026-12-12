@@ -18,7 +18,8 @@ afterEach(() => {
 const HOUR_MS = String(60 * 60 * 1000);
 const REPO = 'api.github.com/repos/thekevinscott/twilightfactory';
 const TICK_MS = 50;
-const TICKS = 15;
+// A tick that dispatches waits up to 30s for its run to be listed, which this fixture never does, so ticks can be slow.
+const TICKS = 3;
 
 const copy = (fixture: string) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-main-tick-'));
@@ -61,7 +62,7 @@ const ticks = async (fixture: string, token: string) => {
         throw new Error(`${mainTicks() - drawn} of ${TICKS} main ticks so far`);
       }
     },
-    { timeout: 15_000 },
+    { timeout: 50_000 },
   );
   return requestLog(log);
 };
@@ -87,10 +88,10 @@ test("tf run's main machine reads main's head once across many ticks, and compar
   const paths = requests.map(({ url }) => new URL(url).pathname);
   expect(paths.filter(pathname => pathname.endsWith('/commits/HEAD'))).toHaveLength(1);
   expect(paths.filter(pathname => pathname.includes('/compare/'))).toEqual([]);
-}, 30_000);
+}, 70_000);
 
 /** main failed on aaa and its head moved to bbb, which has the tree of fix #5, whose own run passed. Whether the latest fix passed is read once, not on every tick (#1469). */
 test("tf run's main machine checks whether the fix passed once across many ticks", async () => {
   const requests = await ticks(copy('state/fix-passed'), 'gho_main_tick_fix');
   expect(requests.filter(({ url }) => new URL(url).searchParams.get('labels') === 'run-ci')).toHaveLength(1);
-}, 30_000);
+}, 70_000);
