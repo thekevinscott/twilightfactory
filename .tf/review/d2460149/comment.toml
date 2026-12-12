@@ -1,0 +1,14 @@
+target = "file"
+commit = "623637e2a"
+file = "packages/twilight-factory/src/commit-statuses.ts"
+line = 1
+column = 1
+level = 1
+comment = """
+Changed: tf keeps the commit statuses of main's head, and of a failed run's commit, in its local store, and its dispatch of tests and its fixer check read tf's marks there instead of asking GitHub. tf puts each mark it writes into the store at once, and the store only ever adds statuses.
+Why: #3396 moves commit statuses onto the local store, as #3273 asks of every GitHub read.
+Risk: The one-dispatch-per-commit guard now trusts the store. After a restart the dispatch waits for gh's first statuses read to land in the store (up to the input wait); if that read fails, a head marked within the last 5 minutes could be dispatched twice.
+Check: That main still gets one tests run per commit after a restart of tf.
+"""
+source = "issue #3396"
+created = 2026-12-11T17:39:43Z

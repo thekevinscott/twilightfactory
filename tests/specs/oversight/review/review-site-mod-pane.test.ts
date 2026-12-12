@@ -7,11 +7,9 @@
  * with it (#2144). The status row sits across the top of the page, above the chat and the pane (#2181). The pane
  * opens on its `mod` tab, at `/mod/` (#2182).
  */
-import { type ChildProcess, spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
-import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { freeReviewPort, serveReview } from '../../../review-server.ts';
 
 const WAIT_MS = 15_000;
 
@@ -26,26 +24,12 @@ afterAll(async () => {
 // A closed row holds and fades for a second and a half, not the 6.5 s a person sees, as the mod's fade specs set it (#3051).
 const FADE_ENV = { TF_FADE_HOLD_MS: '1000', TF_FADE_MS: '500' };
 
-const serve = (cwd: string) => {
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], {
-    cwd,
-    env: { ...process.env, ...FADE_ENV },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
-  });
-};
+let url: string;
+beforeAll(async () => {
+  const cwd = gitRepo();
+  freeReviewPort(cwd);
+  url = await serveReview(cwd, { ...process.env, ...FADE_ENV });
+});
 
 // A snapshot as tf's loop answers /state: main being fixed, a release due, and issues in every shape the list draws.
 const SNAPSHOT = {
@@ -91,9 +75,6 @@ const fadingSeen = (page: Page) => page.evaluate(() => [...(globalThis as unknow
 // The loop is stubbed at the browser, so the page reads exactly these snapshots: each read of /pane answers the next
 // one, and the last one from then on.
 const openSite = async (states: object[] = [SNAPSHOT], live: object[] = LIVE, issue: object = { number: 6, state: 'closed', stateReason: 'not_planned' }) => {
-  const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
   let reads = 0;

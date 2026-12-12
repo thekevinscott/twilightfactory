@@ -10,14 +10,16 @@ import { freeReviewPort, serveReview } from '../../../review-server.ts';
 const WAIT_MS = 15_000;
 
 let browser: Browser;
+let url: string;
 beforeAll(async () => {
   browser = await chromium.launch();
+  const cwd = gitRepo();
+  freeReviewPort(cwd);
+  url = await serveReview(cwd);
 });
 afterAll(async () => {
   await browser?.close();
 });
-
-const serve = (cwd: string) => serveReview(cwd);
 
 const SNAPSHOT = {
   builtAt: new Date().toISOString(),
@@ -27,9 +29,6 @@ const SNAPSHOT = {
 
 // The loop is stubbed at the browser, so the mod tab reads this snapshot.
 const openSite = async (at = '') => {
-  const cwd = gitRepo();
-  freeReviewPort(cwd);
-  const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
   await page.route('**/api/pane*', route =>
