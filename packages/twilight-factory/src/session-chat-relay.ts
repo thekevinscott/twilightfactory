@@ -1,6 +1,6 @@
 import { request } from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { socketPath } from './active-session.js';
+import { socketPath } from './loop-socket.js';
 import { githubRepo } from './github-repo.js';
 
 const RETRY_MS = 1000;

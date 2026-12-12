@@ -1,0 +1,14 @@
+target = "file"
+commit = "6be9f2387"
+file = "packages/twilight-factory/src/run.ts"
+line = 104
+column = 1
+level = 3
+comment = """
+Changed: Under `tf run --ticks`, the loop now loads its quiet counter before it opens its socket, so it starts a little later in spec runs.
+Why: Main now opens the socket before loading GitHub's client (#3659), and the quiet counter this pull request adds needs that client while still counting the first state read (#3681).
+Risk: It applies only to `--ticks`, which specs use. A spec that times how fast the socket answers under `--ticks` would see the extra load.
+Check: That the socket-speed specs from #3659 still pass.
+"""
+source = "pr #3695"
+created = 2026-12-12T06:16:56Z
