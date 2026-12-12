@@ -1,0 +1,14 @@
+target = "file"
+commit = "ac1901d20"
+file = "tests/specs/guardrails/no-fixed-waits.test.ts"
+line = 42
+column = 1
+level = 2
+comment = """
+Changed: The no-fixed-waits guard now lets the pause spec wait 3 seconds to show a paused loop does nothing.
+Why: The train failed on that wait (#3669); a loop that stays quiet marks no event to wait on, so only a window can show it.
+Risk: It adds an exception to the guard without Kevin. The wait costs 3 seconds and could miss a tick that comes later.
+Check: That the exception reads as a real window, like the budget specs' windows.
+"""
+source = "pr #3676"
+created = 2026-12-12T09:30:00Z

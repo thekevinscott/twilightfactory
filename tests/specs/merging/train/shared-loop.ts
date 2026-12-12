@@ -2,9 +2,8 @@ import { execFile } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
-import { afterAll, beforeAll } from 'vitest';
+import { afterAll, beforeAll, vi } from 'vitest';
 import { github, loopEnv, loopView, repos, spawnLoop } from './train-loop.ts';
 
 const tfIn = (cwd: string, env: NodeJS.ProcessEnv, command: string) => promisify(execFile)(cli[0], [...cli.slice(1), command], { cwd, env });
@@ -31,18 +30,7 @@ export const sharedLoop = () => {
     const env = loopEnv(fixture.dir, requests.log, 2000, runtimeDir());
     shared = { env, log: requests.log, spawned: spawnLoop(checkout, env, () => mod) };
     // Paused until the first test's runLoop, once its socket answers.
-    const until = Date.now() + 30_000;
-    while (
-      !(await tfIn(checkout, env, 'pause').then(
-        () => true,
-        () => false,
-      ))
-    ) {
-      if (Date.now() > until) {
-        throw new Error("the shared loop's socket never answered tf pause");
-      }
-      await sleep(200);
-    }
+    await vi.waitFor(() => tfIn(checkout, env, 'pause'), { timeout: 30_000, interval: 200 });
   }, 60_000);
   afterAll(() => {
     shared?.spawned.child.kill('SIGKILL');
