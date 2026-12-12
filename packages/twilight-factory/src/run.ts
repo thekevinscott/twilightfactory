@@ -93,6 +93,8 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
     openings: async () => ({ openings: await (await import('./issue-files.js')).issueOpenings(cwd) }),
     bugIssues: async () => ({ issues: await (await import('./issue-files.js')).bugIssues(cwd) }),
     systemChanges: onRan,
+    pause: later('pause'),
+    resume: later('resume'),
   };
   // A second loop for the repository would unlink the running one's socket and act on GitHub beside it (#1635).
   const serving = githubRepo(cwd).then(async repo => {

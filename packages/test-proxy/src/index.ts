@@ -27,6 +27,8 @@ export interface Session {
   fetch: typeof undiciFetch;
   requests: Request[];
   next: (match: (request: Request) => boolean) => Promise<Request>;
+  /** Forgets the session's requests and restarts its `@<n>` sequences, so one session serves test after test. */
+  reset: () => void;
 }
 
 export interface Proxy {
@@ -193,6 +195,12 @@ export const startProxy = async ({ mode = 'replay', recordings, refuse }: { mode
       calls: new Map(),
       answered: new Set(),
       waiting: [],
+      reset: () => {
+        state.requests.length = 0;
+        state.calls.clear();
+        state.answered.clear();
+        state.waiting = [];
+      },
       next: match =>
         new Promise(resolve => {
           const found = state.requests.find(request => state.answered.has(request) && match(request));

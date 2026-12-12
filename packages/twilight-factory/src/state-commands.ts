@@ -1,4 +1,5 @@
 import { type Command, Option } from 'commander';
+import { registerPauseCommands } from './pause-commands.js';
 
 const needsJson = (command: Command) => {
   if (!command.optsWithGlobals().json) {
@@ -6,7 +7,7 @@ const needsJson = (command: Command) => {
   }
 };
 
-// The read-only commands that ask tf's loop, and the release button's.
+// The commands that ask tf's loop, and the release button's.
 export const registerStateCommands = (program: Command) => {
   program
     .command('state')
@@ -125,4 +126,5 @@ export const registerStateCommands = (program: Command) => {
     .action(async (name: string) => {
       process.stdout.write(`${JSON.stringify(await (await import('./loop-asks.js')).loopRunAgent(process.cwd(), name))}\n`);
     });
+  registerPauseCommands(program);
 };

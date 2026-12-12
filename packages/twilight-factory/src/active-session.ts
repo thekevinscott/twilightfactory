@@ -182,6 +182,18 @@ const addDispatch = (postsAt: Map<string, (url: URL) => Promise<object>>, dispat
   }
 };
 
+// `tf pause` and `tf resume`, which specs reset a shared loop with (#3669).
+const addPause = (postsAt: Map<string, (url: URL) => Promise<object>>, reads?: LoopReads) => {
+  for (const [at, change] of [
+    ['/pause', reads?.pause],
+    ['/resume', reads?.resume],
+  ] as const) {
+    if (change) {
+      postsAt.set(at, change);
+    }
+  }
+};
+
 // The review site's system tab (#1926) and analytics tab (#2866).
 const addTabs = (readsAt: Map<string, (url: URL) => Promise<object>>, reads?: LoopReads) => {
   for (const [at, read] of [
@@ -286,6 +298,7 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
     postsAt.set('/agents/run', url => runAgent(param(url, 'name')));
   }
   addDispatch(postsAt, reads?.dispatch);
+  addPause(postsAt, reads);
   const reviews = reads?.reviews;
   if (reviews) {
     readsAt.set('/reviews', reviews.list);

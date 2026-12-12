@@ -68,6 +68,9 @@ export interface LoopReads {
   dispatch?: (kind: 'plain') => Promise<object>;
   // Each line the loop prints as a notice from now on, for the review site's toasts; returns the unsubscribe (#2109).
   notices?: (listener: (line: string) => void) => () => void;
+  // `tf pause` stops the machines and drops what they hold; `tf resume` starts them on the repo and GitHub as they are (#3669).
+  pause?: () => Promise<object>;
+  resume?: () => Promise<object>;
   // Every machine's state and inputs: the whole set at once, then again after each change; returns the unsubscribe (#2533).
   machines?: (listener: (machines: object[]) => void) => () => void;
 }
