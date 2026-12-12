@@ -1,4 +1,5 @@
 import type { Command } from 'commander';
+import type { Flakes } from './flakes.js';
 
 export const registerThroughput = (program: Command) =>
   program
@@ -12,8 +13,8 @@ export const registerThroughput = (program: Command) =>
       const [
         { bugsTable, throughput, throughputTable, tokensTable, weekAgo, withFailing },
         { agentStartsTable },
-        { loopBugIssues, loopFailing, loopOpenings },
-        { flakes, flakesTable },
+        { loopBugIssues, loopFailing, loopFlakes, loopOpenings },
+        { flakesTable },
       ] = await Promise.all([import('./throughput.js'), import('./agent-starts.js'), import('./loop-asks.js'), import('./flakes.js')]);
       const first = since ?? weekAgo();
       // With no loop running, merges still count; only their issue-to-merge times are missing (#3210).
@@ -26,9 +27,14 @@ export const registerThroughput = (program: Command) =>
         throughput(process.cwd(), first, opened, issues),
         // The merges need no loop, so without one throughput still prints them (#1646).
         loopFailing(process.cwd(), first).catch((error: Error) => {
-          process.stderr.write(`tf: no time failing: ${error.message}\n`);
+          process.stderr.write(`tf: no time failing: ${error.message}
+`);
         }),
-        flakes(process.cwd(), first),
+        // Without a loop to ask, there are no flakes to count.
+        loopFlakes(process.cwd(), first).then(
+          body => body as unknown as Flakes,
+          (): Flakes => ({ days: [], tests: [] }),
+        ),
       ]);
       const full = failing ? { ...report, days: withFailing(report.days, failing, first), failing } : report;
       const tables = [

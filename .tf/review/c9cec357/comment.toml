@@ -1,0 +1,11 @@
+target = "pr"
+commit = "448c3690"
+level = 2
+comment = """
+Changed: This pull request no longer changes the robot list's run-now spec. It keeps main's version, which waits out the dialog's grace and presses Enter once.
+Why: Main fixed the same flaky step at its root while this was open (#3465), and its retry loop would have undone that fix.
+Risk: The pull request now carries only this note. If #3460's flake came from some other step, main's fix does not cover it.
+Check: That tf-mod-scheduled-agents stops showing up among failed trains' flakes.
+"""
+source = "pr #3466"
+created = 2026-12-11T22:40:25Z

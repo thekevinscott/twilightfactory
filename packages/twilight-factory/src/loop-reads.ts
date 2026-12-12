@@ -44,6 +44,8 @@ export interface LoopReads {
   analytics?: () => Promise<object>;
   // Main's spells of failing since a day, for `tf throughput` (#3218).
   failing?: (since: string) => Promise<import('./failing.js').Spell[]>;
+  // `tf throughput`'s flaky train failures since a day, from the synced runs in the loop's dirsql (#3335).
+  flakes?: (since: string) => Promise<object>;
   // When each issue in the loop's copy opened, for `tf throughput`, since only the loop opens dirsql (#1474, #3210).
   openings?: () => Promise<object>;
   // The local issue copy's bugs, for `tf throughput`, which may not open dirsql itself (#3211).

@@ -48,21 +48,18 @@ const run = (displayTitle: string, id = 1, conclusion = 'success'): gh.Run => ({
   displayTitle,
   url: `https://github.com/${repo}/actions/runs/${id}`,
 });
-const cancelledJob = [{ jobs: [{ id: 20, conclusion: 'cancelled' }] }, 200] as [unknown, number];
-const annotations = (message: string) => [[{ message }, { message: 'The operation was canceled.' }], 200] as [unknown, number];
-const timeout = annotations('The job has exceeded the maximum execution time of 30m0s');
-const manualCancel = annotations('The run was canceled by @someone.');
-
-/** GitHub calls a job timeout a cancellation. tf needs it told apart from a run cancelled by hand. */
+/** GitHub calls a job timeout a cancellation. tf tells it apart from a run cancelled by hand by the job's annotations,
+ * which the caller reads from tf's copy of the run (#3394). */
 test('recentRuns reads a run cancelled by a job timeout as timed_out', async () => {
   const { github } = fakeSequence([
     [{ workflow_runs: [apiRun('Tests (plain)', 3, 'cancelled'), apiRun('Tests (plain)', 2, 'cancelled'), apiRun('Tests (plain)', 1)] }, 200],
-    cancelledJob,
-    timeout,
-    cancelledJob,
-    manualCancel,
   ]);
-  expect(await gh.recentRuns(github, repo)).toEqual([run('Tests (plain)', 3, 'timed_out'), run('Tests (plain)', 2, 'cancelled'), run('Tests (plain)', 1)]);
+  const timedOut = async (id: number) => id === 3;
+  expect(await gh.recentRuns(github, repo, 10, gh.WORKFLOW, timedOut)).toEqual([
+    run('Tests (plain)', 3, 'timed_out'),
+    run('Tests (plain)', 2, 'cancelled'),
+    run('Tests (plain)', 1),
+  ]);
 });
 
 /** Both run kinds dispatch on main, with the kind as the input the workflow names its run by. */

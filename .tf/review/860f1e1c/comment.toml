@@ -1,0 +1,11 @@
+target = "pr"
+commit = "7091fb50e"
+level = 2
+comment = """
+Changed: This pull request no longer changes the issue view's PR-URL spec; it keeps main's version, and only drops the unused closing-PR lookup from tf issue --json.
+Why: Main already moved the URL atop the PR tab (#993) and picks the tab's PR from the closing reference (#1327), so this PR's own spec edit for #939 was superseded.
+Risk: The PR's stricter check, that the URL is absent from the issue tab and sits right under the PR tab's title, is gone. main's version of that spec file also lacks imports for its proxy helpers, which is main's to fix.
+Check: That the issue view still shows the PR URL only on the PR tab.
+"""
+source = "pr #3573"
+created = 2026-12-11T22:36:18Z

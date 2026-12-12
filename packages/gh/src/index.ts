@@ -173,6 +173,8 @@ export {
   TRAIN_WORKFLOW,
   trainRuns,
   runKind,
+  TIMEOUT_ANNOTATION,
+  type TimedOut,
   tested,
   isTrainBranch,
   isLowPriority,
@@ -192,7 +194,6 @@ export * from './releases.js';
 export * from './jobs.js';
 export * from './test-run-watcher.js';
 export * from './train-run-watcher.js';
-export * from './finished-train-runs.js';
 export * from './fix-pull-requests.js';
 export * from './open-pull-requests.js';
 export * from './statuses.js';
