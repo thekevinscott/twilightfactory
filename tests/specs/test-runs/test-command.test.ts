@@ -28,10 +28,7 @@ const log = [
  * watch, and deletes the ref. The agent sees each failure and its message, and a non-zero exit (#1650).
  */
 test('tf test prints each failing test and its message from the run it dispatched, then deletes its ref', async () => {
-  const cwd = gitRepo();
-  const bare = mkdtempSync(path.join(tmpdir(), 'tf-origin-'));
-  execFileSync('git', ['init', '-q', '--bare', bare]);
-  execFileSync('git', ['config', 'remote.origin.pushurl', bare], { cwd });
+  const { cwd, origin: bare } = originRepo();
   const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8' }).trim();
 
   const fixture = mkdtempSync(path.join(tmpdir(), 'tf-test-command-'));
