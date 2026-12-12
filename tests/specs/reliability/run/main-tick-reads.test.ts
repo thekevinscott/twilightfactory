@@ -18,7 +18,7 @@ afterEach(() => {
 const HOUR_MS = String(60 * 60 * 1000);
 const REPO = 'api.github.com/repos/thekevinscott/twilightfactory';
 const TICK_MS = 50;
-// A tick that dispatches waits up to 30s for its run to be listed, which this fixture never does, so ticks can be slow.
+// A tick that dispatches waits up to 30s for its run to be listed, which go-plain never does, so its ticks are slow.
 const TICKS = 3;
 
 const copy = (fixture: string) => {
@@ -28,7 +28,7 @@ const copy = (fixture: string) => {
 };
 
 // tf run on `fixture`, its main machine ticking every 50ms while its GH polls hourly, so only the first poll reads.
-const ticks = async (fixture: string, token: string) => {
+const ticks = async (fixture: string, token: string, count = TICKS) => {
   const { log } = await proxyRequests();
   // A runtime folder of its own: another spec's loop on this repo holds the shared one's socket, and this loop would exit.
   const env = {
@@ -58,8 +58,8 @@ const ticks = async (fixture: string, token: string) => {
   const drawn = mainTicks();
   await vi.waitFor(
     () => {
-      if (mainTicks() < drawn + TICKS) {
-        throw new Error(`${mainTicks() - drawn} of ${TICKS} main ticks so far`);
+      if (mainTicks() < drawn + count) {
+        throw new Error(`${mainTicks() - drawn} of ${count} main ticks so far`);
       }
     },
     { timeout: 50_000 },
@@ -84,7 +84,7 @@ test("tf run's main machine reads main's head once across many ticks, and compar
   };
   writeFileSync(path.join(dir, REPO, 'actions/workflows/tests.yml/runs.json'), JSON.stringify({ total_count: 1, workflow_runs: [run] }));
   writeFileSync(path.join(dir, REPO, 'issues.json'), '[]');
-  const requests = await ticks(dir, 'gho_main_tick_head');
+  const requests = await ticks(dir, 'gho_main_tick_head', 1);
   const paths = requests.map(({ url }) => new URL(url).pathname);
   expect(paths.filter(pathname => pathname.endsWith('/commits/HEAD'))).toHaveLength(1);
   expect(paths.filter(pathname => pathname.includes('/compare/'))).toEqual([]);
