@@ -14,8 +14,6 @@ import { afterEach, expect, test } from 'vitest';
 const CEILING_MB = 180;
 
 const REFRESH_MS = 5000;
-// Past the 40 seconds over which V8 grew the loop's heap before #2373, at a pace that changed from run to run.
-const WARM_UP_MS = 6 * REFRESH_MS;
 const MEASURED_MS = 3 * REFRESH_MS;
 const SAMPLE_MS = 250;
 
@@ -27,6 +25,20 @@ const GRAPHQL = 'api.github.com/graphql';
 // About the live loop's 22 open pull requests, each closing a claimed issue whose agent delivered.
 const ISSUES = Array.from({ length: 22 }, (_, n) => 101 + n);
 const PULLS = ISSUES.map(issue => ({ number: issue + 100, issue }));
+
+// Under `--ticks` the loop prints a `settled:` line once it goes quiet: every watch has answered its first poll and no
+// machine runs (#3681). The window starts there rather than after a set warm-up (#3722).
+const settled = (loop: ChildProcess) =>
+  new Promise<void>((resolve, reject) => {
+    let output = '';
+    loop.stdout?.on('data', (chunk: Buffer) => {
+      output += chunk.toString();
+      if (/^settled: \d+ state reads$/m.test(output)) {
+        resolve();
+      }
+    });
+    loop.once('exit', code => reject(new Error(`tf's loop exited with ${code} before it settled`)));
+  });
 
 const started: ChildProcess[] = [];
 afterEach(() => {
@@ -199,7 +211,7 @@ const tree = (root: number) => {
 
 const mb = (kb: number) => Math.round(kb / 1024);
 
-/** Runs the real loop against 22 claimed issues with delivered agents and open pull requests, with a gh listener per pull request as the live loop has, and samples the resident memory of the loop and every process under it (#2236). It takes the median of those samples after six refreshes, so one sample that lands on a child forked a moment before it runs its program, still sharing the loop's pages, doesn't count them twice (#2373). The median and the peak are logged so the ceiling can be ratcheted down. The stand-in listeners hold about 1 MB each where the real gh holds about 18 MB, so the loop itself is most of what this measures. */
+/** Runs the real loop against 22 claimed issues with delivered agents and open pull requests, with a gh listener per pull request as the live loop has, and samples the resident memory of the loop and every process under it (#2236). It takes the median of those samples once the loop has settled, so one sample that lands on a child forked a moment before it runs its program, still sharing the loop's pages, doesn't count them twice (#2373). The median and the peak are logged so the ceiling can be ratcheted down. The stand-in listeners hold about 1 MB each where the real gh holds about 18 MB, so the loop itself is most of what this measures. */
 test(`tf's loop and its children stay under ${CEILING_MB} MB resident with ${PULLS.length} open pull requests`, { timeout: 120_000 }, async () => {
   const cwd = repoWithAgents();
   const requests = await proxyRequests();
@@ -213,10 +225,10 @@ test(`tf's loop and its children stay under ${CEILING_MB} MB resident with ${PUL
     TF_WATCH_MS: String(REFRESH_MS / 4),
     TF_POLL_MS: String(REFRESH_MS),
   };
-  const loop = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env, stdio: 'ignore' });
+  const loop = spawn(cli[0], [...cli.slice(1), 'run', '--ticks'], { cwd, env, stdio: ['ignore', 'pipe', 'ignore'] });
   started.push(loop);
   const pid = loop.pid ?? 0;
-  await sleep(WARM_UP_MS);
+  await settled(loop);
   const samples: ReturnType<typeof tree>[] = [];
   for (let waited = 0; waited < MEASURED_MS; waited += SAMPLE_MS) {
     samples.push(tree(pid));
