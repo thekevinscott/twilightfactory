@@ -232,7 +232,10 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
         Promise.all([issueOpenings(cwd).catch(() => ({})), bugIssues(cwd)]).then(([openings, found]) =>
           throughput(cwd, daysAgo(27), openings, found, daysAgo(6)),
         ),
-        readQueue(new Date(`${daysAgo(27)}T00:00:00`).toISOString()),
+        readQueue(new Date(`${daysAgo(27)}T00:00:00`).toISOString()).catch((error: unknown) => {
+          onError(error);
+          return [];
+        }),
         filed().catch((error: unknown) => {
           onError(error);
           return [];
