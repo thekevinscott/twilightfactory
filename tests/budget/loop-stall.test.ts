@@ -75,7 +75,7 @@ test(`tf's idle loop starts at most ${GIT_PER_SECOND} git processes a second and
     TF_POLL_MS: String(REFRESH_MS),
     XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
   };
-  const loop = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...env, PATH: `${git.bin}:${env.PATH}` }, stdio: 'ignore' });
+  const loop = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...env, PATH: `${git.bin}:${process.env.PATH}` }, stdio: 'ignore' });
   onTestFinished(() => {
     loop.kill('SIGKILL');
   });
