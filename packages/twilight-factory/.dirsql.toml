@@ -218,7 +218,8 @@ for (const file of process.argv.slice(1)) {
 
 # A copy of every pull request in the repository, .twilightfactory/pull-requests/<number>.json (#2694). The review
 # site's pr card reads it, for its title, body and url (#3276), its system tab, for the open ones (#3390), the pull
-# request tick, for which ones closed (#3388), and the pull-request and train machines are to read the open ones (#3386).
+# request tick, for which ones closed (#3388), and the pull-request and train machines are to read the open ones (#3386), and the issue view
+# reads it for a diff (#3402).
 # `head` and `head_sha` join with runs by branch and commit; `state` is open, closed or merged. `mergeable` is
 # mergeable, conflicting or unknown, as GitHub last computed it when the copy was read. `node_id` is GraphQL's id;
 # `draft` and `auto_merge` are 1 or 0; `labels` is a JSON array of names (#3403).
@@ -291,6 +292,30 @@ for (const file of process.argv.slice(1)) {
       url: text(comment.url),
       created_at: text(comment.createdAt),
       path: text(comment.path),
+    }));
+  }
+}"'''
+
+# Each open pull request's changed files, one row each, for the issue view's Diff tab (#3402). `patch` is null for a
+# binary or very large file, which GitHub gives no patch for. A closed pull request keeps none.
+[[table]]
+name = "pull_request_files"
+ddl = "CREATE TABLE pull_request_files (pull_request INTEGER, path TEXT, additions INTEGER, deletions INTEGER, patch TEXT, PRIMARY KEY (pull_request, path))"
+glob = "pull-requests/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let pr;
+  try { pr = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Number.isInteger(pr?.number) || !Array.isArray(pr.files)) { continue; }
+  for (const changed of pr.files) {
+    if (typeof changed?.path !== 'string') { continue; }
+    const count = value => (Number.isInteger(value) ? value : 0);
+    console.log(JSON.stringify({
+      pull_request: pr.number,
+      path: changed.path,
+      additions: count(changed.additions),
+      deletions: count(changed.deletions),
+      patch: typeof changed.patch === 'string' ? changed.patch : null,
     }));
   }
 }"'''

@@ -13,7 +13,6 @@ export const plainReads: Record<string, number[]> = {
   'GET /repos/{owner}/{repo}/issues/{issue_number}/comments': [1387, 1389, 1391, 1392],
   'GET /repos/{owner}/{repo}/pulls': [1387, 1389, 1390, 1391],
   'GET /repos/{owner}/{repo}/pulls/{pull_number}': [1387, 1390, 1392],
-  'GET /repos/{owner}/{repo}/pulls/{pull_number}/files': [1391],
   'query ClosingIssues': [1391],
   'query FixPullRequests': [1389],
   'query IssuePullRequestMap': [1389],
