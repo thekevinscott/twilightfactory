@@ -23,6 +23,7 @@ export default defineConfig({
   test: {
     include: suite ?? ['tests/**/*.test.ts'],
     exclude: suite ? configDefaults.exclude : [...configDefaults.exclude, 'tests/budget/**'],
+    globalSetup: [fileURLToPath(new URL('./global-setup.ts', import.meta.url))],
     setupFiles: [fileURLToPath(new URL('./setup.ts', import.meta.url))],
     // Each tf spec starts a multi-threaded tf; on 4 vCPUs, 2 workers cut the tf-spec median ~26% vs 3 for ~12% more wall (#274).
     maxWorkers: '50%',
