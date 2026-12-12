@@ -3,11 +3,9 @@
  * those opens it in the pane's own issue view, as a row does, so the page and its chat column stay in place (#2151).
  * Before, the link left the page for GitHub in the same tab.
  */
-import { type ChildProcess, spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
-import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { freeReviewPort, serveReview } from '../../../review-server.ts';
 
 const WAIT_MS = 15_000;
 
@@ -18,23 +16,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await browser?.close();
 });
-
-const serve = (cwd: string) => {
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
-  });
-};
 
 const SNAPSHOT = {
   builtAt: new Date().toISOString(),
@@ -54,11 +35,15 @@ const detail = (number: number) => ({
   comments: number === 6 ? [{ author: 'thekevinscott', createdAt: '2026-12-09T00:00:00Z', body: 'See https://github.com/o/r/issues/42' }] : [],
 });
 
+let url: string;
+beforeAll(async () => {
+  const cwd = gitRepo();
+  freeReviewPort(cwd);
+  url = await serveReview(cwd);
+});
+
 // The loop is stubbed at the browser, so the page reads exactly this snapshot and these issues.
 const openIssue = async () => {
-  const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
   await page.route('**/api/pane*', route =>
