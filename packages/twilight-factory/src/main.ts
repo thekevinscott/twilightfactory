@@ -8,6 +8,7 @@ import type { CreateAgentSessionRuntimeFactory } from '@earendil-works/pi-coding
 import { stageClaudeExecutable } from './claude-executable.js';
 import { registerThroughput } from './throughput-command.js';
 import { registerStateCommands } from './state-commands.js';
+import { registerPauseCommands } from './pause-commands.js';
 
 const require = createRequire(import.meta.url);
 const { version, description } = require('../package.json') as { version: string; description: string };
@@ -31,6 +32,7 @@ program
   });
 
 registerStateCommands(program);
+registerPauseCommands(program);
 
 program
   .command('set')

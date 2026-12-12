@@ -1,0 +1,11 @@
+target = "pr"
+commit = "33aafc22"
+level = 2
+comment = """
+Changed: tf has two new commands, `tf pause` and `tf resume`. Pause stops the running loop's machines and drops what it holds; resume starts them again on the repo and GitHub as they are, on the same loop. The failed-train specs now share one loop per file and reset it between tests this way.
+Why: Starting a loop in every test is most of the slow folders' time (#3669, part of #3654).
+Risk: The commands were named and added without you, and anyone can pause the real loop with them. A pause waits for running ticks up to the train tick's limit, so a hung tick makes it slow. Only failed-train.test.ts moved to a shared loop; the other train, delivery and agent specs still start their own.
+Check: That the names fit, and whether to move the rest of the train specs onto `sharedLoop()` in follow-up issues.
+"""
+source = "issue #3669"
+created = 2026-12-12T04:03:37Z
