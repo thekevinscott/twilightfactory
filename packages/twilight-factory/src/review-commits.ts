@@ -1,11 +1,6 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { runFile } from './run-file.js';
 
-const run = promisify(execFile);
-
-const MAX_BUFFER = 256 * 1024 * 1024;
-
-const git = async (cwd: string, args: string[]) => (await run('git', args, { cwd, encoding: 'utf8', maxBuffer: MAX_BUFFER })).stdout.trim();
+const git = async (cwd: string, args: string[]) => (await runFile('git', args, { cwd })).stdout.trim();
 
 const SHA = /^[0-9a-f]{4,40}$/i;
 
@@ -28,9 +23,8 @@ export const commitsOf = async (cwd: string, shas: string[]) => {
   if (asked.length === 0) {
     return known;
   }
-  const reading = run('git', ['cat-file', '--batch'], { cwd, encoding: 'buffer', maxBuffer: MAX_BUFFER });
-  reading.child.stdin?.end(asked.map(sha => `${sha}^{commit}\n`).join(''));
-  const out = await reading.then(
+  const input = asked.map(sha => `${sha}^{commit}\n`).join('');
+  const out = await runFile('git', ['cat-file', '--batch'], { cwd, encoding: 'buffer', input }).then(
     ({ stdout }) => stdout,
     () => Buffer.alloc(0),
   );

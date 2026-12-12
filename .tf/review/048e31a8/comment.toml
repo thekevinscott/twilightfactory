@@ -1,0 +1,11 @@
+target = "pr"
+commit = "a3bfb2fd"
+level = 1
+comment = """
+Changed: tf's loop now starts git, and its other commands, through one long-lived sh it starts with itself, instead of starting each one directly. Each command's output passes through a file under the temp folder that is deleted once read.
+Why: Each start copied the loop's hundreds of MB and blocked it for milliseconds, most of a profiled minute (#3700). A Node helper would have cost about 35 MB and broken the loop's memory budget, so it is a plain sh of a few MB.
+Risk: Every git the loop runs, pushes included, now goes through this path. If quoting or exit codes were wrong there, reads would fail or pushes would be misread. Commands like `tf state` still start git directly.
+Check: That the loop's pushes and worktree setup still work, and that the new budget's logged largest starter stays near a few MB.
+"""
+source = "issue #3700"
+created = 2026-12-12T06:31:36Z

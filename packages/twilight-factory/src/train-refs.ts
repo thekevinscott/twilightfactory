@@ -1,10 +1,9 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import * as gh from 'twilight-gh';
 import { FIX_TRAIN_GLOBS, type FixTrainInput, isFixTrainBranch } from './fix-train.js';
 import { clearStaleRefLocks } from './ref-locks.js';
 import { stillCurrent } from './train-tick-scope.js';
 import { serially } from './worktrees.js';
+import { runFile } from './run-file.js';
 
 // Git refs and GitHub runs that the train tick and the system view read.
 
@@ -18,7 +17,7 @@ export const git = async (cwd: string, ...args: string[]) => {
   if (args[0] === 'push') {
     stillCurrent();
   }
-  return (await promisify(execFile)('git', args, { cwd, maxBuffer: 64 * 1024 * 1024, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();
+  return (await runFile('git', args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();
 };
 
 export const lines = (text: string) => (text ? text.split('\n') : []);
