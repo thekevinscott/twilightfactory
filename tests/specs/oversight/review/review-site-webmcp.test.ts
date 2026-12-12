@@ -6,12 +6,12 @@
  * calls the tools as an agent would. Run against a review server that reads through tf's loop, with GitHub faked.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 import { freeReviewPort, serveReview } from '../../../review-server.ts';
+import { pushingCheckout } from './review-repos.ts';
 
 const WAIT_MS = 15_000;
 const HASHES = ['aaa1', 'bbb2'];
@@ -28,25 +28,21 @@ const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
 // A checkout whose origin/main holds two unreviewed flags, pushing to a bare origin, as Mark reviewed needs.
-const checkout = () => {
-  const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.git', 'info', 'exclude'), '.twilightfactory.toml\n.twilightfactory/\n');
-  for (const hash of HASHES) {
-    const dir = path.join(cwd, '.tf', 'review', hash);
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(
-      path.join(dir, 'comment.toml'),
-      `target = "pr"\ncommit = "abc1234"\nlevel = 1\ncomment = "Flag ${hash}."\nsource = "issue #3248"\ncreated = 2026-12-11T11:30:00Z\n`,
-    );
-  }
-  git(cwd, 'add', '.tf');
-  git(cwd, 'commit', '-q', '-m', 'flags');
-  git(cwd, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
-  const bare = mkdtempSync(path.join(tmpdir(), 'tf-review-origin-'));
-  execFileSync('git', ['init', '-q', '--bare', bare]);
-  git(cwd, 'config', 'remote.origin.pushurl', bare);
-  return cwd;
-};
+const checkout = () =>
+  pushingCheckout('review-site-webmcp', template => {
+    writeFileSync(path.join(template, '.git', 'info', 'exclude'), '.twilightfactory.toml\n.twilightfactory/\n');
+    for (const hash of HASHES) {
+      const dir = path.join(template, '.tf', 'review', hash);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(
+        path.join(dir, 'comment.toml'),
+        `target = "pr"\ncommit = "abc1234"\nlevel = 1\ncomment = "Flag ${hash}."\nsource = "issue #3248"\ncreated = 2026-12-11T11:30:00Z\n`,
+      );
+    }
+    git(template, 'add', '.tf');
+    git(template, 'commit', '-q', '-m', 'flags');
+    git(template, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  }).cwd;
 
 const serve = async (cwd: string) => {
   freeReviewPort(cwd);

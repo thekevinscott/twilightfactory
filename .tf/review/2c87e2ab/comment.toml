@@ -1,0 +1,11 @@
+target = "pr"
+commit = "ce35b5c5e"
+level = 3
+comment = """
+Changed: About 35 spec files now build their git repos once and copy them into each test, instead of running git init in every test.
+Why: Kevin asked for copied fixtures (#3663, part of #3654).
+Risk: Vitest loads each spec file on its own, so a fixture is built once per file, not once per worker; files with one test gain nothing. Copies of one fixture share commit hashes, and the test-command specs' origin is now a local bare repo that tf can fetch from. Three guardrail specs (lint-merge-commit, tf-mod-worker-qa, tf-worker-qa) were left as they are, since each builds its repo once already.
+Check: That the converted specs stay green on the trains and the mean test time drops.
+"""
+source = "issue #3663"
+created = 2026-12-12T09:31:44Z

@@ -3,12 +3,13 @@ import { type EmitterWebhookEvent, Webhooks } from '@octokit/webhooks';
 import { LRUCache } from 'lru-cache';
 import PQueue from 'p-queue';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { ended, trackBusy } from './quiet.js';
 import { asEvent, outsideEvent } from './request-path.js';
 import { definitions } from './definitions.js';
 import { eventStreams, type Streamed } from './event-streams.js';
 import type { Found, GitHubEvent, Handler, PollContext } from './events.js';
 import type { GHEvents } from './gh-events.js';
-import { backoff, covers, type GHOptions, listenersOf, type Watch } from './gh-options.js';
+import { backoff, covers, type GHOptions, listenersOf, polling, type Watch } from './gh-options.js';
 
 export type { GHEvents } from './gh-events.js';
 export type { GHOptions } from './gh-options.js';
@@ -63,12 +64,13 @@ export class GH {
         .filter(([type]) => watcher.types.some(fired => covers(type, fired)))
         .map(([, ms]) => ms);
       const resumed = Object.entries(since).find(([type]) => watcher.types.some(fired => covers(type, fired)))?.[1] ?? null;
-      return { watcher, interval: own.length > 0 ? Math.min(...own) : (watcher.interval ?? interval), failures: 0, since: resumed, asked: 0 };
+      return { watcher, interval: own.length > 0 ? Math.min(...own) : (watcher.interval ?? interval), failures: 0, since: resumed, asked: 0, polls: 0 };
     });
     for (const watch of this.#watches) {
       this.#hook(watch);
     }
     this.#streams = streams ? eventStreams({ github, repo, gh, interval, deliver: streamed => this.#streamed(streamed) }) : undefined;
+    trackBusy(() => (this.#stopped ? 'stopped' : polling(this.#watches, this.#listened, this.#pending.size + this.#queue.size + this.#queue.pending)));
   }
 
   // Starts watching the family on the first listener, with a poll at once. Returns the unsubscribe.
@@ -200,6 +202,7 @@ export class GH {
             this.#onError(error, event);
           }
         }
+        ended();
       });
     }
   }
@@ -220,7 +223,7 @@ export class GH {
       error => this.#onError(error),
     );
     this.#pending.add(work);
-    void work.finally(() => this.#pending.delete(work));
+    void work.finally(() => this.#pending.delete(work)).finally(ended);
   }
 
   #hook(watch: Watch) {
@@ -281,6 +284,7 @@ export class GH {
         }
       })().finally(() => {
         watch.polling = undefined;
+        watch.polls += 1;
         if (!context.catchUp || failed !== undefined) {
           watch.due = Date.now() + backoff(watch, this.#maxBackoff, failed);
         }
@@ -289,6 +293,7 @@ export class GH {
         if (this.#listened(watch)) {
           this.#schedule(watch, next);
         }
+        ended();
       });
     }, wait);
   }

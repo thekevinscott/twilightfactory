@@ -19,8 +19,8 @@ const REGULAR = /^train(?:-\d+)?$/;
 const MOST_RIDERS = 200;
 
 // tf builds every train in this checkout, so its heads are here even once their branches are gone.
-const ridersOf = async (cwd: string, sha: string): Promise<number[]> => {
-  const subjects = await git(cwd, 'log', '--first-parent', `-n${MOST_RIDERS}`, '--format=%s', sha).then(lines, () => []);
+const readRiders = async (cwd: string, sha: string): Promise<number[]> => {
+  const subjects = lines(await git(cwd, 'log', '--first-parent', `-n${MOST_RIDERS}`, '--format=%s', sha));
   const riders: number[] = [];
   for (const subject of subjects) {
     const number = subject.match(RIDER)?.groups?.number;
@@ -30,6 +30,20 @@ const ridersOf = async (cwd: string, sha: string): Promise<number[]> => {
     riders.push(Number(number));
   }
   return riders;
+};
+
+// A commit's history never changes, so each train's riders come from git once, not on every tick (#3697).
+const known = new Map<string, Promise<number[]>>();
+
+const ridersOf = (cwd: string, sha: string) => {
+  const key = `${cwd}\0${sha}`;
+  let riders = known.get(key);
+  if (!riders) {
+    riders = readRiders(cwd, sha);
+    known.set(key, riders);
+    riders.catch(() => known.delete(key));
+  }
+  return riders.catch((): number[] => []);
 };
 
 // Cancelled and skipped runs never tested, and a feeder's own run of the workflow skips every job, so its branch leaves it out.

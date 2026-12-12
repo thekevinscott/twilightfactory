@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
+import { copiedRepos } from '../../fixture-copy.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
@@ -15,15 +16,25 @@ const run = (cwd: string, cmd: string, ...args: string[]) => spawnSync(cmd, args
 
 const git = (cwd: string, ...args: string[]) => run(cwd, 'git', '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args);
 
+// An empty clone of a bare remote, with the signed-commit check in its work tree.
+const clone = () =>
+  join(
+    copiedRepos('signed-push-hook-installed:clone', 'install-pre-push-', () => {
+      const base = mkdtempSync(join(tmpdir(), 'install-pre-push-template-'));
+      const remote = join(base, 'remote.git');
+      const work = join(base, 'work');
+      git(base, 'init', '--bare', '-b', 'main', remote);
+      git(base, 'clone', remote, work);
+      mkdirSync(join(work, '.lefthook'));
+      copyFileSync(join(root, '.lefthook/signed-commits.sh'), join(work, '.lefthook/signed-commits.sh'));
+      return base;
+    }),
+    'work',
+  );
+
 /** A branch that drops the pre-push entry from lefthook.yml still gets main's signed-commit check on push (#1288). */
 test('After install, a push from a branch without the pre-push entry in lefthook.yml still rejects an unsigned commit', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'install-pre-push-'));
-  const remote = join(dir, 'remote.git');
-  const work = join(dir, 'work');
-  git(dir, 'init', '--bare', '-b', 'main', remote);
-  git(dir, 'clone', remote, work);
-  mkdirSync(join(work, '.lefthook'));
-  copyFileSync(join(root, '.lefthook/signed-commits.sh'), join(work, '.lefthook/signed-commits.sh'));
+  const work = clone();
   writeFileSync(
     join(work, 'lefthook.yml'),
     'pre-push:\n  commands:\n    signed-commits:\n      use_stdin: true\n      run: bash .lefthook/signed-commits.sh\n',
@@ -46,15 +57,9 @@ test('After install, a push from a branch without the pre-push entry in lefthook
 
 /** Any lefthook run syncs hooks when lefthook.yml changes. That sync must not replace the installed hook with a branch's looser one (#1306). */
 test('After install, a lefthook hook sync from a branch does not replace the signed-commit check on push', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'install-pre-push-'));
-  const remote = join(dir, 'remote.git');
-  const work = join(dir, 'work');
+  const work = clone();
   const lefthook = join(root, 'node_modules/.bin/lefthook');
   const withLefthook = { ...env, LEFTHOOK_BIN: lefthook };
-  git(dir, 'init', '--bare', '-b', 'main', remote);
-  git(dir, 'clone', remote, work);
-  mkdirSync(join(work, '.lefthook'));
-  copyFileSync(join(root, '.lefthook/signed-commits.sh'), join(work, '.lefthook/signed-commits.sh'));
   writeFileSync(
     join(work, 'lefthook.yml'),
     'pre-commit:\n  commands:\n    ok:\n      run: "true"\npre-push:\n  commands:\n    signed-commits:\n      use_stdin: true\n      run: bash .lefthook/signed-commits.sh\n',
@@ -86,9 +91,7 @@ test('After install, a lefthook hook sync from a branch does not replace the sig
 
 /** A `lefthook install` run while hooks-tf is core.hooksPath writes a regular pre-commit file there. The next install must replace it with the link to lefthook's hook, not fail on it (#2309). */
 test('Install replaces a regular pre-commit file in hooks-tf with a link to lefthook pre-commit hook', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'install-pre-push-'));
-  const work = join(dir, 'work');
-  git(dir, 'init', '-b', 'main', work);
+  const work = clone();
   const hooks = join(work, '.git/hooks');
   const hooksTf = join(work, '.git/hooks-tf');
   writeFileSync(join(hooks, 'pre-commit'), '#!/bin/sh\nexit 0\n');

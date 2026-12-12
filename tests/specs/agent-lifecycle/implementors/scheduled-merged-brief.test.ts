@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFi
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
+import { copiedRepos } from '../../../fixture-copy.ts';
 
 const API = 'api.github.com/repos/thekevinscott/twilightfactory';
 const STATE_FILE = '.state/scheduled/agent.json';
@@ -32,7 +33,13 @@ const flag = (level: number, comment: string) =>
 
 // main's history, with each merge dated where the brief's window needs it. origin/main is main, as a fetch would leave it.
 const history = ({ later = false } = {}) => {
-  const cwd = realpathSync(mkdtempSync(path.join(tmpdir(), 'tf-repo-')));
+  const cwd = realpathSync(copiedRepos(`scheduled-merged-brief.test:${later}`, 'tf-repo-', () => buildHistory(later)));
+  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
+  return { cwd, git };
+};
+
+const buildHistory = (later: boolean) => {
+  const cwd = realpathSync(mkdtempSync(path.join(tmpdir(), 'tf-repo-template-')));
   let date = OLD;
   const git = (...args: string[]) =>
     execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], {
@@ -99,7 +106,7 @@ const history = ({ later = false } = {}) => {
   }
   git('checkout', '-q', 'main');
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
-  return { cwd, git };
+  return cwd;
 };
 
 const PULLS = [
