@@ -287,7 +287,7 @@ export const trainTick = async ({
   let runnersFull = [...runs.values()].some(run => run !== null && gh.waitingForRunner(run));
   // From tf's copy, which gh's poll keeps (#3400). Until its first poll no feeder is known to merge cleanly, so no
   // train is built.
-  const states = await storedMergeStates(cwd);
+  const states = await storedMergeStates(cwd, new Map(pulls.map(({ number, headSha }) => [number, headSha])));
   if (!states) {
     return;
   }
