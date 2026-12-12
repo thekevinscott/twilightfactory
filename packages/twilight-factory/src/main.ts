@@ -208,7 +208,7 @@ program
 program
   .command('run')
   .description("run tf's loop with no screen, printing what it does")
-  .option('--ticks', 'also print tick: <machine> <n> each time a machine finishes a tick')
+  .option('--ticks', 'also print tick: <machine> <n> each time a machine finishes a tick, watching: lines and settled: lines, for specs to wait on')
   .action(async ({ ticks }: { ticks?: boolean }) => (await import('./run.js')).run(process.cwd(), { ticks }));
 
 // The mod starts tf's loop when Claude Code opens (#545).

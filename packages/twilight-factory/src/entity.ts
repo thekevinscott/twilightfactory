@@ -27,6 +27,11 @@ export const ran = () => {
   }
 };
 
+// Machine runs under way, so the loop can tell when it is quiet (#3681).
+let runsUnderWay = 0;
+
+export const machineRunning = () => runsUnderWay > 0;
+
 // One machine's rerun. An event only says "rerun": the machine still reads every input fresh, so a missed or doubled
 // event changes nothing. Reruns never overlap; events during a run fold into one more run after it.
 export const entity = (run: () => Promise<void>) => {
@@ -43,8 +48,10 @@ export const entity = (run: () => Promise<void>) => {
       again = true;
       return running;
     }
+    runsUnderWay += 1;
     running = loop().finally(() => {
       running = undefined;
+      runsUnderWay -= 1;
       ran();
     });
     return running;

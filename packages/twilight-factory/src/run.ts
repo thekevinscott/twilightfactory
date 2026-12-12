@@ -17,6 +17,7 @@ import { storeTimedOut } from './run-annotations.js';
 import { PAUSED } from './rate-limit.js';
 import { cutRelease, dispatch, report, snapshot } from './state.js';
 import { closedIssues } from './pane-issues.js';
+import { tickLines, tickServing } from './tick-lines.js';
 import { githubToken } from './token.js';
 import { afterPullRunning } from './worktrees.js';
 
@@ -94,7 +95,7 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
   const core = tfCore({
     cwd,
     agentRequests: journalRequests(line => process.stdout.write(line)),
-    ...(ticks ? { ticked: (machine: string, count: number) => process.stdout.write(`tick: ${machine} ${count}\n`) } : {}),
+    ...tickLines(ticks),
     // The pane reads the release on offer on its next refresh, which a `changed:` line starts.
     releasesChanged: () => process.stdout.write('changed: releases\n'),
     readState: signedIn => Promise.all([snapshot(cwd, signedIn), closedIssues(signedIn.github, signedIn.repo).catch(() => [])]),
@@ -140,6 +141,7 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
   };
   const readQueue = queueReader(async () => core.gitHub());
   const reads: LoopReads = {
+    ...tickServing(ticks),
     state: async () => snapshot(cwd, await core.heldGitHub()),
     status: async () => report(await core.gitHub()),
     // Sends the issue's own read when the loop holds none, so the view shows its body and comments.
