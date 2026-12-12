@@ -1,0 +1,14 @@
+target = "file"
+commit = "a518e72a"
+file = "tests/specs/reliability/run/call-callers.test.ts"
+line = 29
+column = 1
+level = 2
+comment = """
+Changed: The caller-count spec now has the test server answer every rate-limited read but the pull request list two seconds late.
+Why: The loop prints its caller counts once, when it pauses, and a read only counts once answered, so a pause tripped by the issue list printed before the pull request read landed and the spec failed on trains (#3601).
+Risk: The issue asked the spec to wait for a later line, but the loop never prints one, so this fixes the order of answers instead. The assertion is unchanged; if the loop ever starts reading pull requests more than two seconds in, the flake returns.
+Check: Nothing, for the record.
+"""
+source = "issue #3601"
+created = 2026-12-12T00:02:07Z
