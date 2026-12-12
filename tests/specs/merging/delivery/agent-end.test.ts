@@ -3,7 +3,6 @@
  * Driven through `tf run` with a tick a minute apart, against a bare origin and fixture GitHub, with the spec answering
  * the agent's start as the Claude Code mod would (#2370).
  */
-import { setTimeout as sleep } from 'node:timers/promises';
 import { expect, test } from 'vitest';
 import { BRANCH, change, delivery, git, PR_STATE, poll, readState, remoteHead, runLoop, worktree, writeState } from './delivery-loop.ts';
 
@@ -18,8 +17,8 @@ test('A pull request agent that finishes with commits is pushed without waiting 
   const loop = await runLoop(checkout, fixture.dir, { refresh: 60_000, mod: true });
   await expect.poll(() => loop.starts(40), poll).toBe(1);
   expect(readState(dir, PR_STATE)?.state).toBe('working');
-  // A real agent works for minutes. tf's start returns once it has read the state file as working, every 100 ms.
-  await sleep(1000);
+  // A real agent works for minutes. The tick that started it prints this line once it watches for the agent's end (#3681).
+  await expect.poll(loop.output, poll).toMatch(/^watching: agent end of pull request #40$/m);
   const head = change(dir, 'resolve.txt', 'resolved\n', 'Resolve the conflict');
   writeState(dir, PR_STATE, { ...readState(dir, PR_STATE), state: 'complete' });
   await expect.poll(() => remoteHead(origin, BRANCH), { timeout: 10_000, interval: 50 }).toBe(head);

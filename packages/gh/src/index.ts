@@ -234,3 +234,4 @@ export {
   type RunsValues,
   recent,
 } from './runs-watcher.js';
+export { onReadEnd, readingGitHub } from './quiet.js';

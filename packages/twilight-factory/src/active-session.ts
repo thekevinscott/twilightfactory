@@ -303,11 +303,15 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
     };
     const url = new URL(req.url ?? '/', 'http://tf');
     // A failed read answers 500, and one whose target doesn't exist 404.
-    const read = (from: () => Promise<object>) =>
-      from().then(
-        body => reply(200, body),
-        (error: unknown) => reply(error instanceof Missing ? 404 : 500, { error: message(error) }),
-      );
+    const read = (from: () => Promise<object>) => {
+      const answered = reads?.serving?.(url.pathname);
+      return from()
+        .then(
+          body => reply(200, body),
+          (error: unknown) => reply(error instanceof Missing ? 404 : 500, { error: message(error) }),
+        )
+        .finally(answered);
+    };
     const answer = { GET: readsAt, POST: postsAt }[req.method ?? '']?.get(url.pathname);
     if (answer) {
       return read(() => answer(url));
