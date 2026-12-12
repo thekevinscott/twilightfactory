@@ -163,6 +163,7 @@ export {
   dispatchWorkflow,
   lastBranchRun,
   lastCompletedRun,
+  openRedCommits,
   openRedIssueBodies,
   openRedIssues,
   PR_WORKFLOW,

@@ -201,6 +201,15 @@ export const openRedIssues = async (github: Octokit, repo: string): Promise<numb
   return data.filter(issue => !issue.pull_request).map(issue => issue.number);
 };
 
+// Each open red issue with the commit main's run failed on, as its body names it (#2464). Trains built on that commit
+// are cancelled while it fails (#3542).
+export const openRedCommits = async (github: Octokit, repo: string): Promise<{ number: number; sha: string | undefined }[]> => {
+  const { data } = await github.rest.issues.listForRepo({ ...split(repo), labels: RED_LABEL, state: 'open', per_page: 100 });
+  return data
+    .filter(issue => !issue.pull_request)
+    .map(issue => ({ number: issue.number, sha: / on main failed at (?<sha>[0-9a-f]{40})/.exec(issue.body ?? '')?.groups?.sha }));
+};
+
 type ApiIssue = Awaited<ReturnType<Octokit['rest']['issues']['listForRepo']>>['data'][number];
 const labelled = (issue: ApiIssue, label: string) => issue.labels.some(each => (typeof each === 'string' ? each : each.name) === label);
 
