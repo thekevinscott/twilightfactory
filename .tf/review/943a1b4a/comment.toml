@@ -1,0 +1,14 @@
+target = "file"
+commit = "e1630343"
+file = "packages/twilight-factory/src/run.ts"
+line = 103
+column = 1
+level = 2
+comment = """
+Changed: tf's loop now answers on its socket before it loads its machines and GitHub client; a read that needs them waits for that load, and the first tick starts a few milliseconds later than before.
+Why: A command answered by the loop waited on about 270 modules it never used (#3659).
+Risk: The loop's start order changed without Kevin. If a read that needs the machines slipped into the early set, it would answer before they exist.
+Check: That `tf state` and the pane still show the loop's state right after a restart.
+"""
+source = "issue #3659"
+created = 2026-12-11T12:00:00Z

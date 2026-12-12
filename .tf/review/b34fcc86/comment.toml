@@ -1,0 +1,14 @@
+target = "file"
+commit = "906f584f6"
+file = "packages/gh/src/runs.ts"
+line = 1
+column = 1
+level = 3
+comment = """
+Changed: The time main spends failing counts only tests runs that passed or failed; a run that timed out counts as neither.
+Why: GitHub reports a timeout as cancelled, and telling them apart costs extra reads per run (#3218).
+Risk: A spell of timeouts on main reads as not failing, so the number can be low.
+Check: Nothing, for the record.
+"""
+source = "issue #3218"
+created = 2026-12-11T12:17:51Z

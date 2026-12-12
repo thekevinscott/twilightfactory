@@ -5,6 +5,7 @@ import { promisify } from 'node:util';
 import type { RecentPullRequest } from 'twilight-gh';
 import { hungMs, idle, issueBranch, SCHEDULED_BRANCH_PREFIX } from './agent-worktree.js';
 import { loadConfig } from './config.js';
+import { clearStaleRefLocks } from './ref-locks.js';
 import { inside, processIn, workingAgent } from './worktree-processes.js';
 
 export { processesIn } from './worktree-processes.js';
@@ -147,6 +148,7 @@ export const sweepWorktrees = (cwd: string, closed: Map<string, ClosedPullReques
     const [main, ...rest] = await worktrees(cwd);
     const root = path.join(main!.path, '.worktrees');
     // Brings in merges, so `git branch -d` sees a branch as merged into its upstream.
+    await clearStaleRefLocks(main!.path);
     await git(main!.path, 'fetch', 'origin').catch(() => undefined);
     const lines: string[] = [];
     for (const worktree of rest) {
@@ -229,6 +231,7 @@ const fastForwardMain = (cwd: string): Promise<{ lines: string[]; pulled?: strin
     // A local edit doesn't block the pull: git refuses only when the incoming commits touch an edited file (#1742).
     // Merges the upstream ref, not FETCH_HEAD, which overlapping fetches can fill with several heads (#732).
     try {
+      await clearStaleRefLocks(cwd);
       await git(cwd, 'fetch', '--quiet', '--no-write-fetch-head');
       await git(cwd, 'merge', '--ff-only', '--quiet', '@{upstream}');
     } catch (error) {

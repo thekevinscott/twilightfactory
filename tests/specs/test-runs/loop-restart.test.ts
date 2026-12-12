@@ -112,7 +112,8 @@ test("The loop's port answers through a GitHub refresh, and from the new fixture
     fetch(url)
       .then(async response => ((await response.json()) as { main: { progress?: unknown } }).main.progress)
       .catch((error: unknown) => ({ unreachable: String(error) }));
-  expect(await progress()).toMatchObject({ done: 55, total: 200 });
+  // The loop copies the run's check runs into its store shortly after it starts (#3395).
+  await expect.poll(progress, { timeout: 30_000, interval: 200 }).toMatchObject({ done: 55, total: 200 });
   const { connects, stop } = probe(String(port));
   await connects(1);
   proxyEnv('state/progress-none', log);
