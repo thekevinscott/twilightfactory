@@ -6,7 +6,6 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { expect, test } from 'vitest';
 
 const repo = () => {
@@ -25,22 +24,17 @@ const fastClock = (rate: number) => ({
 
 /**
  * Main's statuses are read once per refresh, so ten reads are ten refreshes. At two seconds each they take twenty real
- * seconds, past the window this spec gives them; on a clock ten times as fast they take two (#3656).
+ * seconds, past this spec's ten-second timeout; on a clock ten times as fast they take two (#3656).
  */
 test('a sped-up clock makes tf refresh sooner', async () => {
   const requests = await proxyRequests();
   runTf({ fixture: 'state/tests-due', log: requests.log, cwd: repo(), env: { GH_TOKEN: 'gho_footer', ...fastClock(10) } });
   let reads = 0;
-  const refreshed = await Promise.race([
-    requests
-      .next(({ method, url }) => {
-        if (method === 'GET' && url.includes('/commits/bbb/statuses')) {
-          reads += 1;
-        }
-        return reads === 10;
-      })
-      .then(() => true),
-    sleep(10_000, false),
-  ]);
-  expect(refreshed).toBe(true);
-});
+  await requests.next(({ method, url }) => {
+    if (method === 'GET' && url.includes('/commits/bbb/statuses')) {
+      reads += 1;
+    }
+    return reads === 10;
+  });
+  expect(reads).toBe(10);
+}, 10_000);
