@@ -1,0 +1,14 @@
+target = "file"
+commit = "6514a122a"
+file = "packages/twilight-factory/src/run-file.ts"
+line = 33
+column = 1
+level = 2
+comment = """
+Changed: tf's loop now runs at most one git per CPU at a time; the rest wait their turn.
+Why: The train for this pull request failed with specs unable to start any process (EAGAIN). Once starting git stopped blocking the loop, nothing limited how many ran at once.
+Risk: The cause is inferred from the failures, not measured. If it was something else, the next train fails the same way; if the cap is too low, the loop's reads of git get slower.
+Check: That the next train for #3706 passes without EAGAIN.
+"""
+source = "pr #3706"
+created = 2026-12-12T07:58:12Z

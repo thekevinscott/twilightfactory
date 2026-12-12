@@ -1,12 +1,11 @@
-import { execFile } from 'node:child_process';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import * as gh from 'twilight-gh';
 import { type Build, type Member, type Origin, recordTrain } from './train-lineage.js';
 import { stillCurrent } from './train-tick-scope.js';
 import { serially } from './worktrees.js';
+import { runFile } from './run-file.js';
 
 // Every train's one run: train-tests.yml on its pull request, which reports the required check (#1978).
 export const TRAIN_WORKFLOW = 'train-tests.yml';
@@ -118,7 +117,7 @@ export const git = async (cwd: string, ...args: string[]) => {
   if (args[0] === 'push') {
     stillCurrent();
   }
-  return (await promisify(execFile)('git', args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();
+  return (await runFile('git', args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();
 };
 
 const isAncestor = (cwd: string, ancestor: string, descendant: string) =>
