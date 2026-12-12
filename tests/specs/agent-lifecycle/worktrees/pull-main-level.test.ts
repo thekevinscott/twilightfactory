@@ -2,24 +2,29 @@
  * tf pulls main at startup, not only after a merge it saw (#436). main's upstream is a local bare repo one commit ahead, so `git pull` works without a network.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
+import { copiedRepos } from '../../../fixture-copy.ts';
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
 // Main's upstream is a local bare repo one commit ahead, so `git pull` works without a network.
-const behindUpstream = () => {
-  const repo = mkdtempSync(path.join(tmpdir(), 'tf-pull-main-'));
+const buildBehindUpstream = () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'tf-pull-main-template-'));
+  const repo = path.join(root, 'repo');
+  const bare = path.join(root, 'upstream.git');
+  const clone = path.join(root, 'clone');
+  for (const dir of [repo, bare, clone]) {
+    mkdirSync(dir);
+  }
   git(repo, 'init', '-q', '-b', 'main');
   git(repo, 'commit', '-q', '--allow-empty', '-m', 'init');
-  const bare = mkdtempSync(path.join(tmpdir(), 'tf-upstream-'));
   git(bare, 'init', '-q', '--bare', '-b', 'main');
   git(repo, 'push', '-q', bare, 'main');
-  const clone = mkdtempSync(path.join(tmpdir(), 'tf-clone-'));
   git(clone, 'clone', '-q', bare, '.');
   git(clone, 'commit', '-q', '--allow-empty', '-m', 'merged while tf was down');
   git(clone, 'push', '-q', 'origin', 'main');
@@ -27,7 +32,12 @@ const behindUpstream = () => {
   git(repo, 'remote', 'add', 'upstream', bare);
   git(repo, 'config', 'branch.main.remote', 'upstream');
   git(repo, 'config', 'branch.main.merge', 'refs/heads/main');
-  return { repo, sha: git(clone, 'rev-parse', '--short', 'HEAD') };
+  return root;
+};
+
+const behindUpstream = () => {
+  const root = copiedRepos('pull-main-level.test:behind', 'tf-pull-main-', buildBehindUpstream);
+  return { repo: path.join(root, 'repo'), sha: git(path.join(root, 'upstream.git'), 'rev-parse', '--short', 'main') };
 };
 
 /** A commit merged while tf was down still lands in the checkout, so the loop doesn't run old code until the next merge. */

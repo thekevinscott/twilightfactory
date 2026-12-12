@@ -3,12 +3,12 @@
  * request per card (#2592). With hundreds of flags, one pull request a click would flood the trains.
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, onTestFinished, test } from 'vitest';
+import { pushingCheckout } from './review-repos.ts';
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
 const cli = `${root}packages/twilight-factory/dist/cli.js`;
@@ -21,22 +21,20 @@ const git = (dir: string, ...args: string[]) =>
 
 // A checkout whose origin/main holds four unreviewed flags, pushing to a bare origin.
 const checkout = () => {
-  const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.git', 'info', 'exclude'), '.twilightfactory.toml\n.twilightfactory/\n');
-  for (const hash of [...HASHES, 'ddd4']) {
-    const dir = path.join(cwd, '.tf', 'review', hash);
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(
-      path.join(dir, 'comment.toml'),
-      `target = "pr"\ncommit = "abc1234"\nlevel = 1\ncomment = "Flag ${hash}."\nsource = "issue #2592"\ncreated = 2026-12-10T11:30:00Z\n`,
-    );
-  }
-  git(cwd, 'add', '.tf');
-  git(cwd, 'commit', '-q', '-m', 'flags');
-  git(cwd, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
-  const bare = mkdtempSync(path.join(tmpdir(), 'tf-review-origin-'));
-  execFileSync('git', ['init', '-q', '--bare', bare]);
-  git(cwd, 'config', 'remote.origin.pushurl', bare);
+  const { cwd, bare } = pushingCheckout('review-marks-one-pr', template => {
+    writeFileSync(path.join(template, '.git', 'info', 'exclude'), '.twilightfactory.toml\n.twilightfactory/\n');
+    for (const hash of [...HASHES, 'ddd4']) {
+      const dir = path.join(template, '.tf', 'review', hash);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(
+        path.join(dir, 'comment.toml'),
+        `target = "pr"\ncommit = "abc1234"\nlevel = 1\ncomment = "Flag ${hash}."\nsource = "issue #2592"\ncreated = 2026-12-10T11:30:00Z\n`,
+      );
+    }
+    git(template, 'add', '.tf');
+    git(template, 'commit', '-q', '-m', 'flags');
+    git(template, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  });
   return { cwd, bare, main: git(cwd, 'rev-parse', 'HEAD') };
 };
 
