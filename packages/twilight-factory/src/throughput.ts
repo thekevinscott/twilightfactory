@@ -1,5 +1,3 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { isTrainBranch } from 'twilight-gh';
 import { agentStarts } from './agent-starts.js';
 import { type BugDay, type BugIssue, bugDays } from './bug-days.js';
@@ -8,6 +6,7 @@ import { inBatches } from './in-batches.js';
 import { byDay, withLeads } from './throughput-days.js';
 import { waited } from './throughput-wait.js';
 import { type Spent, tokens } from './tokens.js';
+import { runFile } from './run-file.js';
 
 export type { BugDay, BugIssue } from './bug-days.js';
 export { daysAgo, localDay, weekAgo } from './local-day.js';
@@ -58,7 +57,7 @@ export interface Failure {
   splits: Split[];
 }
 
-const git = async (cwd: string, args: string[]) => (await promisify(execFile)('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })).stdout;
+const git = async (cwd: string, args: string[]) => (await runFile('git', args, { cwd, encoding: 'utf8' })).stdout;
 
 const parse = (
   chunk: string,

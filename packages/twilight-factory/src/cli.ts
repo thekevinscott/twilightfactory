@@ -39,6 +39,7 @@ if (loop) {
   // Under the loop's churn V8 grows its young generation toward 128 MB, and its RSS from 110 MB to 220 MB with 24 MB
   // live, at a time that varies from run to run (#2373). Kept at its first size, the young generation costs no more.
   setFlagsFromString('--semi-space-growth-factor=1');
+  (await import('./run-file.js')).runFilesFromShell();
   process.on('uncaughtException', error => void crash(error));
   process.on('unhandledRejection', error => void crash(error));
 }

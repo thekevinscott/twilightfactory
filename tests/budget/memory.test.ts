@@ -1,5 +1,5 @@
 /**
- * How much memory tf's loop holds, counting the processes it spawns (#2236). The live loop reached 609 MB with one `gh event listen` child of about 18 MB per open pull request, and this box has run out of memory before.
+ * How much memory tf's loop holds, counting the processes it spawns (#2236). The live loop reached 609 MB with one `gh event listen` child of about 18 MB per open pull request, and this box has run out of memory before. And how much memory the process that starts each git holds, since starting one copies that process's memory map and blocks it meanwhile (#3700).
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -12,6 +12,11 @@ import { afterEach, expect, test } from 'vitest';
 // (#2236, #2373). Set from CI's ubuntu-latest runner, which logged 165 MB (loop 130 MB, 22 children 35 MB), flat from
 // its first refresh to its twelfth; ratchet it from the numbers CI logs.
 const CEILING_MB = 180;
+
+// The resident memory of whatever process starts a git, at the moment it does (#3700). Each start copies that
+// process's memory map and blocks its thread meanwhile: about 0.8 ms at 76 MB and 11.8 ms at 1 GB, where the live loop
+// held 640 MB (#3697). A bare Node process holds about 45 MB, so this holds each start to under a millisecond.
+const STARTER_CEILING_MB = 80;
 
 const REFRESH_MS = 5000;
 const MEASURED_MS = 3 * REFRESH_MS;
@@ -242,4 +247,44 @@ test(`tf's loop and its children stay under ${CEILING_MB} MB resident with ${PUL
   // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the ceiling can be ratcheted from them.
   console.log(`median resident memory over ${MEASURED_MS / REFRESH_MS} refreshes: ${numbers}; peak ${mb(peak.loopKb + peak.childrenKb)} MB`);
   expect(total, numbers).toBeLessThanOrEqual(CEILING_MB);
+});
+
+// A git on PATH that logs the resident memory of the process that started it, then runs the real git.
+const gitOnPath = (pathEnv: string, log: string) => {
+  const real = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  const bin = mkdtempSync(path.join(tmpdir(), 'tf-git-bin-'));
+  writeFileSync(
+    path.join(bin, 'git'),
+    `#!/bin/sh\nawk '/^VmRSS:/ { print $2 }' /proc/$PPID/status >> ${JSON.stringify(log)} 2>/dev/null\nexec ${JSON.stringify(real)} "$@"\n`,
+  );
+  chmodSync(path.join(bin, 'git'), 0o755);
+  return `${bin}:${pathEnv}`;
+};
+
+/** Runs the real loop against the same 22 claimed issues and open pull requests, with a git on PATH that logs the resident memory of the process that started it, and checks every git the loop starts comes from a process under 80 MB (#3700). Starting a process copies its parent's memory map and blocks the parent meanwhile, about 12 ms per git when the live loop held 1 GB, so most of a profiled minute went to starting git (#3697). Wherever tf starts git from, the loop must not pay that per read. The count and the largest starter are logged. */
+test(`every git tf's loop starts comes from a process under ${STARTER_CEILING_MB} MB resident`, { timeout: 120_000 }, async () => {
+  const cwd = repoWithAgents();
+  const requests = await proxyRequests();
+  const log = path.join(mkdtempSync(path.join(tmpdir(), 'tf-git-starts-')), 'starters');
+  writeFileSync(log, '');
+  const env = {
+    ...process.env,
+    ...proxyEnv(fixture(), requests.log),
+    PATH: gitOnPath(ghOnPath(), log),
+    GH_TOKEN: 'gho_memory',
+    XDG_RUNTIME_DIR: runtimeDir(),
+    TF_REFRESH_MS: String(REFRESH_MS),
+    TF_WATCH_MS: String(REFRESH_MS / 4),
+    TF_POLL_MS: String(REFRESH_MS),
+  };
+  const loop = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env, stdio: 'ignore' });
+  started.push(loop);
+  await sleep(WARM_UP_MS + MEASURED_MS);
+  const starters = readFileSync(log, 'utf8').split('\n').filter(Boolean).map(Number);
+  const largest = mb(Math.max(0, ...starters));
+  const numbers = `${starters.length} git starts, largest starter ${largest} MB (ceiling ${STARTER_CEILING_MB} MB)`;
+  // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the ceiling can be ratcheted from them.
+  console.log(numbers);
+  expect(starters.length, numbers).toBeGreaterThan(0);
+  expect(largest, numbers).toBeLessThanOrEqual(STARTER_CEILING_MB);
 });
