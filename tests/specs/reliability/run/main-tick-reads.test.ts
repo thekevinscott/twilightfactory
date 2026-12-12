@@ -5,7 +5,6 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { afterEach, expect, test, vi } from 'vitest';
 
@@ -18,9 +17,8 @@ afterEach(() => {
 
 const HOUR_MS = String(60 * 60 * 1000);
 const REPO = 'api.github.com/repos/thekevinscott/twilightfactory';
-// The loop prints nothing per tick, so the spec gives it a span of ticks: 15 at this refresh.
 const TICK_MS = 50;
-const TICKS_MS = 15 * TICK_MS;
+const TICKS = 15;
 
 const copy = (fixture: string) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-main-tick-'));
@@ -41,7 +39,7 @@ const ticks = async (fixture: string, token: string) => {
     TF_POLL_MS: HOUR_MS,
     XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
   };
-  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(cli[0], [...cli.slice(1), 'run', '--ticks'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';
   child.stdout.on('data', (chunk: Buffer) => {
@@ -55,7 +53,16 @@ const ticks = async (fixture: string, token: string) => {
     },
     { timeout: 15_000 },
   );
-  await sleep(TICKS_MS);
+  const mainTicks = () => output.match(/^tick: main \d+$/gm)?.length ?? 0;
+  const drawn = mainTicks();
+  await vi.waitFor(
+    () => {
+      if (mainTicks() < drawn + TICKS) {
+        throw new Error(`${mainTicks() - drawn} of ${TICKS} main ticks so far`);
+      }
+    },
+    { timeout: 15_000 },
+  );
   return requestLog(log);
 };
 

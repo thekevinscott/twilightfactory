@@ -6,9 +6,8 @@ import { type ChildProcess, execFile, spawn, spawnSync } from 'node:child_proces
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { stubBin } from '../../../claude-code.ts';
 
 const WAIT_MS = 30_000;
@@ -20,13 +19,15 @@ afterEach(() => {
   }
 });
 
-const answered = async (ready: () => boolean, tries = 150): Promise<void> => {
-  if (tries === 0 || ready()) {
-    return;
-  }
-  await sleep(100);
-  return answered(ready, tries - 1);
-};
+const answered = (ready: () => boolean) =>
+  vi.waitFor(
+    () => {
+      if (!ready()) {
+        throw new Error("tf's loop does not answer yet");
+      }
+    },
+    { timeout: 15_000, interval: 100 },
+  );
 
 // An issue as tf's loop keeps it in its local copy.
 const stored = (cwd: string, number: number, state: 'open' | 'closed', title: string) => {
