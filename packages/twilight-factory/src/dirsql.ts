@@ -100,3 +100,15 @@ export const onRowChange = (db: DirSQL, listener: Heard) => {
     mine.delete(listener);
   };
 };
+
+// A paused loop drops its copy of the checkout's files; the next read opens a fresh one on what is there then (#3669).
+export const closeDatabase = (root: string) => {
+  const key = realpathSync(root);
+  const db = open.get(key);
+  if (!db) {
+    return;
+  }
+  open.delete(key);
+  heard.delete(db);
+  db.close();
+};
