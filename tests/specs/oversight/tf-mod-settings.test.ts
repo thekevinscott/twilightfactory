@@ -8,13 +8,14 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
-import { startClaude } from '../../claude-code.ts';
+import { claudeSession, startClaude } from '../../claude-code.ts';
 import { pressUntil } from '../../press-until.ts';
 
 const COLS = 160;
 
 const LEFT = '\x1b[D';
 const RIGHT = '\x1b[C';
+const DOWN = '\x1b[B';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -59,6 +60,7 @@ const withSettings = (settings?: Record<string, unknown>) => {
 // Up from the first issue to the status, then right past review and release to the settings button.
 const openSettings = async (term: Term) => {
   await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
   await until(ringHolds(term, /#91 /));
@@ -74,10 +76,34 @@ const rowOf = (term: Term, text: string) => term.getByText(text).cells[0]?.row;
 const start = (terminal: Parameters<typeof startClaude>[0], cwd: string, log: string) =>
   startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-row-robot-long', log), GH_TOKEN: 'gho_mod' }, cols: COLS, cwd });
 
+// A session per settings file the tests start from, shared by the tests that start from it (#2933).
+const sessionWith = (settings?: Record<string, unknown>) =>
+  claudeSession(async terminal => {
+    const { log } = await proxyRequests();
+    const cwd = withSettings(settings);
+    const term = start(terminal, cwd, log);
+    await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 15_000 });
+    return { term, cwd };
+  });
+const unset = sessionWith();
+
+// From ⚙ with the popover closed: Down rings the first issue, and Escape there gives the prompt the keys back.
+const backToPrompt = async (term: Term) => {
+  await until(ringHolds(term, /^⚙$/));
+  await pressUntil(term, DOWN, ringHolds(term, /#91 /), { timeout: 15_000 });
+  term.write('\x1b');
+  await until(() => !ringHolds(term, /#91 /)());
+};
+
+const closeSettings = async (term: Term) => {
+  term.write('\x1b');
+  await expectTerminal(term.getByText('Esc close')).notToBeVisible({ timeout: 15_000 });
+  await backToPrompt(term);
+};
+
 /** The scheduled agents' robot button arrived later and sits between release and ⚙ (#1239), so ⚙ stays last. */
-test('The status row ends in a settings button, right of release and the robot button (#1239)', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const term = start(terminal, withSettings(), log);
+test('The status row ends in a settings button, right of release and the robot button (#1239)', async () => {
+  const { term } = unset();
   await expectTerminal(term.getByText(/tests running \(plain\) +review +release +🤖 +⚙/)).toBeVisible({ timeout: 15_000 });
 }, 60_000);
 
@@ -98,10 +124,8 @@ test('Enter on the settings button opens a popover of each setting over the list
 }, 60_000);
 
 /** auto-pickup is listed before it is ever set, as a toggle Enter flips (#1084). Flipping it writes the file the loop reads. */
-test('With no settings yet, the settings popover shows auto-pickup off, and Enter on it turns it on in state.json', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const cwd = withSettings();
-  const term = start(terminal, cwd, log);
+test('With no settings yet, the settings popover shows auto-pickup off, and Enter on it turns it on in state.json', async () => {
+  const { term, cwd } = unset();
   await openSettings(term);
   await expectTerminal(term.getByText(/auto-pickup +◯━ off/)).toBeVisible({ timeout: 15_000 });
   await until(ringHolds(term, /off$/));
@@ -110,6 +134,11 @@ test('With no settings yet, the settings popover shows auto-pickup off, and Ente
     .poll(() => JSON.parse(readFileSync(path.join(cwd, '.twilightfactory/state.json'), 'utf8')), { timeout: 15_000 })
     .toEqual({ 'auto-pickup': true });
   await expectTerminal(term.getByText(/auto-pickup +━● on/)).toBeVisible({ timeout: 15_000 });
+  await until(ringHolds(term, /on$/));
+  await settle();
+  term.write('\r');
+  await expectTerminal(term.getByText(/auto-pickup +◯━ off/)).toBeVisible({ timeout: 15_000 });
+  await closeSettings(term);
 }, 60_000);
 
 // #1452: what the popover draws between its borders on the row with the given text.

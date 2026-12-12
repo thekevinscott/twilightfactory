@@ -64,11 +64,23 @@ export const registerStateCommands = (program: Command) => {
     .requiredOption('--title <title>', "the issue's title")
     .option('--body <body>', "the issue's body", '')
     .option('--label <label...>', 'labels to add', [])
-    .action(async ({ title, body, label }: { title: string; body: string; label: string[] }, command: Command) => {
+    .option('--confirm', 'file it even when a similar issue exists')
+    .action(async ({ title, body, label, confirm }: { title: string; body: string; label: string[]; confirm?: boolean }, command: Command) => {
       needsJson(command);
-      const [{ issueBackend }, { signedIn }] = await Promise.all([import('./issue-backend.js'), import('./state.js')]);
+      const [{ issueBackend }, { signedIn }, { duplicatesOf }] = await Promise.all([
+        import('./issue-backend.js'),
+        import('./state.js'),
+        import('./issue-duplicates.js'),
+      ]);
+      const similar = confirm ? [] : await duplicatesOf(process.cwd(), title, body, line => process.stderr.write(`${line}\n`));
+      if (similar.length > 0) {
+        process.stdout.write(`${JSON.stringify({ similar }, null, 2)}\n`);
+        process.stderr.write('tf: this issue may already exist; run again with --confirm to file it anyway\n');
+        process.exitCode = 1;
+        return;
+      }
       try {
-        const filed = await issueBackend(await signedIn(process.cwd())).create({ title, body, labels: label });
+        const filed = await issueBackend(await signedIn(process.cwd()), process.cwd()).create({ title, body, labels: label });
         process.stdout.write(`${JSON.stringify(filed, null, 2)}\n`);
       } catch (error) {
         process.stderr.write(`tf: couldn't file the issue: ${error instanceof Error ? error.message : String(error)}\n`);
@@ -81,9 +93,9 @@ export const registerStateCommands = (program: Command) => {
     .description("cut the release the release button offers, at main's head <sha>")
     .argument('<sha>', "main's head, as `tf state --json` offers it")
     .action(async (sha: string) => {
-      const { cutRelease } = await import('./state.js');
+      const [{ loopSnapshot }, { cutOffered }] = await Promise.all([import('./loop-asks.js'), import('./state.js')]);
       try {
-        process.stdout.write(`${await cutRelease(process.cwd(), sha)}\n`);
+        process.stdout.write(`${await cutOffered(process.cwd(), sha, (await loopSnapshot(process.cwd())).release)}\n`);
       } catch (error) {
         process.stderr.write(`tf: couldn't release: ${error instanceof Error ? error.message : String(error)}\n`);
         process.exitCode = 1;

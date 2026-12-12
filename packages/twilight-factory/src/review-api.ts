@@ -87,6 +87,11 @@ const answerWrite = async (reads: LoopReads | undefined, res: ServerResponse, ur
     json(res, 200, await reads.start(issue));
     return true;
   }
+  // POST `/issues/<N>/icebox` and `/issues/<N>/thaw` are the board's drags into and out of Icebox (#2879).
+  if (onIssue && (name === 'icebox' || name === 'thaw') && reads?.icebox) {
+    json(res, 200, await reads.icebox(issue, name === 'icebox'));
+    return true;
+  }
   // POST `/issues/<N>/close?pullRequests=<a>,<b>` is the pane's x (#2104).
   if (onIssue && name === 'close' && reads?.close) {
     const pullRequests = (url.searchParams.get('pullRequests') ?? '').split(',').filter(Boolean).map(Number).filter(Number.isInteger);
@@ -110,9 +115,10 @@ const answerLoopWrite = async (reads: LoopReads | undefined, res: ServerResponse
     json(res, 200, await reads.release(url.searchParams.get('sha') ?? ''));
     return true;
   }
-  // POST `/train/start` is the system tab's "Start a train now" (#2732).
+  // POST `/train/start?pulls=<a>,<b>` is the system tab's "Start a train now" (#2732), or its new-train drop (#2872).
   if (top === 'train' && rest.join('/') === 'start' && reads?.startTrain) {
-    json(res, 200, await reads.startTrain());
+    const pulls = (url.searchParams.get('pulls') ?? '').split(',').filter(Boolean).map(Number).filter(Number.isInteger);
+    json(res, 200, await reads.startTrain(pulls));
     return true;
   }
   return false;
@@ -126,6 +132,67 @@ const streamNotices = (notices: NonNullable<LoopReads['notices']>, req: Incoming
   res.write(`retry: ${STREAM_RETRY_MS}\n\n`);
 };
 
+// The newest system view any stream built. A view can take many seconds to build, so a page that opens the system tab
+// gets this one at once and the fresh one when it is built (#3225). Held in memory for the screen only.
+const lastViews = new WeakMap<LoopReads, object>();
+
+// Server-sent events, each the whole system: every machine with its state and the inputs it decided from (#2533), and
+// the system tab's view beside them, so the review site has one live stream (#2701). The view is read again after each
+// machine's run; runs during a read fold into one more read after it, and a failed read keeps the last view.
+const streamMachines = (reads: LoopReads, req: IncomingMessage, res: ServerResponse) => {
+  res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
+  res.flushHeaders();
+  let machines: object[] = [];
+  let system = lastViews.get(reads);
+  let sent: string | undefined;
+  const send = () => {
+    const body = JSON.stringify(system === undefined ? { machines } : { machines, system });
+    if (body !== sent && !res.writableEnded) {
+      sent = body;
+      res.write(`data: ${body}\n\n`);
+    }
+  };
+  let reading = false;
+  let again = false;
+  const readSystem = async () => {
+    const view = reads.system;
+    if (!view) {
+      return;
+    }
+    if (reading) {
+      again = true;
+      return;
+    }
+    reading = true;
+    do {
+      again = false;
+      const built = await view().catch(() => undefined);
+      if (built !== undefined) {
+        system = built;
+        lastViews.set(reads, built);
+      }
+      send();
+    } while (again);
+    reading = false;
+  };
+  const stops = [
+    reads.machines?.(all => {
+      machines = all;
+      send();
+    }),
+    reads.systemChanges?.(() => void readSystem()),
+  ];
+  req.on('close', () => {
+    for (const stop of stops) {
+      stop?.();
+    }
+  });
+  if (system !== undefined) {
+    send();
+  }
+  void readSystem();
+};
+
 // The review site's routes with a path in them. False when the URL is none of them.
 export const answerReviewSite = async (reads: LoopReads | undefined, req: IncomingMessage, res: ServerResponse, url: URL) => {
   const [top, ...rest] = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
@@ -133,6 +200,10 @@ export const answerReviewSite = async (reads: LoopReads | undefined, req: Incomi
   const [hash = '', name = ''] = rest;
   if (top === 'notices' && rest.length === 0 && reads?.notices && method === 'GET') {
     streamNotices(reads.notices, req, res);
+    return true;
+  }
+  if (top === 'machines' && rest.length === 0 && reads?.machines && method === 'GET') {
+    streamMachines(reads, req, res);
     return true;
   }
   if (top === 'reviews' && reads?.reviews && rest.length === 2) {

@@ -94,7 +94,7 @@ test('Scrolling the chat to the top loads earlier turns, page by page, back to t
         });
         return first.count();
       },
-      { timeout: 90_000, intervals: [300] },
+      { timeout: 90_000 },
     )
     .toBe(1);
 }, 150_000);

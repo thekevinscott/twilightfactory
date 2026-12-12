@@ -3,13 +3,12 @@ import { type EmitterWebhookEvent, Webhooks } from '@octokit/webhooks';
 import { LRUCache } from 'lru-cache';
 import PQueue from 'p-queue';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { isRateLimit } from './client.js';
 import { asEvent, outsideEvent } from './request-path.js';
 import { definitions } from './definitions.js';
 import { eventStreams, type Streamed } from './event-streams.js';
 import type { Found, GitHubEvent, Handler, PollContext } from './events.js';
 import type { GHEvents } from './gh-events.js';
-import { covers, type GHOptions, listenersOf, type Watch } from './gh-options.js';
+import { backoff, covers, type GHOptions, listenersOf, type Watch } from './gh-options.js';
 
 export type { GHEvents } from './gh-events.js';
 export type { GHOptions } from './gh-options.js';
@@ -40,6 +39,7 @@ export class GH {
     secret,
     interval = 60_000,
     intervals = {},
+    since = {},
     maxBackoff = 15 * 60_000,
     remember = 10_000,
     retries = 5,
@@ -62,7 +62,8 @@ export class GH {
       const own = Object.entries(intervals)
         .filter(([type]) => watcher.types.some(fired => covers(type, fired)))
         .map(([, ms]) => ms);
-      return { watcher, interval: own.length > 0 ? Math.min(...own) : (watcher.interval ?? interval), failures: 0, since: null, asked: 0 };
+      const resumed = Object.entries(since).find(([type]) => watcher.types.some(fired => covers(type, fired)))?.[1] ?? null;
+      return { watcher, interval: own.length > 0 ? Math.min(...own) : (watcher.interval ?? interval), failures: 0, since: resumed, asked: 0 };
     });
     for (const watch of this.#watches) {
       this.#hook(watch);
@@ -109,6 +110,15 @@ export class GH {
       throw new Error('receive needs a webhook secret');
     }
     await this.#webhooks.verifyAndReceive(delivery);
+  }
+
+  // Polls the watched family of `type` now, keeping its schedule, for a caller that saw it change another way.
+  poll(type: keyof GHEvents): void {
+    for (const watch of this.#watches) {
+      if (this.#listened(watch) && watch.watcher.types.some(own => covers(type, own))) {
+        this.#pollSoon(watch);
+      }
+    }
   }
 
   // Resolves once the polls and webhooks under way have been handled.
@@ -173,15 +183,6 @@ export class GH {
     return { github: this.#github, repo: this.#repo, since: watch.since, get, settle, listens: own => this.#heard(own), streamed, catchUp };
   }
 
-  // The interval after a success; after failures, the interval doubled per failure up to `maxBackoff`; after a rate
-  // limit, until its reset.
-  #wait(watch: Watch, error?: unknown) {
-    if (isRateLimit(error)) {
-      return Math.max(watch.interval, error.reset.getTime() - Date.now());
-    }
-    return Math.max(watch.asked, Math.min(watch.interval * 2 ** watch.failures, Math.max(watch.interval, this.#maxBackoff)));
-  }
-
   #enqueue(via: GitHubEvent['via'], found: Found[]) {
     for (const change of found) {
       const id = `${change.type}:${change.key}`;
@@ -209,7 +210,7 @@ export class GH {
     if (!webhook || this.#stopped || !this.#listened(watch)) {
       return;
     }
-    const result = asEvent(() => webhook.changes(delivery, this.#context(watch, 'webhook')));
+    const result = asEvent(() => webhook.changes(delivery, this.#context(watch, 'webhook')), `webhook ${watch.watcher.types[0]}`);
     if (Array.isArray(result)) {
       this.#enqueue('webhook', result);
       return;
@@ -270,7 +271,7 @@ export class GH {
       watch.polling = (async () => {
         const started = new Date();
         try {
-          this.#enqueue('poll', await asEvent(() => poll(context)));
+          this.#enqueue('poll', await asEvent(() => poll(context), `poll ${watch.watcher.types[0]}`));
           watch.since = started;
           watch.failures = 0;
         } catch (error) {
@@ -281,7 +282,7 @@ export class GH {
       })().finally(() => {
         watch.polling = undefined;
         if (!context.catchUp || failed !== undefined) {
-          watch.due = Date.now() + this.#wait(watch, failed);
+          watch.due = Date.now() + backoff(watch, this.#maxBackoff, failed);
         }
         const next = watch.again ? 0 : Math.max(0, (watch.due ?? 0) - Date.now());
         watch.again = false;

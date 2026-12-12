@@ -35,14 +35,25 @@ async function load($: EngineInterface) {
   return value;
 }
 
+const RING_TRIES = 20;
+const RING_RETRY_MS = 100;
+
 // Claude Code skips the pane's own ui.focus hook for a focus the mod raises off a key, so the ring is recorded here.
-function refocus($: EngineInterface, key: string, then?: () => Promise<unknown>) {
-  $.clock.after(REFOCUS_MS, () => {
+// Under load the engine's own move on the popover's redraw can land first and deny ours, which left the ring off ⚙
+// after Esc (#3184), so a denied ring is tried again until a key moves it or the popover opens or closes again.
+function refocus($: EngineInterface, key: string, open: boolean, then?: () => Promise<unknown>) {
+  const { keyMoves } = session;
+  $.clock.after(REFOCUS_MS, async () => {
     session.ringed = key;
-    void $.ui
-      .focus({ requestId: PANE, key })
-      .then(() => then?.())
-      .catch(() => undefined);
+    for (let tries = 0; tries < RING_TRIES && session.keyMoves === keyMoves && (await settingsOpen($)) === open; tries += 1) {
+      const { deny } = await $.ui.focus({ requestId: PANE, key }).catch((error: unknown) => ({ deny: String(error) }));
+      if (deny === undefined) {
+        session.ringed = key;
+        break;
+      }
+      await $.clock.sleep(RING_RETRY_MS);
+    }
+    await then?.();
   });
 }
 
@@ -51,13 +62,13 @@ export async function openSettings($: EngineInterface) {
   await update($, settings, () => ({ open: true }));
   const values = await load($);
   const [first] = Object.entries(values ?? {});
-  refocus($, first ? ringKey(...first) : 'settings-back', () => update($, settings, last => (last.open ? { ...last, ringed: true as const } : last)));
+  refocus($, first ? ringKey(...first) : 'settings-back', true, () => update($, settings, last => (last.open ? { ...last, ringed: true as const } : last)));
 }
 
 async function closeSettings($: EngineInterface) {
   await update($, settings, () => ({ open: false }));
   await resize($);
-  refocus($, 'settings');
+  refocus($, 'settings', false);
 }
 
 async function save($: EngineInterface, key: string, value: string) {
@@ -68,14 +79,14 @@ async function save($: EngineInterface, key: string, value: string) {
   await load($);
 }
 
-export async function settingsOpen($: EngineInterface) {
+async function settingsOpen($: EngineInterface) {
   return (await read($, settings)).open;
 }
 
 // The key goes on unanswered after 50 ms, so closeSettings is not awaited.
 export function settingsKeys(on: Parameters<Register>[0]) {
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'escape' }, async ($, e, next) => {
-    if (!(await settingsOpen($))) {
+    if (session.over !== 'settings') {
       return next(e);
     }
     void closeSettings($);

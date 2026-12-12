@@ -1,0 +1,14 @@
+target = "file"
+commit = "a518e72a4"
+file = "tests/claude-code.ts"
+line = 26
+column = 1
+level = 2
+comment = """
+Changed: Claude Code in the specs now starts with its "Auto mode is now the default" notice already marked seen, so the notice never draws.
+Why: In the last eleven train failures of the epics and vim-keys specs, the notice had grown from one line to four, and the pane stayed too short to show an expanded epic's sub-issues (#3604).
+Risk: The cause is read from failure screens, not reproduced on demand. Earlier failures that day showed no pane at all with the short notice, and this change may not cover those.
+Check: That tf-mod-epics, tf-mod-vim-keys and tf-mod-status-menu stop failing on trains with the notice on screen.
+"""
+source = "issue #3604"
+created = 2026-12-12T00:04:54Z

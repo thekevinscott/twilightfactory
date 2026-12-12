@@ -7,9 +7,13 @@ import { agentPrompt } from './agent-prompt.js';
 import { journalRequests } from './agent-requests.js';
 import { timing } from './config.js';
 import { tfCore } from './core.js';
+import { onRan } from './entity.js';
 import { githubRepo } from './github-repo.js';
+import { followMachines } from './machine-states.js';
 import { type IssueQuery, issueBackend } from './issue-backend.js';
 import { orMissing } from './missing.js';
+import { queueReader } from './queue.js';
+import { storeTimedOut } from './run-annotations.js';
 import { PAUSED } from './rate-limit.js';
 import { cutRelease, dispatch, report, snapshot } from './state.js';
 import { closedIssues } from './pane-issues.js';
@@ -32,6 +36,11 @@ const logCalls = (when: string, onError: (error: unknown) => void) =>
   githubToken(() => undefined).then(token => {
     const { pr, issue, run, graphql, other } = gh.takeCalls(token);
     process.stdout.write(`github calls: ${when}: pr ${pr}, issue ${issue}, run ${run}, graphql ${graphql}, other ${other}\n`);
+    const callers = gh.takeCallers(token);
+    if (callers.length > 0) {
+      const spent = callers.map(([caller, count]) => [caller, count].join(' ')).join(', ');
+      process.stdout.write(`github calls by caller: ${when}: ${spent}\n`);
+    }
   }, onError);
 
 // Each `changed:` line makes the mod read all of GitHub again in a new process, with no ETags to make it free. So a
@@ -86,6 +95,8 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
     cwd,
     agentRequests: journalRequests(line => process.stdout.write(line)),
     ...(ticks ? { ticked: (machine: string, count: number) => process.stdout.write(`tick: ${machine} ${count}\n`) } : {}),
+    // The pane reads the release on offer on its next refresh, which a `changed:` line starts.
+    releasesChanged: () => process.stdout.write('changed: releases\n'),
     readState: signedIn => Promise.all([snapshot(cwd, signedIn), closedIssues(signedIn.github, signedIn.repo).catch(() => [])]),
     screen: {
       signIn: verification => print('sign in', verification && `enter ${verification.userCode} at ${verification.verificationUri}`),
@@ -127,13 +138,14 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       listener(line);
     }
   };
+  const readQueue = queueReader(async () => core.gitHub());
   const reads: LoopReads = {
     state: async () => snapshot(cwd, await core.heldGitHub()),
     status: async () => report(await core.gitHub()),
     // Sends the issue's own read when the loop holds none, so the view shows its body and comments.
-    machine: async (number: number) => (await import('./issue-machine-view.js')).issueMachineView(cwd, number, core.issueMachine(number)),
-    issue: async (number: number) => orMissing(`issue #${number}`, async () => issueBackend(await core.heldGitHub('first')).show(number)),
-    issues: async (query: IssueQuery) => ({ issues: await issueBackend(await core.heldGitHub('first')).list(query) }),
+    machine: async (query: URLSearchParams) => (await import('./machine-views.js')).machineView(cwd, query),
+    issue: async (number: number) => orMissing(`issue #${number}`, async () => issueBackend(await core.heldGitHub('first'), cwd).show(number)),
+    issues: async (query: IssueQuery) => ({ issues: await issueBackend(await core.heldGitHub('first'), cwd).list(query) }),
     prompt: async (kind: 'issue' | 'pr', number: number) => {
       const { github, repo } = await core.heldGitHub('first');
       return { prompt: await orMissing(`${kind === 'pr' ? 'pull request' : 'issue'} #${number}`, () => agentPrompt(github, repo, kind, number, cwd)) };
@@ -165,7 +177,7 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       fileIssue: async (hash: string, text: string) => (await reviewFiles()).fileReviewIssue(cwd, hash, text),
       changed: async (seen: number) => (await reviewFiles()).reviewChanges(cwd, seen),
       diff: async (hash: string) => (await reviewFiles()).reviewDiff(cwd, hash),
-      pullRequest: async (hash: string) => (await reviewFiles()).reviewPullRequest(cwd, hash, await core.heldGitHub('first')),
+      pullRequest: async (hash: string) => (await reviewFiles()).reviewPullRequest(cwd, hash),
     },
     files: async (file: string) => {
       const entry = await (await repoFiles()).repoEntry(cwd, file);
@@ -179,13 +191,18 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       await (await import('./claim.js')).claim(cwd, number, async () => core.gitHub());
       return { number };
     },
+    icebox: async (number: number, on: boolean) => {
+      const { github, repo } = await core.gitHub();
+      await (on ? gh.addLabel : gh.removeLabel)(github, repo, number, gh.ICEBOX_LABEL);
+      return { number, iceboxed: on };
+    },
     close: async (number: number, pullRequests: number[]) => {
       await (await import('./close.js')).closeIssue(cwd, number, pullRequests, async () => core.gitHub());
       return { number };
     },
-    release: async (sha: string) => ({ message: await cutRelease(cwd, sha, async () => core.gitHub()) }),
-    startTrain: async () => {
-      await (await import('./train-ask.js')).askForTrain(cwd);
+    release: async (sha: string) => ({ message: await cutRelease(cwd, sha, async () => core.gitHub(), storeTimedOut(cwd)) }),
+    startTrain: async (pulls: number[]) => {
+      await (await import('./train-ask.js')).askForTrain(cwd, pulls);
       void core.machines.train();
       return { asked: true };
     },
@@ -197,10 +214,55 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       noticeListeners.add(listener);
       return () => noticeListeners.delete(listener);
     },
+    machines: followMachines,
     system: async () => {
-      const [{ github, repo, main, trainRun }, { github: held }] = await Promise.all([core.heldGitHub('first'), core.heldGitHub()]);
-      return (await import('./system-view.js')).systemView(cwd, github, repo, main, held, trainRun);
+      const [{ github, repo, main, trainRun }, signedIn] = await Promise.all([core.heldGitHub('first'), core.heldGitHub()]);
+      // Open issues by the status tf's pane shows them in, from the same held read (#2534).
+      const issues = async () => {
+        const { issues: listed } = await snapshot(cwd, signedIn);
+        return listed.filter(({ state }) => state === 'open').map(({ status }) => status);
+      };
+      return (await import('./system-view.js')).systemView(cwd, github, repo, main, signedIn.github, trainRun, issues);
     },
+    analytics: async () => {
+      // Four weeks of merges at their own minute, so the charts zoom out to weeks; the tables and agent starts keep their week (#3214, #3219).
+      const [{ throughput, daysAgo }, { bugIssues, issueOpenings }] = await Promise.all([import('./throughput.js'), import('./issue-files.js')]);
+      const filed = async () => (await import('./filed.js')).issuesFiled(cwd, `${daysAgo(27)}T00:00:00Z`);
+      const [{ days, merges, agents, bugs, tokens }, queue, issues] = await Promise.all([
+        Promise.all([issueOpenings(cwd).catch(() => ({})), bugIssues(cwd)]).then(([openings, found]) =>
+          throughput(cwd, daysAgo(27), openings, found, daysAgo(6)),
+        ),
+        readQueue(new Date(`${daysAgo(27)}T00:00:00`).toISOString()).catch((error: unknown) => {
+          onError(error);
+          return [];
+        }),
+        filed().catch((error: unknown) => {
+          onError(error);
+          return [];
+        }),
+      ]);
+      const week = new Date(`${daysAgo(6)}T00:00:00`).toISOString();
+      return {
+        throughput: days.filter(({ day }) => day >= daysAgo(6)),
+        events: merges.map(({ at, lines, issue, leadMinutes }) => ({ at, lines, issue, leadMinutes })),
+        queue,
+        agents: agents
+          .map(({ target, starts, restarts, at }) => {
+            const inWeek = at.filter(time => time >= week);
+            const firstInWeek = starts > restarts && at[0] !== undefined && at[0] >= week;
+            return { target, starts: inWeek.length, restarts: inWeek.length - (firstInWeek ? 1 : 0), at: inWeek };
+          })
+          .filter(({ starts }) => starts > 0)
+          .sort((a, b) => b.starts - a.starts || a.target.localeCompare(b.target, 'en', { numeric: true })),
+        bugs: bugs.filter(({ day }) => day >= daysAgo(6)),
+        tokens,
+        filed: issues,
+      };
+    },
+    flakes: async since => (await import('./flakes.js')).flakes(cwd, since),
+    openings: async () => ({ openings: await (await import('./issue-files.js')).issueOpenings(cwd) }),
+    bugIssues: async () => ({ issues: await (await import('./issue-files.js')).bugIssues(cwd) }),
+    systemChanges: onRan,
   };
   // A second loop for the repository would unlink the running one's socket and act on GitHub beside it (#1635).
   const serving = githubRepo(cwd).then(async repo => {

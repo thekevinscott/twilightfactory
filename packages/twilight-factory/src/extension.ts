@@ -28,6 +28,14 @@ export default function tfExtension(pi: ExtensionAPI) {
   firstConfig.catch(() => undefined);
   let agents: { dispose: () => void }[] = [];
   const toChat = chatNotices(pi);
+  // The loop retries a failed read on every tick. Repeats would fill the chat and push its notices under the pane (#3201).
+  const warned = new Set<string>();
+  const warnOnce = (ctx: ExtensionContext, text: string) => {
+    if (!warned.has(text)) {
+      warned.add(text);
+      ctx.ui.notify(text, 'warning');
+    }
+  };
   const releases = releaseCheck(due => pane.release(due));
   const pane = pullRequestPane(
     (ctx, number, row, notices) =>
@@ -103,12 +111,12 @@ export default function tfExtension(pi: ExtensionAPI) {
         warn: pane.warn,
         issues: pane.show,
         fail: pane.fail,
-        notify: text => ctx.ui.notify(text, 'warning'),
+        notify: text => warnOnce(ctx, text),
       },
       agents: {
         tend: (token, repo) => tendIssueAgents(ctx, token, repo),
       },
-      afterState: (client, repo) => releases.check(client, repo),
+      afterState: (client, repo) => releases.check(client, repo, ctx.cwd),
     });
   let core: ReturnType<typeof host> | undefined;
   const coreOf = (ctx: ExtensionContext) => {
@@ -140,7 +148,7 @@ export default function tfExtension(pi: ExtensionAPI) {
       pane.attach(ctx);
       agents = [registerIssueAgent(pi), registerFlakeAuditor(pi)];
       void coreOf(ctx).show();
-      const onError = unlessRateLimit(error => ctx.ui.notify(`tf: ${message(error)}`, 'warning'));
+      const onError = unlessRateLimit(error => warnOnce(ctx, `tf: ${message(error)}`));
       const onNotice = noticeRouter(
         pane.notice,
         async n => gh.closingIssues(gh.client(await githubToken(() => undefined)), await githubRepo(ctx.cwd), n),

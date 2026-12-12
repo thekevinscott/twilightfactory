@@ -1,12 +1,15 @@
 /**
  * How fast the review list answers with hundreds of review files, each naming a commit that a merged pull request
- * brought in (#2246). With 653 files the live loop took 10 to 18 seconds to answer `/api/reviews`.
+ * brought in (#2246). With 653 files the live loop took 10 to 18 seconds to answer `/api/reviews`. The review site is
+ * loaded once before anything is timed, so the numbers are the same whether this file runs alone or after other specs
+ * (#3531).
  */
-import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { freeReviewPort, serveReview, warmReviewSite } from '../review-server.ts';
 
 // Kevin's aim from #2246 was about 2 seconds for both; every pane now loads in under half a second (#2315).
 const LIST_MS = 500;
@@ -17,7 +20,8 @@ const FLAGS = 600;
 let browser: Browser;
 beforeAll(async () => {
   browser = await chromium.launch();
-});
+  await warmReviewSite(browser);
+}, 120_000);
 afterAll(async () => {
   await browser?.close();
 });
@@ -63,27 +67,12 @@ const flags = (cwd: string, commits: string[]) => {
   }
 };
 
-const serve = (cwd: string, env: Record<string, string | undefined>) => {
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
-  });
-};
+const serve = (cwd: string, env: Record<string, string | undefined>) => serveReview(cwd, env);
 
 const site = async () => {
   const cwd = gitRepo();
   flags(cwd, mergedPullRequests(cwd));
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  freeReviewPort(cwd);
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
   return serve(cwd, env);

@@ -3,7 +3,7 @@ import { marked } from 'marked';
 import type { DirSQL } from 'dirsql';
 import { parse } from 'smol-toml';
 import * as gh from 'twilight-gh';
-import { database } from './dirsql.js';
+import { database, onRowChange } from './dirsql.js';
 import { commentHtml } from './review-comment.js';
 import { githubRepo } from './github-repo.js';
 import { signedIn } from './state.js';
@@ -123,7 +123,6 @@ interface Changes {
   wakers: Set<() => void>;
 }
 
-// One watch per checkout, never stopped: a stopped dirsql stream kept polling (#1227).
 const watched = new Map<DirSQL, Changes>();
 
 const changes = (db: DirSQL) => {
@@ -133,21 +132,15 @@ const changes = (db: DirSQL) => {
   }
   const fresh: Changes = { count: 0, wakers: new Set() };
   watched.set(db, fresh);
-  void (async () => {
-    for await (const { table } of db.watch()) {
-      if (table === null || !REVIEW_TABLES.has(table)) {
-        continue;
-      }
-      fresh.count += 1;
-      for (const wake of fresh.wakers) {
-        wake();
-      }
-      fresh.wakers.clear();
+  onRowChange(db, ({ table }) => {
+    if (table === null || !REVIEW_TABLES.has(table)) {
+      return;
     }
-  })().catch(() => {
-    if (watched.get(db) === fresh) {
-      watched.delete(db);
+    fresh.count += 1;
+    for (const wake of fresh.wakers) {
+      wake();
     }
+    fresh.wakers.clear();
   });
   return fresh;
 };
@@ -180,13 +173,11 @@ export interface ReviewPullRequest {
   html: string;
 }
 
-// Undefined unless the review targets a pull request that main has merged.
-export const reviewPullRequest = async (
-  cwd: string,
-  hash: string,
-  { github, repo }: { github: ReturnType<typeof gh.client>; repo: string },
-): Promise<ReviewPullRequest | undefined> => {
-  const [row] = await database(cwd).query('SELECT target, sha FROM review_files WHERE hash = ?', [hash]);
+// Undefined unless the review targets a pull request that main has merged and the store holds. The store, not GitHub,
+// so opening a card makes no read (#3276).
+export const reviewPullRequest = async (cwd: string, hash: string): Promise<ReviewPullRequest | undefined> => {
+  const db = database(cwd);
+  const [row] = await db.query('SELECT target, sha FROM review_files WHERE hash = ?', [hash]);
   if (row?.target !== 'pr' || typeof row.sha !== 'string' || row.sha === '') {
     return;
   }
@@ -194,8 +185,12 @@ export const reviewPullRequest = async (
   if (number === undefined) {
     return;
   }
-  const { url, title, body, bodyHtml } = await gh.pullRequestBody(github, repo, number);
-  return { number, url, title, html: bodyHtml ?? marked.parse(body, { async: false }) };
+  const [pullRequest] = await db.query('SELECT title, body, url FROM pull_requests WHERE number = ?', [number]);
+  if (pullRequest === undefined) {
+    return;
+  }
+  const text = (value: unknown) => (typeof value === 'string' ? value : '');
+  return { number, url: text(pullRequest.url), title: text(pullRequest.title), html: marked.parse(text(pullRequest.body), { async: false }) };
 };
 
 // Only names dirsql has seen, so a mark never reaches outside `.tf/review/`.

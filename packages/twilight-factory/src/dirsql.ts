@@ -1,7 +1,7 @@
 import { mkdirSync, readlinkSync, realpathSync, renameSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DirSQL } from 'dirsql';
+import { DirSQL, type RowEvent } from 'dirsql';
 
 // Per-checkout settings, kept apart from actions (#959). The folder is gitignored, so they have no history.
 export const SETTINGS_DIR = '.twilightfactory';
@@ -25,9 +25,23 @@ const linkSchema = (root: string) => {
 };
 
 // Where the schema's globs start.
-const ANCHORS = ['.worktrees', 'agents', '.tf/review', '.tf/runs', path.join(SETTINGS_DIR, 'issues')];
+const ANCHORS = [
+  '.worktrees',
+  'agents',
+  '.tf/review',
+  path.join(SETTINGS_DIR, 'trains'),
+  path.join(SETTINGS_DIR, 'issues'),
+  path.join(SETTINGS_DIR, 'pull-requests'),
+  path.join(SETTINGS_DIR, 'runs'),
+  path.join(SETTINGS_DIR, 'releases'),
+];
 
-const open = new Map<string, DirSQL>();
+// Kept on globalThis: Pi's reload imports tf's code afresh, and a second instance opened after Pi draws writes its
+// warnings over the screen (#3397).
+const OPEN = Symbol.for('twilightfactory.dirsql');
+const held = globalThis as { [OPEN]?: Map<string, DirSQL> };
+held[OPEN] ??= new Map<string, DirSQL>();
+const open = held[OPEN];
 
 // One instance per checkout for the life of the process: each runs a thread, and each watch on one held a libuv
 // pool thread, which starved every file read in the loop (#1209, #1214).
@@ -52,4 +66,35 @@ export const database = (root: string) => {
     db.close();
   });
   return db;
+};
+
+type Heard = (event: RowEvent) => void;
+
+// Every listener shares the instance's one watch, never stopped: each watch holds one of libuv's four pool threads, so a
+// few starve every file read in the loop (#1214, #3390), and a stopped stream kept polling (#1227).
+const heard = new Map<DirSQL, Set<Heard>>();
+
+export const onRowChange = (db: DirSQL, listener: Heard) => {
+  let listeners = heard.get(db);
+  if (!listeners) {
+    const all = new Set<Heard>();
+    heard.set(db, all);
+    listeners = all;
+    void (async () => {
+      for await (const event of db.watch()) {
+        for (const each of all) {
+          each(event);
+        }
+      }
+    })().catch(() => {
+      if (heard.get(db) === all) {
+        heard.delete(db);
+      }
+    });
+  }
+  const mine = listeners;
+  mine.add(listener);
+  return () => {
+    mine.delete(listener);
+  };
 };

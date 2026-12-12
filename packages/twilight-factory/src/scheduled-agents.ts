@@ -5,9 +5,12 @@ import { latestFire, nextFire, type ScheduledState, type ScheduledStateFile, sch
 import type { Launch } from './agent-requests.js';
 import { agentWorktree, ensureWorktree, scheduledBranch } from './agent-worktree.js';
 import { database } from './dirsql.js';
+import { storeTimedOut } from './run-annotations.js';
 import { type GitHub, git, pushed } from './implementors/action.js';
 import { type AgentTarget, agentStep } from './implementors/agent.js';
+import { storedJobLogs } from './job-logs.js';
 import type { Input } from './current-state.js';
+import { decided } from './machine-states.js';
 import { writeMergedBrief } from './merged-brief.js';
 import { dispatchAction, dispatchInput, dispatchInputs } from './scheduled-dispatch.js';
 import { fileReportedIssues, REPORTED_ISSUES_DIR } from './reported-issues.js';
@@ -120,17 +123,19 @@ const running = async (context: ScheduledContext, dir: string, branch: string, s
 };
 
 // runs.json lists the runs, newest first; <id>/jobs.json each run's jobs, and <id>/<job id>.log each job's log.
-const fetchRuns = async ({ github, repo }: ScheduledContext, dir: string, { runs: count = 0, workflow, trains }: ScheduledAgent) => {
+const fetchRuns = async ({ github, repo, cwd }: ScheduledContext, dir: string, { runs: count = 0, workflow, trains }: ScheduledAgent) => {
+  const log = storedJobLogs(cwd, github, repo);
   const root = path.join(dir, RUNS_DIR);
   await rm(root, { recursive: true, force: true });
   await mkdir(root, { recursive: true });
-  const runs = trains ? await gh.trainRuns(github, repo, count, workflow) : await gh.recentRuns(github, repo, count, workflow);
+  const timedOut = storeTimedOut(cwd);
+  const runs = trains ? await gh.trainRuns(github, repo, count, workflow, timedOut) : await gh.recentRuns(github, repo, count, workflow, timedOut);
   for (const run of runs) {
     const jobs = await gh.runJobs(github, repo, run.id);
     await mkdir(path.join(root, String(run.id)), { recursive: true });
     await writeFile(path.join(root, String(run.id), 'jobs.json'), `${JSON.stringify(jobs, null, 2)}\n`);
     for (const job of jobs) {
-      await writeFile(path.join(root, String(run.id), `${job.id}.log`), await gh.jobLog(github, repo, job.id).catch(() => ''));
+      await writeFile(path.join(root, String(run.id), `${job.id}.log`), await log(job.id).catch(() => ''));
     }
   }
   await writeFile(path.join(root, 'runs.json'), `${JSON.stringify(runs, null, 2)}\n`);
@@ -203,7 +208,7 @@ export const scheduledStep = async (context: ScheduledContext, agent: ScheduledA
   const isRunning = await running(context, dir, branch, stateFile);
   const failing = !(isRunning || agent.runWhileFailing) && (await context.failing());
   const dispatch = agent.dispatch && !isRunning ? await dispatchInput(context, agent, stateFile, now) : undefined;
-  const state = scheduledState({
+  const input = {
     dispatch,
     cron: agent.cron,
     running: isRunning,
@@ -213,7 +218,9 @@ export const scheduledStep = async (context: ScheduledContext, agent: ScheduledA
     runWhileFailing: agent.runWhileFailing === true,
     active: agent.active !== false,
     requested: stateFile !== undefined && stateFile.due === undefined,
-  });
+  };
+  const state = scheduledState(input);
+  decided('scheduled', agent.name, state, input);
   if (dispatch) {
     await dispatchAction(context, agent, state, { dir, branch, file: SCHEDULED_STATE_FILE }, stateFile, dispatch, now);
   }
@@ -243,8 +250,9 @@ export const tickScheduledAgents = async (context: ScheduledContext, onError: (e
 export interface ListedScheduledAgent {
   name: string;
   cron: string;
-  // The cron's next fire, as the robot button lists it; undefined for a cron that doesn't parse.
+  // The cron's next fire, as the robot button lists it, and the one before it for the clock (#2952); undefined for a cron that doesn't parse.
   next?: string;
+  last?: string;
   // An inactive agent's cron starts nothing, so the list shows it as off (#2347).
   active: boolean;
 }
@@ -259,9 +267,9 @@ const fire = (find: (cron: string, now: number) => string, cron: string, now: nu
 
 export const listScheduledAgents = async (root: string, now = Date.now()): Promise<ListedScheduledAgent[]> => {
   const rows = await database(root).query('SELECT name, cron, active FROM scheduled WHERE disabled = 0 ORDER BY name');
-  return rows.map(row => {
-    const [name, cron] = [String(row.name), String(row.cron)];
-    return { name, cron, next: cron ? fire(nextFire, cron, now) : undefined, active: row.active !== 0 };
+  return rows.map(({ name, cron, active }) => {
+    const [next, last] = cron ? [fire(nextFire, String(cron), now), fire(latestFire, String(cron), now)] : [];
+    return { name: String(name), cron: String(cron), next, last, active: active !== 0 };
   });
 };
 

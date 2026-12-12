@@ -13,13 +13,11 @@ import { cut } from './release';
 import { kindOf } from './table';
 import type { Arrow } from './table';
 import { openReview } from './review';
-import { openScheduled, scheduledOpen } from './scheduled';
-import { openSettings, settingsOpen } from './settings';
-import type { Opened, Release, Review, RunMenu, Snapshot } from '../types';
+import { openScheduled } from './scheduled';
+import { openSettings } from './settings';
+import type { Release, RunMenu, Snapshot } from '../types';
 
 const menu = atom({ plugin: 'tf', key: 'menu' } as const, { open: false } as RunMenu, { shape: 'menu-1' });
-const reviewView = atom({ plugin: 'tf', key: 'review' } as const, { open: false, url: '' } as Review, { shape: 'review-1' });
-const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' });
 
 const GAP = 2;
 
@@ -65,16 +63,7 @@ function progressTexts({ Text }: Ui, { count, failed, name }: NonNullable<Return
 // release, the scheduled agents' robot (#1239) and settings right.
 export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number, now: number) {
   const { Box, Button, Text } = ui;
-  // An open menu takes the keys and rings its first item, as a click on an issue row does (#918, #951).
-  const toggleMenu = async () => {
-    const { open } = await update($, menu, last => ({ open: !last.open }));
-    await resize($);
-    if (!open) {
-      return;
-    }
-    await $.ui.open({ id: PANE, title: TITLE, rows: session.paneRows, focus: true }).catch(() => undefined);
-    await $.ui.focus({ requestId: PANE, key: MENU[0] }).catch(() => undefined);
-  };
+  const pressStatus = () => void toggleMenu($);
   const { release = { due: false } } = shown;
   const pressReview = () => void openReview($);
   const pressRelease = () => void cut($, release);
@@ -103,7 +92,7 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number, 
       <Box flexDirection="row">
         <Box width={DISCLOSURE_CELLS} flexShrink={0} />
         {lead(ui, icon, dot, {}, dotStyle(shown))}
-        <Button key="status" plain={true} onPress={toggleMenu}>
+        <Button key="status" plain={true} onPress={pressStatus}>
           <Text>{stateText}</Text>
         </Button>
         {progress ? progressTexts(ui, progress) : null}
@@ -183,6 +172,43 @@ export function focusRow($: EngineInterface, row: string | undefined) {
   return Boolean(row);
 }
 
+// An open menu takes the keys and rings its first item, as a click on an issue row does (#918, #951).
+export async function toggleMenu($: EngineInterface, to?: boolean) {
+  const { open } = await update($, menu, last => ({ open: to ?? !last.open }));
+  await resize($);
+  if (!open) {
+    return;
+  }
+  await $.ui.open({ id: PANE, title: TITLE, rows: session.paneRows, focus: true }).catch(() => undefined);
+  await $.ui.focus({ requestId: PANE, key: MENU[0] }).catch(() => undefined);
+}
+
+// Enter asks here, and the session's own hooks open the menu. A key's hook that runs past its 50 ms has Claude Code cut
+// off the work it started, so under load the menu never opened (#2092, #3485).
+let menuAsked = false;
+let wakeMenu: (() => void) | undefined;
+
+export function askMenu() {
+  menuAsked = true;
+  wakeMenu?.();
+}
+
+const nextMenuAsk = () =>
+  new Promise<void>(resolve => {
+    wakeMenu = resolve;
+    if (menuAsked) {
+      resolve();
+    }
+  });
+
+// Run from session.start for the session's life.
+export async function serveMenu($: EngineInterface) {
+  await nextMenuAsk();
+  menuAsked = false;
+  await toggleMenu($, true).catch(() => undefined);
+  void serveMenu($);
+}
+
 // The status row's menu, open until a pick or Escape: a popover over the rows below, which stay where they are (#950).
 export async function statusMenu($: Render$, ui: Ui) {
   // The popover is the last thing drawn, so the ring goes back to the status rather than to the list's last row.
@@ -199,21 +225,11 @@ async function closeMenu($: EngineInterface) {
   await $.ui.focus({ requestId: PANE, key: 'status' }).catch(() => undefined);
 }
 
-// The menu stays open behind an issue or the review, where Escape belongs to them.
-async function menuShown($: EngineInterface) {
-  return (
-    (await read($, menu)).open &&
-    (await read($, opened)).number === 0 &&
-    !(await read($, reviewView)).open &&
-    !(await settingsOpen($)) &&
-    !(await scheduledOpen($))
-  );
-}
-
 // The key goes on unanswered after 50 ms, so closeMenu is not awaited.
 export function menuEscape(on: Parameters<Register>[0]) {
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'escape' }, async ($, e, next) => {
-    if (!(await menuShown($))) {
+    // The menu stays open behind an issue or the review, where Escape belongs to them.
+    if (session.over !== 'menu') {
       return next(e);
     }
     void closeMenu($);

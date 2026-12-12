@@ -1,6 +1,7 @@
 /**
  * The system canvas's `main` card shows main's state as tf derives it, the same one the pane shows (#2408). tf tests
- * main itself, with or without trains (#2463), so a run can fail.
+ * main itself, with or without trains (#2463), so a run can fail. The card is a bare line (#3232), so the state is its
+ * label.
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -43,8 +44,8 @@ test("The main card shows a failed run on main's head without trains", async () 
   const url = await serve(cwd, env);
   const page = await browser.newPage();
   onTestFinished(() => page.close());
-  await page.goto(new URL('/system/', url).href);
-  const health = page.locator('section.main .health');
-  await health.waitFor({ timeout: WAIT_MS });
-  await expect.poll(() => health.textContent(), { timeout: WAIT_MS }).toBe('failing');
+  await page.goto(new URL('/trains/', url).href);
+  const main = page.locator('section.main');
+  await main.waitFor({ timeout: WAIT_MS });
+  await expect.poll(() => main.getAttribute('aria-label'), { timeout: WAIT_MS }).toBe('main: failing');
 }, 90_000);

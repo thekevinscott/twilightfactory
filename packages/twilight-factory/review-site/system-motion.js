@@ -6,8 +6,8 @@ const GROW_MS = 600;
 const LAND_MS = 1200;
 const SPLIT_MS = 900;
 const EASE = 'cubic-bezier(0.45, 0, 0.25, 1)';
-const CELLS = 'ul li.cell';
-const LANES = '.trains > section.lane';
+const CELLS = 'ul li.cell[data-pull]';
+const LANES = '.trains section.lane';
 
 export const still = () => globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -23,10 +23,11 @@ const measure = canvas => {
 
 const placed = (canvas, selector) => new Map([...canvas.querySelectorAll(selector)].map(element => [element.dataset.pull, element]));
 
-// Where each circle and train card sits before a redraw.
+// Where each circle and train card sits before a redraw, with a copy of each card: the redraw morphs cards in place, so a
+// gone card's element may by then show another train.
 export const snapshot = canvas => {
   const at = measure(canvas);
-  const boxes = selector => new Map([...placed(canvas, selector)].map(([id, element]) => [id, { element, box: at(element) }]));
+  const boxes = selector => new Map([...placed(canvas, selector)].map(([id, element]) => [id, { element: element.cloneNode(true), box: at(element) }]));
   return { cells: boxes(CELLS), lanes: boxes(LANES) };
 };
 
@@ -37,6 +38,36 @@ const float = (canvas, element, at) => {
   Object.assign(copy.style, { left: `${at.x}px`, top: `${at.y}px`, width: `${at.width}px`, height: `${at.height}px` });
   canvas.prepend(copy);
   return copy;
+};
+
+// The lanes scroll on their own (#2633), so a copy headed for a place in them moves with that scroll (#2807).
+const following = (canvas, scroller) => {
+  const copies = new Map();
+  const start = scroller?.scrollTop ?? 0;
+  const shift = event => {
+    if (event.target !== scroller) {
+      return;
+    }
+    for (const [copy, top] of copies) {
+      copy.style.top = `${top - (scroller.scrollTop - start)}px`;
+    }
+  };
+  return {
+    follow: (copy, top) => {
+      if (!scroller) {
+        return;
+      }
+      if (copies.size === 0) {
+        canvas.addEventListener('scroll', shift, { capture: true });
+      }
+      copies.set(copy, top);
+    },
+    drop: copy => {
+      if (copies.delete(copy) && copies.size === 0) {
+        canvas.removeEventListener('scroll', shift, { capture: true });
+      }
+    },
+  };
 };
 
 const done = (animation, then) => {
@@ -74,7 +105,7 @@ const leaving = (from, state, landing) => {
   return { frames: [{ opacity: 1 }, { opacity: 0 }], duration: SPLIT_MS };
 };
 
-const leave = (canvas, { element, box }, open, landing) => {
+const leave = (canvas, { element, box }, open, landing, scroll) => {
   const ghost = float(canvas, element, box);
   // Circles still open fly on their own; the ones that merged ride the card out.
   for (const rider of ghost.querySelectorAll('li.cell')) {
@@ -82,8 +113,15 @@ const leave = (canvas, { element, box }, open, landing) => {
       rider.remove();
     }
   }
-  const { frames, duration } = leaving(box, element.dataset.state, landing);
-  done(ghost.animate(frames, { duration, easing: EASE }), () => ghost.remove());
+  const { state } = element.dataset;
+  if (!(state === 'passed' && landing)) {
+    scroll.follow(ghost, box.y);
+  }
+  const { frames, duration } = leaving(box, state, landing);
+  done(ghost.animate(frames, { duration, easing: EASE }), () => {
+    scroll.drop(ghost);
+    ghost.remove();
+  });
 };
 
 const arrive = element => {
@@ -97,14 +135,18 @@ const arrive = element => {
 };
 
 // The circle waits hidden at its new place while a copy flies there over whatever grows or goes meanwhile.
-const fly = (canvas, element, from, to) => {
+const fly = (canvas, element, from, to, scroll) => {
   const flight = float(canvas, element, to);
+  if (element.closest('.trains')) {
+    scroll.follow(flight, to.y);
+  }
   element.style.visibility = 'hidden';
   const slide = flight.animate([{ transform: `translate(${from.x - to.x}px, ${from.y - to.y}px)` }, { transform: 'none' }], {
     duration: SLIDE_MS,
     easing: EASE,
   });
   done(slide, () => {
+    scroll.drop(flight);
     flight.remove();
     element.style.visibility = '';
   });
@@ -120,6 +162,7 @@ export const animate = (canvas, before) => {
   // Read before anything grows: a growing card moves what sits below it only while it grows.
   const after = new Map([...cells].map(([id, element]) => [id, at(element)]));
   const landing = main ? at(main) : undefined;
+  const scroll = following(canvas, canvas.querySelector('.trains'));
 
   for (const [id, element] of lanes) {
     if (!before.lanes.has(id)) {
@@ -128,7 +171,7 @@ export const animate = (canvas, before) => {
   }
   for (const [id, gone] of before.lanes) {
     if (!lanes.has(id)) {
-      leave(canvas, gone, cells, landing);
+      leave(canvas, gone, cells, landing, scroll);
     }
   }
   for (const [id, element] of cells) {
@@ -137,7 +180,7 @@ export const animate = (canvas, before) => {
     if (!from) {
       arrive(element);
     } else if (Math.hypot(from.x - to.x, from.y - to.y) >= 1) {
-      fly(canvas, element, from, to);
+      fly(canvas, element, from, to, scroll);
     }
   }
 };

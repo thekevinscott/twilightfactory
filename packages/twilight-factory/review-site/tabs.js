@@ -1,7 +1,8 @@
+import { mountAnalytics } from './analytics.js';
 import { mountSystem } from './system.js';
 
 // Every tab is a panel of index.html, so switching shows one and hides the rest, and the chat keeps its turns,
-// scroll, draft and connection (#2224). The URL names the tab: /mod/, / for review, /files/<path> and /system/ (#2182).
+// scroll, draft and connection (#2224). The URL names the tab: /mod/, / for review, /files/<path>, /trains/ (#2182) and /system/ (#2866), renamed from system and analytics in #3238.
 const tabOf = pathname => {
   if (/^\/mod\/?$/.test(pathname)) {
     return 'mod';
@@ -9,10 +10,13 @@ const tabOf = pathname => {
   if (/^\/files(?:\/|$)/.test(pathname)) {
     return 'files';
   }
+  if (/^\/trains\/?$/.test(pathname)) {
+    return 'trains';
+  }
   return /^\/system\/?$/.test(pathname) ? 'system' : 'review';
 };
 
-const TITLES = { mod: 'tf mod', review: 'tf review', files: 'tf files', system: 'tf system' };
+const TITLES = { mod: 'tf mod', review: 'tf review', files: 'tf files', trains: 'tf trains', system: 'tf system' };
 
 // The files tab's VS Code, built ahead into the server's public folder (#2215). A full URL, not a path, so Vite's dev
 // server neither bundles the source nor adds the ?import that makes it refuse a public file.
@@ -36,17 +40,18 @@ const afterLoad = start => {
   }
 };
 
-// System starts on its first visit; files on its first visit or once the page has loaded.
+// Trains and system start on their first visit; files on its first visit or once the page has loaded.
 const STARTS = {
   files: startFiles,
-  system: () => mountSystem(document.querySelector('#system')),
+  trains: () => mountSystem(document.querySelector('#trains')),
+  system: () => mountAnalytics(document.querySelector('#system')),
 };
 
 export const mountTabs = () => {
   const tabs = document.querySelector('nav[aria-label="tabs"]');
   const started = new Set();
   // Where each tab was left, so going back to it returns there. Screen-only.
-  const left = { mod: '/mod/', review: '/', files: '/files/', system: '/system/' };
+  const left = { mod: '/mod/', review: '/', files: '/files/', trains: '/trains/', system: '/system/' };
   let tab;
 
   const start = name => {

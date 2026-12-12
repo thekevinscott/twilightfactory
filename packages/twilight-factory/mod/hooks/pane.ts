@@ -74,12 +74,18 @@ export const session = {
   ringed: undefined as string | undefined,
   // How many times a key has moved the ring, so a move the engine makes on a redraw is told from the person's.
   keyMoves: 0,
+  // The latest ring move a key asked focusForKey for.
+  asked: undefined as object | undefined,
   // The ring's cell after a redraw moved it, drawn under a key of its own: a focus on that key waits for the frame
   // that brings it, so the engine can't take it on the frame before and then keep the ring at its index (#2079).
   moved: undefined as { key: string; as: string } | undefined,
   redraws: 0,
   // Whether the list draws the command bar under its rows.
   bar: false,
+  // What the pane last drew over its list, and whether it drew the search field. Escape and the arrows decide from these,
+  // since a $ read can spend a key's 50 ms on a loaded runner and send the key on to the prompt (#1977, #3369).
+  over: undefined as 'review' | 'issue' | 'menu' | 'settings' | 'scheduled' | undefined,
+  searching: false,
   // The rows and controls whose action is under way, by key (busy.ts).
   busy: new Set<string>(),
   // The agents tf asked for whose task is still on its way from GitHub, by name: the row shows them from the ask (#1334).
@@ -138,16 +144,49 @@ export function ringMoved(key: string | undefined) {
   }
 }
 
+// Moves the ring for a key. A focus raised in the key's hook ends with its dispatch, which a loaded runner cuts when
+// the hook misses its 50 ms: the move is abandoned and the key goes on, while the mod counted the ring moved. So a
+// timer, which outlives the dispatch, moves it again then. Claude Code raises no ui.focus for that one, so the ring is
+// recorded and the command bar redrawn here (#2946).
+export function focusForKey($: EngineInterface, key: string, then?: () => void) {
+  const asked = {};
+  session.asked = asked;
+  const moved = $.ui.focus({ requestId: PANE, key: drawnKey(key) }).catch((error: unknown) => ({ deny: String(error) }));
+  $.clock.after(0, async () => {
+    if ((await moved).deny === undefined) {
+      then?.();
+      return;
+    }
+    if (session.asked !== asked) {
+      return;
+    }
+    const { deny } = await $.ui.focus({ requestId: PANE, key: drawnKey(key) }).catch((error: unknown) => ({ deny: String(error) }));
+    if (deny === undefined && session.asked === asked) {
+      session.ringed = key;
+      $.ui.invalidate('ui.render');
+    }
+  });
+}
+
+const REVEAL_CHECK_MS = 50;
+
 // Puts the ring on a list cell. One scrolled out of the list is drawn first, and the render rings it (#1647).
+// The redraw asked in a key's hook ends with its dispatch, as a focus does, so a loaded runner that cuts the hook past
+// 50 ms left the row undrawn and the ring where it was. A timer outlives the dispatch and asks again (#3487).
 export function ringCell($: EngineInterface, key: string) {
   if (session.rows.indexOf(rowOf(key)) < 0 || session.drawn.includes(rowOf(key))) {
-    void $.ui.focus({ requestId: PANE, key: drawnKey(key) }).catch(() => undefined);
+    focusForKey($, key);
     return;
   }
   session.revealFrom = session.ringed;
   session.ringed = key;
   session.reveal = key;
   $.ui.invalidate('ui.render');
+  $.clock.after(REVEAL_CHECK_MS, () => {
+    if (session.reveal === key) {
+      $.ui.invalidate('ui.render');
+    }
+  });
 }
 
 // The revealed row still to ring once drawn, in keys `before` and `now` as drawn. Claude Code keeps the ring at its
@@ -216,11 +255,17 @@ async function extraRows($: EngineInterface, number: number) {
   return (await $.agent.list()).some(owns(number)) ? 1 : 0;
 }
 
+let resizes = 0;
+
 export async function resize($: EngineInterface) {
+  resizes += 1;
+  const mine = resizes;
   const shownIssue = await read($, opened);
   // The review is one row: back, copy link and the URL.
   const next = (await read($, review)).open ? 1 : wanted(await read($, snapshot), shownIssue) + (await extraRows($, shownIssue.number));
-  if (next === session.paneRows || (await $.ui.panes()).every(pane => pane.id !== PANE)) {
+  const panes = await $.ui.panes();
+  // A refresh's resize that read before a key's change must not land after it and shrink the pane back (#2810).
+  if (mine !== resizes || next === session.paneRows || panes.every(pane => pane.id !== PANE)) {
     return;
   }
   session.paneRows = next;

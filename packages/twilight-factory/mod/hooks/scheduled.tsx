@@ -6,6 +6,7 @@ import { FAILED, runJson } from './failure';
 import { cliPath } from './format';
 import { readPane } from './pane-read';
 import { PANE, resize, scheduledRows, session } from './pane';
+import { terminalCountdown } from './countdown';
 import type { Ui } from './pane';
 import { refusal } from './session';
 import type { ScheduledAgent, ScheduledView } from '../types';
@@ -29,7 +30,13 @@ const rowKey = (name: string) => `scheduled-${name}`;
 const shownFire = (iso: string | undefined) => (iso ? `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC` : 'no next run');
 
 // An inactive agent's cron starts nothing (#2347), so it shows as off; Run still starts it once.
-const shownNext = (agent: ScheduledAgent) => (agent.active === false ? 'off' : shownFire(agent.next));
+const shownNext = ({ active, next, last }: ScheduledAgent) => {
+  if (active === false) {
+    return 'off';
+  }
+  const clock = next && last ? `  ${terminalCountdown({ ends: next, totalMs: Date.parse(next) - Date.parse(last) })}` : '';
+  return `${shownFire(next)}${clock}`;
+};
 
 async function load($: EngineInterface) {
   const { value, failure } = await readPane<ScheduledAgent[]>($, 'agents');
@@ -58,14 +65,10 @@ async function closeScheduled($: EngineInterface) {
   refocus($, 'scheduled');
 }
 
-export async function scheduledOpen($: EngineInterface) {
-  return (await read($, scheduled)).open;
-}
-
 // The key goes on unanswered after 50 ms, so closeScheduled is not awaited.
 export function scheduledKeys(on: Parameters<Register>[0]) {
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'escape' }, async ($, e, next) => {
-    if (!(await scheduledOpen($))) {
+    if (session.over !== 'scheduled') {
       return next(e);
     }
     void closeScheduled($);

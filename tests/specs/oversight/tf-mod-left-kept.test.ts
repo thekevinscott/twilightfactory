@@ -94,6 +94,7 @@ test('Left in the review keeps the review shown', async ({ terminal }) => {
   const term = startClaude(terminal, { mod, env, cols: 160, cwd: repo().dir });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/#91 /));

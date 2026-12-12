@@ -1,0 +1,11 @@
+target = "pr"
+commit = "d9aff2b1"
+level = 3
+comment = """
+Changed: Nothing in the code; this pull request only merged main again after its train failed.
+Why: The train failed in tests/specs/oversight/tf-mod-epics.test.ts, where the mod pane drew none of its rows. This pull request only changes the review server, which that spec never starts, and the epics spec passed beside this pull request's new spec with tf test (run 48801824263). The same spec failed the same way on pr #2890's train this morning (run 48766846638).
+Risk: The epics spec looks flaky. Until it is fixed, it fails trains and blames whichever pull request rides alone.
+Check: Whether tf-mod-epics keeps failing on other trains.
+"""
+source = "pr #3241"
+created = 2026-12-11T14:26:17Z

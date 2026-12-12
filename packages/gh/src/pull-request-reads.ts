@@ -37,9 +37,45 @@ export type RecentPullRequest = Awaited<ReturnType<Octokit['rest']['pulls']['lis
 export const recentPullRequests = async (github: Octokit, repo: string): Promise<RecentPullRequest[]> =>
   (await github.rest.pulls.list({ ...split(repo), state: 'all', sort: 'updated', direction: 'desc', per_page: 100 })).data;
 
-// One pull request's `mergeable_state`. Its answer embeds the repository, so its ETag rarely holds (#1139).
-export const mergeableState = async (github: Octokit, repo: string, number: number): Promise<string> =>
-  (await github.rest.pulls.get({ ...split(repo), pull_number: number })).data.mergeable_state;
+export interface PullRequestSpan {
+  number: number;
+  head: string;
+  createdAt: string;
+  updatedAt: string;
+  closedAt: string | null;
+  mergedAt: string | null;
+}
+
+// Every pull request updated at or after `since`, newest update first. The first page is recentPullRequests' URL, so
+// they share one ETag.
+export const pullRequestsUpdatedSince = async (github: Octokit, repo: string, since: string): Promise<PullRequestSpan[]> => {
+  const spans: PullRequestSpan[] = [];
+  for (let page = 1; ; page += 1) {
+    const { data } = await github.rest.pulls.list({
+      ...split(repo),
+      state: 'all',
+      sort: 'updated',
+      direction: 'desc',
+      per_page: 100,
+      ...(page > 1 ? { page } : {}),
+    });
+    for (const item of data) {
+      if (item.updated_at >= since) {
+        spans.push({
+          number: item.number,
+          head: item.head.ref,
+          createdAt: item.created_at,
+          updatedAt: item.updated_at,
+          closedAt: item.closed_at,
+          mergedAt: item.merged_at,
+        });
+      }
+    }
+    if (data.length < 100 || (data.at(-1)?.updated_at ?? '') < since) {
+      return spans;
+    }
+  }
+};
 
 export const pullRequestMerged = async (github: Octokit, repo: string, number: number): Promise<boolean> =>
   Boolean((await github.rest.pulls.get({ ...split(repo), pull_number: number })).data.merged_at);

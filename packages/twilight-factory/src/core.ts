@@ -6,6 +6,7 @@ import { requestAgent } from './agent-requests.js';
 import { closeAgentTable } from './agent-table.js';
 import { entities, listen } from './entity.js';
 import { githubRepo } from './github-repo.js';
+import { issueFiles, onStoredSubIssues } from './issue-files.js';
 import { issueMachines } from './issue-machines.js';
 import { boundedTick, boundedTrainTick } from './main-tick-bound.js';
 import { pullRequestEvents } from './pull-request-events.js';
@@ -21,11 +22,12 @@ import type { Host, Reactions } from './core-host.js';
 import { loopClients } from './loop-clients.js';
 import { mainSources } from './main-sources.js';
 import { pullRequestRuns } from './pull-request-runs.js';
+import { releaseFiles } from './release-files.js';
 import { whileWatched } from './while-watched.js';
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState, agentRequests, readState, ticked }: Host) => {
+export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState, agentRequests, readState, ticked, releasesChanged }: Host) => {
   const signIn = (verification: Verification) => screen.signIn(verification);
   const { clientFor, socketClient, heldClient } = loopClients();
   const github = async () => clientFor(await githubToken(() => undefined));
@@ -73,7 +75,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       .then(async loaded => {
         // Before the state: a GO draws it and then waits for its run, which held the warning back past the draw.
         screen.warn(loaded.warning);
-        return currentState(token, await inputsFor(token, repo), skipped, draw);
+        return currentState(token, await inputsFor(token, repo), skipped, draw, cwd);
       })
       .then(draw, (error: unknown) => screen.state(gh.isRateLimit(error) ? pausedLine(error) : `error: ${message(error)}`))
       .then(() => afterState?.(clientFor(token), repo));
@@ -97,14 +99,13 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   const trainRuns = whileWatched<gh.TrainActivity>();
   const blockers = (issue: number) => blockerMap.get()?.of(issue);
   const trainRun = (runId: number) => trainRuns.get()?.of(runId);
-  let issueMachineSet: ReturnType<typeof issueMachines> | undefined;
-  const runIssues = async (every: number, refresh: number): Promise<void> => {
+  const runIssues = async (every: number, refresh: number, poll: number): Promise<void> => {
     const found = await signedIn().catch(() => undefined);
-    if (stopped || !agentRequests) {
+    if (stopped) {
       return;
     }
     if (!found) {
-      const retry = setTimeout(() => void runIssues(every, refresh), refresh);
+      const retry = setTimeout(() => void runIssues(every, refresh, poll), refresh);
       stopIssues = () => clearTimeout(retry);
       return;
     }
@@ -113,11 +114,21 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     const client = clientFor(token);
     const trainRunMs = Number(process.env.TF_TRAIN_RUN_MS);
     const events = new gh.GH({ github: client, repo, interval: every, onError: failed, ...(trainRunMs ? { intervals: { train_run: trainRunMs } } : {}) });
+    // With no agents, as under Pi, no issue machine runs, but the pane still reads epics' sub-issues from the copy (#3399).
+    if (!agentRequests) {
+      const stopFiles = issueFiles(events, cwd, failed, { github: client, repo });
+      stopIssues = () => {
+        stopFiles();
+        void events.stop();
+      };
+      return;
+    }
     const stopBlockers = blockerMap.keep(gh.issueBlockers(events, () => void Promise.all([machines.pane(), machines.state()])));
     const stopTrainRuns = trainRuns.keep(gh.trainActivity(events));
     const issues = issueMachines({
       events,
       github: client,
+      runs: tests.events({ github: client, repo }, poll),
       repo,
       cwd,
       launch: issue => requestAgent(agentRequests, { kind: 'issue', number: issue }),
@@ -126,7 +137,6 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       config,
     });
     const stopPullRequestMap = pullRequestMap.keep(gh.issuePullRequestMap(events, client, repo));
-    issueMachineSet = issues;
     const timer = setInterval(() => void issues.tick(), refresh);
     stopIssues = () => {
       clearInterval(timer);
@@ -159,7 +169,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       {
         main: boundedTick(runMain, seconds => screen.state(`error: main's tick did not finish in ${seconds}s`)),
         pane: whenSignedIn((token, repo) =>
-          paneIssues(clientFor(token), repo, blockers).then(
+          paneIssues(clientFor(token), repo, cwd, blockers).then(
             screen.issues,
             unlessRateLimit(error => screen.fail(message(error))),
           ),
@@ -205,6 +215,19 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
 
   let stopped = false;
   let stopListening: (() => void) | undefined;
+  // The copy of GitHub's releases the release check reads (#3397). A new copy reruns main, whose tick checks for a release.
+  let stopReleases: (() => void) | undefined;
+  const copyReleases = async () => {
+    // Main's tick reports a failed sign-in.
+    const found = await signedIn().catch(() => undefined);
+    if (!found || stopped || stopReleases) {
+      return;
+    }
+    stopReleases = releaseFiles(clientFor(found.token), found.repo, cwd, () => {
+      void Promise.all([machines.main(), machines.state()]);
+      releasesChanged?.();
+    });
+  };
   let events: Awaited<ReturnType<typeof pullRequestEvents>> | undefined;
 
   const start = ({ conflicts, closed, onError }: Reactions) =>
@@ -231,9 +254,14 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           listen(hub, { watch: every, timer: refresh }, () => void scheduled()),
           // Only gh events, no timer (#1391). Main's GH reruns it on main's changes.
           listen(hub, { endpoints: [gh.openIssuesEndpoint, gh.openPullsEndpoint, gh.recentCommentsEndpoint], watch: every }, () => void state()),
+          // Epics' sub-issues come from tf's copy of the issues, which fills after the open list (#3399).
+          onStoredSubIssues(cwd, () => void Promise.all([issues(), state()])),
         ];
-        void runIssues(every, refresh);
+        void runIssues(every, refresh, poll);
+        void copyReleases();
         stopListening = () => {
+          stopReleases?.();
+          stopReleases = undefined;
           stopAgentEndWatches();
           for (const stop of stops) {
             stop();
@@ -248,7 +276,19 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
             onError,
             conflicts,
             closed,
-            { hub, watch: every, poll, github: clientFor(token) },
+            {
+              hub,
+              watch: every,
+              poll,
+              refresh,
+              github: clientFor(token),
+              // The machines that read the open pull requests rerun once the copy holds what GitHub's list changed to.
+              // A closed one reruns them all, folded into one run (#3403).
+              onRecord: record => {
+                void pullRequest(record.state === 'open' ? record.number : undefined);
+                void train();
+              },
+            },
             number => void pullRequest(number),
             comment => addComment(pullRequestComments, comment),
             facts,
@@ -282,9 +322,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       await stateRead.promise;
       return { github: heldClient(token, mode), repo, main: (await inputsFor(token, repo)).first, blockers, trainRun };
     },
-    // One issue's machine as the loop runs it, for the review site's state diagram (#2535).
-    issueMachine: (number: number) => issueMachineSet?.inspect(number),
-    testEvents: async () => tests.events(await signedIn().then(({ token, repo }) => ({ github: clientFor(token), repo })), (await timing(cwd)).watch),
+    testEvents: async () => tests.events(await signedIn().then(({ token, repo }) => ({ github: clientFor(token), repo })), (await timing(cwd)).poll),
     // A restart reruns every machine once.
     show: () => Promise.all(Object.values(machines).map(rerun => rerun())),
     start,

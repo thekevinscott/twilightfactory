@@ -10,11 +10,15 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expect, test } from 'vitest';
 import { askLoop } from '../../packages/twilight-factory/src/active-session.ts';
+import { RECORDS_OPERATION, recordsFromRest } from '../pull-request-records.ts';
 
-// The tab's poll, as system.html sends it.
-const POLL_MS = 3000;
-const WINDOW_MS = 30_000;
-const SETTLE_MS = 10_000;
+// The tab sends one poll every 3 s. The loop under test never refreshes or polls on its own clock (startLoop), so a
+// poll's cost shows at any gap, and ten polls 200 ms apart cover what ten 3 s apart did (#3052).
+const POLLS = 10;
+const POLL_GAP_MS = 200;
+const IDLE_MS = 5000;
+// The loop is settled once the proxy has seen no request for this long.
+const QUIET_MS = 1000;
 // An answer the tab draws without a visible wait.
 const P95_MS = 500;
 
@@ -107,11 +111,14 @@ const setUp = (mainMoved: boolean) => {
   };
   const titles: Record<number, string> = { 11: 'First rider', 12: 'Second rider', 13: 'Break the tests', 14: 'Wait for the next train' };
   const repo = `api.github.com/repos/${REPO}`;
-  answer(`${repo}/pulls`, [
+  const pulls = [
     ...Object.entries(titles).map(([number, title]) => pull(Number(number), title, `issue-${number}`, heads[Number(number)] ?? '')),
     pull(20, 'Train', 'train', train),
     pull(21, 'Split of #19, half a', 'split-19-a', fix),
-  ]);
+  ];
+  answer(`${repo}/pulls`, pulls);
+  // The system tab reads them from tf's store, which this query fills (#3390).
+  answer(`api.github.com/${RECORDS_OPERATION}`, recordsFromRest(REPO, pulls));
   const details = Object.fromEntries(
     [...Object.entries(titles), ['20', 'Train'], ['21', 'Split of #19, half a']].map(([number, title]) => [
       `pr${number}`,
@@ -133,6 +140,16 @@ const setUp = (mainMoved: boolean) => {
 // A 304 costs no rate limit: a read sent with the ETag its fixture answers with is free.
 const costs = (request: { url: string; ifNoneMatch?: string }) => request.ifNoneMatch === undefined || request.url.endsWith('/graphql');
 
+// Resolves once `requests` has not grown for QUIET_MS, so a read a poll set off after its answer still lands in the
+// window it belongs to.
+const quiet = async (requests: unknown[]) => {
+  let seen = -1;
+  while (seen !== requests.length) {
+    seen = requests.length;
+    await sleep(QUIET_MS);
+  }
+};
+
 const tally = (requests: { url: string; body: string }[]) => {
   const counts = new Map<string, number>();
   for (const { url, body } of requests) {
@@ -143,8 +160,8 @@ const tally = (requests: { url: string; body: string }[]) => {
 };
 
 /**
- * Runs the real loop against two trains and their riders, measures its GitHub calls over 30 s with nothing open, then
- * over 30 s of a tab polling /system every 3 s. The tab may cost no more than the idle loop, and its p95 answer must
+ * Runs the real loop against two trains and their riders, measures its GitHub calls over 5 s with nothing open, then
+ * over ten polls of /system, as a tab sends them, each window ending once the loop has gone quiet (#3052). The tab may cost no more than the idle loop, and its p95 answer must
  * stay under 500 ms. Both are logged so the limits can be ratcheted from CI's numbers (#2268). A poll never reads
  * issues or their comments, also once main has moved past a lone failed fix train, whose culprit the view names (#2634).
  */
@@ -158,42 +175,46 @@ test.each([
   process.env.XDG_RUNTIME_DIR = env.XDG_RUNTIME_DIR;
   const requests = requestLog(loopLog(log));
 
+  // Ready once the tab shows both trains: it reads pull requests from tf's store, which fills after the loop answers
+  // (#3390), and a tab's first read of each train's run is its setup, not its cost.
   await expect
     .poll(
       () =>
         askLoop(REPO, 'GET', '/system').then(
-          ({ status }) => status,
-          () => 0,
+          ({ status, body }) => (status === 200 && Array.isArray(body.lanes) ? body.lanes.length : -1),
+          () => -1,
         ),
       { timeout: 30_000, interval: 500 },
     )
-    .toBe(200);
-  await sleep(SETTLE_MS);
+    .toBe(2);
+  await quiet(requests);
   expect(requests.length, 'the loop read the fixture through the proxy').toBeGreaterThan(0);
 
   const idleFrom = requests.length;
-  await sleep(WINDOW_MS);
+  await sleep(IDLE_MS);
+  await quiet(requests);
   const idle = requests.slice(idleFrom).filter(costs);
 
   const pollFrom = requests.length;
   const times: number[] = [];
   const lanes: unknown[] = [];
-  for (let at = 0; at < WINDOW_MS; at += POLL_MS) {
+  for (let poll = 0; poll < POLLS; poll += 1) {
     const sent = performance.now();
     const { status, body } = await askLoop(REPO, 'GET', '/system');
     const took = performance.now() - sent;
     times.push(took);
     expect(status).toBe(200);
     lanes.push(body.lanes);
-    await sleep(Math.max(0, POLL_MS - took));
+    await sleep(POLL_GAP_MS);
   }
+  await quiet(requests);
   const polled = requests.slice(pollFrom).filter(costs);
   const sorted = times.toSorted((a, b) => a - b);
   const p95 = sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)] ?? 0;
 
   // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the limits can be ratcheted from them.
   console.log(
-    `system tab over ${WINDOW_MS / 1000} s, ${requests.length} requests in all: idle ${idle.length} calls ${tally(idle)}; polling ${polled.length} calls ${tally(polled)}; answers ms ${sorted.map(Math.round).join(',')}, p95 ${Math.round(p95)}`,
+    `system tab over ${IDLE_MS / 1000} s idle and ${POLLS} polls, ${requests.length} requests in all: idle ${idle.length} calls ${tally(idle)}; polling ${polled.length} calls ${tally(polled)}; answers ms ${sorted.map(Math.round).join(',')}, p95 ${Math.round(p95)}`,
   );
   expect(lanes.at(-1), 'the read shows both trains').toHaveLength(2);
   expect(

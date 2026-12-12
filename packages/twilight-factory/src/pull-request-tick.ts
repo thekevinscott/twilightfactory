@@ -4,6 +4,8 @@ import * as gh from 'twilight-gh';
 import { type PullRequestInput, type PullRequestState, pullRequestState } from 'twilight-pull-request-machine';
 import { type AgentRequests, requestAgent } from './agent-requests.js';
 import { agentWorktree } from './agent-worktree.js';
+import { decided, forgetAll } from './machine-states.js';
+import { type StoredMergeStates, storedMergeStates } from './merge-states.js';
 import { watchEnd } from './agent-end-watches.js';
 import { stopClosedAgents } from './closed-pull-requests.js';
 import { type Action, type GitHub, nothing } from './implementors/action.js';
@@ -71,9 +73,18 @@ export const openPullRequests = (github: GitHub, repo: string): Promise<OpenPull
 
 type Conflicted = () => Promise<boolean>;
 type Stuck = () => Promise<boolean>;
-type MergeStates = () => ReturnType<typeof gh.mergeStates>;
+type MergeStates = () => Promise<StoredMergeStates>;
 
-const mergeStatesOnce = (github: GitHub, repo: string): MergeStates => once(() => gh.mergeStates(github, repo));
+// From tf's copy, which gh's poll keeps (#3400). Before its first poll none counts as conflicting or blocked; the copy
+// filling runs every machine again.
+const mergeStatesOnce = (cwd: string, open: OpenPullRequest[]): MergeStates =>
+  once(
+    async () =>
+      (await storedMergeStates(cwd, new Map(open.map(({ number, headSha }) => [number, headSha])))) ?? {
+        conflicting: new Set<number>(),
+        blocked: new Set<number>(),
+      },
+  );
 
 const conflictingIn =
   (states: MergeStates, number: number): Conflicted =>
@@ -92,13 +103,10 @@ const stuckIn =
 export const pullRequestInput = async (
   tick: Pick<PullRequestTick, 'github' | 'repo' | 'cwd' | 'comments' | 'facts' | 'config' | 'trainView'>,
   pr: OpenPullRequest,
-  isConflicted?: Conflicted,
-  isStuck?: Stuck,
+  conflicted: Conflicted,
+  blocked: Stuck,
 ): Promise<PullRequestInput> => {
-  const { github, repo, cwd } = tick;
-  const state = once(() => gh.mergeableState(github, repo, pr.number));
-  const conflicted = isConflicted ?? (async () => (await state()) === 'dirty');
-  const blocked = isStuck ?? (async () => (await state()) === 'blocked' && (await stuck(github, repo, pr.number)));
+  const { cwd } = tick;
   // A draft counts as auto-merge off, so SET_TO_AUTOMERGE marks it ready (#1233).
   const autoMerge = pr.autoMerge && !pr.draft;
   const issueAgentWorking = await otherAgentRunning(cwd, pr.head, ISSUE_STATE_FILE);
@@ -174,11 +182,12 @@ const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, { conflicted: confl
   };
 };
 
-export const tickPullRequest = async (given: PullRequestTick, pr: OpenPullRequest, isConflicted?: Conflicted, isStuck?: Stuck) => {
+export const tickPullRequest = async (given: PullRequestTick, pr: OpenPullRequest, isConflicted: Conflicted, isStuck: Stuck) => {
   const tick = { ...given, trainView: given.trainView ?? once(trainViewOf(given)) };
   const { github, repo } = tick;
   const input = await pullRequestInput(tick, pr, isConflicted, isStuck);
   const state = pullRequestState(input);
+  decided('pull-request', pr.number, state, input);
   await pullRequestImplementor({ github, repo, pr, agent: agentOf(tick, pr, input) })[state]();
   await watchEnd(tick.cwd, tick.onAgentEnd, pr);
   return state;
@@ -199,11 +208,11 @@ export const tickPullRequestNumber = async (tick: PullRequestTick, number: numbe
     );
     return;
   }
-  const states = mergeStatesOnce(tick.github, tick.repo);
+  const states = mergeStatesOnce(tick.cwd, open);
   return tickPullRequest(tick, pr, conflictingIn(states, number), stuckIn(tick.github, tick.repo, states, number));
 };
 
-// Which open pull requests conflict and which GitHub blocks come from one query, asked only once a machine looks at them.
+// Which open pull requests conflict and which GitHub blocks come from tf's copy, read only once a machine looks at them.
 // Only the blocked ones cost the details query.
 export const tickPullRequests = async (given: PullRequestTick, onError: (number: number, error: unknown) => void) => {
   const tick = { ...given, trainView: given.trainView ?? once(trainViewOf(given)) };
@@ -220,11 +229,14 @@ export const tickPullRequests = async (given: PullRequestTick, onError: (number:
       open.map(({ headSha }) => headSha),
     );
   }
-  const states = mergeStatesOnce(tick.github, tick.repo);
+  const states = mergeStatesOnce(tick.cwd, open);
   const details = once(async () => gh.pullRequestDetails(tick.github, tick.repo, [...(await states()).blocked]));
   const stuckOne = (number: number) => async () =>
     (await states()).blocked.has(number) && (await details()).some(detail => detail.number === number && gh.isStuck(detail));
   const ticked: [number, PullRequestState][] = [];
+  const openIds = new Set(open.map(({ number }) => String(number)));
+  forgetAll('pull-request', id => openIds.has(id));
+  forgetAll('agent', id => !id.startsWith('pr #') || openIds.has(id.slice('pr #'.length)));
   await stopClosedAgents(
     tick,
     open.map(({ head }) => head),

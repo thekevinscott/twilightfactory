@@ -1,7 +1,8 @@
 /**
  * On the system canvas, `main` is a goal line on the right (#2628): a line as tall as the lanes beside it, right of
  * every train, so the queue and the trains read as moving toward it. The line is green while main passes and red
- * while it fails. It has only those two colours (#2630): fixing and tests due draw red too.
+ * while it fails. It has only those two colours (#2630): fixing and tests due draw red too. The line is all there is
+ * (#3232): no heading, no state word and no counts, so main's state reaches a screen reader only as its label.
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -67,8 +68,8 @@ const open = async (answer: ReturnType<typeof system>) => {
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
   onTestFinished(() => page.close());
   await page.route('**/api/system*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answer) }));
-  await page.goto(new URL('/system/', url).href);
-  await page.locator('section.main .health').waitFor({ timeout: WAIT_MS });
+  await page.goto(new URL('/trains/', url).href);
+  await page.locator('section.main').waitFor({ timeout: WAIT_MS });
   return page;
 };
 
@@ -82,8 +83,11 @@ const lineColour = (page: Page) =>
 
 /** Main is drawn as a goal line at the canvas's right edge, coloured by its state. */
 describe('The main goal line', () => {
-  /** Main stands as tall as the lanes, from the top of the first to the bottom of the last, right of every one. */
-  test('Main spans the full height of the lanes and sits right of every train', async () => {
+  /**
+   * Main stands as tall as the lanes, from the top of the first to the bottom of the last, right of every one. It is
+   * the bare line, with no text in it and no wider than the line (#3232).
+   */
+  test('Main is a bare line the full height of the lanes, right of every train', async () => {
     const page = await open(system({ label: 'passing', tone: 'green' }));
     const lanes = await page.locator('section.lane, section.apart').evaluateAll(found =>
       found.map(each => {
@@ -95,30 +99,31 @@ describe('The main goal line', () => {
     expect(main.y).toBeLessThanOrEqual(Math.min(...lanes.map(each => each.top)));
     expect(main.y + main.height).toBeGreaterThanOrEqual(Math.max(...lanes.map(each => each.bottom)));
     expect(main.x).toBeGreaterThanOrEqual(Math.max(...lanes.map(each => each.right)));
-    expect(await page.locator('section.main h2').textContent()).toBe('main');
+    expect(await page.locator('section.main').textContent()).toBe('');
+    expect(main.width).toBeLessThanOrEqual((await lineColour(page)).width + 2);
   }, 60_000);
 
-  /** A passing main draws a green line, and keeps its word. */
+  /** A passing main draws a green line, and keeps its word as its label. */
   test('The line is green while main passes', async () => {
     const page = await open(system({ label: 'passing', tone: 'green' }));
     const colour = await lineColour(page);
     expect(colour.width).toBeGreaterThanOrEqual(2);
     expect(colour.g).toBeGreaterThan(colour.r + 50);
-    expect(await page.locator('section.main .health').textContent()).toBe('passing');
+    expect(await page.locator('section.main').getAttribute('aria-label')).toBe('main: passing');
   }, 60_000);
 
-  /** A failing main draws a red line, and keeps its word. */
+  /** A failing main draws a red line, and keeps its word as its label. */
   test('The line is red while main fails', async () => {
     const page = await open(system({ label: 'failing', tone: 'red' }));
     const colour = await lineColour(page);
     expect(colour.width).toBeGreaterThanOrEqual(2);
     expect(colour.r).toBeGreaterThan(colour.g + 50);
-    expect(await page.locator('section.main .health').textContent()).toBe('failing');
+    expect(await page.locator('section.main').getAttribute('aria-label')).toBe('main: failing');
   }, 60_000);
 
   /**
    * The line has two colours only (#2630): a main being fixed, or with tests due, draws red like a failing one. Its
-   * word stays as it is.
+   * word stays as its label.
    */
   test.each([
     { label: 'fixing #7', tone: 'orange' },
@@ -129,7 +134,7 @@ describe('The main goal line', () => {
       const failing = await lineColour(await open(system({ label: 'failing', tone: 'red' })));
       const page = await open(system(main));
       expect(await lineColour(page)).toEqual(failing);
-      expect(await page.locator('section.main .health').textContent()).toBe(main.label);
+      expect(await page.locator('section.main').getAttribute('aria-label')).toBe(`main: ${main.label}`);
     },
     60_000,
   );

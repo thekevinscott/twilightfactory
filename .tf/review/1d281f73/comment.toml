@@ -1,0 +1,14 @@
+target = "file"
+commit = "b885b597"
+file = "tests/specs/oversight/review/review-site-system-start-train.test.ts"
+line = 106
+column = 1
+level = 3
+comment = """
+Changed: Nothing tf does. The spec that checks a redraw mid-click still starts a train now says on its first line whether the click landed, whether the ask was answered, the button's state and what tf reported.
+Why: It failed on main a second time (#3168), and the issue cut its message before the loop output that would have named the cause. It passes locally and on Actions run alone (run 48765044080), so the cause could not be found yet.
+Risk: The flake itself is still there. The next failure on main will fail again, but its issue should now name whether the click, the ask or the train went missing.
+Check: The next failing issue for this spec, and that its first line points to a fix.
+"""
+source = "issue #3168"
+created = 2026-12-11T10:46:24Z

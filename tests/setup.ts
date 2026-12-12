@@ -59,7 +59,7 @@ const cli = ['node', fileURLToPath(new URL('../packages/twilight-factory/dist/cl
 // A file counts when it, or a file it imports by relative path up to two deep, names a helper below.
 const usesProxy = (file: string, depth = 2): boolean => {
   const source = readFileSync(file, 'utf8');
-  if (/\b(?:startTf|proxyEnv|proxySession|requestLog|proxyRequests|startLoop|loopLog)\b/.test(source)) {
+  if (/\b(?:startTf|runTf|proxyEnv|proxySession|requestLog|proxyRequests|startLoop|loopLog)\b/.test(source)) {
     return true;
   }
   if (depth === 0) {
@@ -93,6 +93,35 @@ afterEach(() => {
   }
 });
 afterAll(() => (proxy === noProxy ? undefined : proxy.stop()));
+
+// What a helper started outside a test, as in a file's beforeAll, lives until the file ends (#2933).
+const fileDone: (() => void | Promise<void>)[] = [];
+let fileScoped = 0;
+const whenDone = (done: () => void | Promise<void>) => {
+  if (fileScoped > 0) {
+    fileDone.push(done);
+    return;
+  }
+  try {
+    onTestFinished(done);
+  } catch {
+    fileDone.push(done);
+  }
+};
+afterAll(async () => {
+  for (const done of fileDone.splice(0)) {
+    await done();
+  }
+});
+// Runs `start` so what it starts lives until the file ends, as from a beforeAll, even from a test's own hooks (#3295).
+const forFile = async <Started>(start: () => Promise<Started>) => {
+  fileScoped += 1;
+  try {
+    return await start();
+  } finally {
+    fileScoped -= 1;
+  }
+};
 // An absolute path is a fixture folder the test built itself.
 const fixtures = (fixture: string) => (path.isAbsolute(fixture) ? fixture : fileURLToPath(new URL(`./fixtures/${fixture}`, import.meta.url)));
 
@@ -190,6 +219,23 @@ const startTf = async (terminal: TerminalFactory, { fixture, log, env = {}, cols
   return { term, log: session.id, cwd };
 };
 
+// tf's loop with no screen, for specs that watch only what it sends GitHub and pushes, not what it shows. A screen costs
+// about 1.8s to start (#2921). In a runtime folder of its own unless `env` names one, so loops of specs running at once
+// never find each other's socket (#1920).
+const runTf = ({ fixture, log, env = {}, cwd = gitRepo() }: Omit<StartOptions, 'cols' | 'rows'>) => {
+  fetchHeads(cwd, fixtures(fixture));
+  const session = proxy.session(fixtures(fixture), log);
+  const loop = spawn(cli[0], [...cli.slice(1), 'run'], {
+    cwd,
+    env: { ...process.env, XDG_RUNTIME_DIR: runtimeDir(), ...session.env, ...env },
+    stdio: 'ignore',
+  });
+  onTestFinished(() => {
+    loop.kill('SIGKILL');
+  });
+  return { log: session.id, cwd };
+};
+
 const requestLog = (log: string) => proxy.session(undefined, log).requests;
 
 // A runtime folder of a spec's own. `tf run` keeps its socket there, keyed by repo, so loops of specs running at once on
@@ -234,7 +280,7 @@ const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, 
     return { loop, socket };
   };
   const running = [begin()];
-  onTestFinished(() => {
+  whenDone(() => {
     for (const { loop } of running) {
       loop.kill('SIGKILL');
     }
@@ -274,6 +320,7 @@ const helpers = {
   proxyEnv,
   proxySession,
   startTf,
+  runTf,
   waitForStatus,
   requestLog,
   proxyRequests,
@@ -281,6 +328,8 @@ const helpers = {
   loopLog,
   githubChanged,
   runtimeDir,
+  whenDone,
+  forFile,
 };
 Object.assign(globalThis, helpers);
 
@@ -291,6 +340,7 @@ declare global {
   var proxyEnv: typeof helpers.proxyEnv;
   var proxySession: typeof helpers.proxySession;
   var startTf: typeof helpers.startTf;
+  var runTf: typeof helpers.runTf;
   var waitForStatus: typeof helpers.waitForStatus;
   var requestLog: typeof helpers.requestLog;
   var proxyRequests: typeof helpers.proxyRequests;
@@ -298,4 +348,6 @@ declare global {
   var loopLog: typeof helpers.loopLog;
   var githubChanged: typeof helpers.githubChanged;
   var runtimeDir: typeof helpers.runtimeDir;
+  var whenDone: typeof helpers.whenDone;
+  var forFile: typeof helpers.forFile;
 }

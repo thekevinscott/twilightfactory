@@ -1,0 +1,14 @@
+target = "file"
+commit = "a12c0560"
+file = "packages/twilight-factory/mod/hooks/register.tsx"
+line = 311
+column = 1
+level = 3
+comment = """
+Changed: When Up from the first issue reaches the pane late on a busy machine, the ring now lands on the status instead of the settings button, and the status menu spec no longer walks Left back from it.
+Why: The spec's Left walk-back was a retry around a flake (#3428). The mod's Up answered after Claude Code had passed the key on and rung ⚙ itself; the mod had already counted the ring on the status, so it no longer saw that ⚙ ring as the Up it was.
+Risk: Found with a 100 ms pause forced into the Up hook; the real load on this box never made the hook late, so the new spec passes here with or without the fix. Right after an Up from the first issue, a Shift+Tab or click onto ⚙ before any other key now rings the status instead.
+Check: That the status menu specs stop failing in openMenu on trains.
+"""
+source = "issue #3428"
+created = 2026-12-11T18:02:34Z

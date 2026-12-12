@@ -1,0 +1,14 @@
+target = "file"
+commit = "19936d12d"
+file = "packages/twilight-factory/src/actions-runs.ts"
+line = 1
+column = 1
+level = 3
+comment = """
+Changed: On each start tf now lists every run newer than its copy, then also walks GitHub's list of failed runs for ones it has no jobs for.
+Why: main landed #2913's failed-runs pass while this PR added the full history pass (#2707); the merge keeps both so both issues' specs hold.
+Risk: Once the full history is on disk the failed-runs pass reads nothing new, but it still lists up to ten pages of failed runs on every start.
+Check: Whether #2913's pass should go once the full history is trusted, with its specs changed by a new issue.
+"""
+source = "pr #3035"
+created = 2026-12-11T07:36:07Z

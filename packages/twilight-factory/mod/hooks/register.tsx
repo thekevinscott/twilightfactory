@@ -1,10 +1,11 @@
 // biome-ignore-all lint/style/noExcessiveLinesPerFile: over the limit on main since #1653; split it in its own change.
 import { atom, read, update } from 'claude-code';
-import type { Register } from 'claude-code';
+import type { Register, UiFocusInput } from 'claude-code';
 
 import { agentEnded, agentRequest, followTranscripts } from './agent-requests';
 import { agentRows } from './agent-row';
 import { serveStarts } from './agents';
+import { serveToggles } from './epics';
 import { columnHeight } from './column-height';
 import { commandBar, ringedCommands, sameBar } from './command-bar';
 import { FADE_MS, HOLD_MS, envMs } from './fade';
@@ -18,15 +19,17 @@ import { arrowKey, enterKey, rowActionKeys, upKey, vimKey } from './keys';
 import { findHome } from './home';
 import { originRepo, startLoop } from './loop';
 import { followNotices } from './notices';
-import { PANE, TITLE, cellOf, refreshAgents, resize, ringAfter, ringMoved, scrollList, session, toReveal } from './pane';
+import { PANE, TITLE, cellOf, focusForKey, refreshAgents, resize, ringAfter, ringMoved, scrollList, session, toReveal } from './pane';
 import { popoverKeys, popovers } from './popovers';
 import { about } from './prompts';
 import { SEARCH, searchField, searchKeys, searchOpen, searched } from './search';
+import { MENU } from './menu';
 import { isSpare, offInBackground } from './session';
+import { keepShownReviewServed } from './review';
 import { relayAgain, relayChat } from './session-chat';
 import type { Arrow } from './table';
 import { isSettingInput, settingsMove } from './settings';
-import { STATUS_KEYS, statusRow } from './status-row';
+import { STATUS_KEYS, askMenu, serveMenu, statusRow } from './status-row';
 import { withPremise, workerGuard } from './worker-guard';
 import type { Fading, Opened, Running, Snapshot } from '../types';
 
@@ -51,9 +54,11 @@ const AGENTS_MS = 500;
 const RETRY_MS = 5000;
 const REFOCUS_MS = 50;
 
-// The rows the issue list may take in a viewport of `rows`.
-const listRoom = (rows: number | undefined, shown: Snapshot, searching: boolean) =>
-  Math.max(1, (rows ?? 24) - 5 - failureRowCount(shown) - (session.bar ? 1 : 0) - Number(searching));
+// The rows the issue list may take in a pane body of `bodyRows`, less the status row, the rule and the headers.
+// Sized to the terminal, a tall list overflowed the pane, which then scrolled itself under the keys and hid the bar (#2915).
+// The bar counts only once drawn: before, the pane has not grown its row, and the list lost one it had room for.
+const listRoom = (bodyRows: number, shown: Snapshot, searching: boolean, bar: boolean) =>
+  Math.max(1, bodyRows - 3 - failureRowCount(shown) - Number(bar) - Number(searching));
 
 // The review or an opened issue take the pane over until back, as tf's own take its window: a pane opened
 // from a press here would open behind this one.
@@ -65,7 +70,7 @@ function arrow($: Parameters<typeof arrowKey>[0], modal: string[], drawn: string
     const at = Math.max(0, row.indexOf(session.ringed ?? ''));
     const target = key === 'left' || key === 'right' ? row[at + (key === 'left' ? -1 : 1)] : undefined;
     if (target) {
-      void $.ui.focus({ requestId: PANE, key: target }).catch(() => undefined);
+      focusForKey($, target);
     }
     return target;
   }
@@ -76,10 +81,7 @@ function arrow($: Parameters<typeof arrowKey>[0], modal: string[], drawn: string
   if (target && target !== session.ringed) {
     session.ringed = target;
     // The popover draws its ringed setting's name reversed, and a focus raised off a key draws nothing anew.
-    void $.ui
-      .focus({ requestId: PANE, key: target })
-      .then(() => $.ui.invalidate('ui.render'))
-      .catch(() => undefined);
+    focusForKey($, target, () => $.ui.invalidate('ui.render'));
   }
   return target;
 }
@@ -108,6 +110,8 @@ export const register: Register = on => {
     const home = await findHome($, e.cwd);
     session.cwd = home;
     void serveStarts($, home);
+    void serveToggles($);
+    void serveMenu($);
     const cli = cliPath($.plugin.root);
     const journal = (repo: string) => {
       if (journaling) {
@@ -203,6 +207,7 @@ export const register: Register = on => {
     $.clock.every(AGENTS_MS, () => void refreshAgents($).catch(() => undefined));
     void followTranscripts($).catch(() => undefined);
     void relayChat($).catch(() => undefined);
+    void keepShownReviewServed($).catch(() => undefined);
     await resumeFading($);
     return next(e);
   });
@@ -300,10 +305,32 @@ export const register: Register = on => {
     ringedWhileRendering = false;
     return barStale();
   };
+  // Up and Enter that reach Claude Code at once, as on a loaded runner, raise no ui.key: Claude Code moves the ring
+  // itself, from the list's first row back onto ⚙, and the Enter opened the settings (#2855). That move rings the
+  // status, as the pane's own Up does. So does that move behind an Up hook that answered late, which already recorded
+  // the ring on the status, while that Up is still the latest key move (#3428).
+  let upToStatus: number | undefined;
+  const upFromList = (e: UiFocusInput) =>
+    e.origin.kind === 'person' &&
+    e.element === 'settings' &&
+    modal.length === 0 &&
+    ((table[0] ?? []).includes(session.ringed ?? '') || (session.ringed === 'status' && upToStatus === session.keyMoves));
+  let focuses = 0;
   on('ui.focus', { component: 'Pane', requestId: PANE }, async ($, e, next) => {
-    session.ringed = cellOf(e.element);
-    ringMoved(session.ringed);
-    const focused = await next(e);
+    const was = session.ringed;
+    const landing = upFromList(e) ? { ...e, element: 'status' } : e;
+    const ringing = cellOf(landing.element);
+    focuses += 1;
+    const [focus, keyMoves] = [focuses, session.keyMoves];
+    session.ringed = ringing;
+    ringMoved(ringing);
+    const focused = await next(landing);
+    // A move denied or abandoned left the ring where it was, as the engine's own move for a key that went on under load
+    // (#2946). Only while no later move or key has since moved it: `was` is stale then, and putting it back left the
+    // ring's record behind the ring on screen (#3038).
+    if (focused.deny !== undefined && session.ringed === ringing && focus === focuses && keyMoves === session.keyMoves) {
+      session.ringed = was;
+    }
     if (rendering > 0) {
       ringedWhileRendering = true;
     } else if (barStale()) {
@@ -336,15 +363,32 @@ export const register: Register = on => {
     moved(arrow($, modal, drawn, table, 'left', reviewRow));
     return {};
   });
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'up' }, async ($, e, next) =>
-    !(e.ctrl || e.meta || e.shift) && (moved(arrow($, modal, drawn, table, 'up')) || modal.length > 0) ? {} : next(e),
-  );
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'up' }, async ($, e, next) => {
+    if (e.ctrl || e.meta || e.shift) {
+      return next(e);
+    }
+    const fromList = (table[0] ?? []).includes(session.ringed ?? '');
+    if (moved(arrow($, modal, drawn, table, 'up'))) {
+      upToStatus = fromList && session.ringed === 'status' ? session.keyMoves : undefined;
+      return {};
+    }
+    return modal.length > 0 ? {} : next(e);
+  });
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'down' }, async ($, e, next) =>
     !(e.ctrl || e.meta || e.shift) && (moved(arrow($, modal, drawn, table, 'down')) || modal.length > 0) ? {} : next(e),
   );
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'return' }, async ($, e, next) =>
-    !(e.ctrl || e.meta || e.shift) && enterKey($, session.ringed, shownForKeys().listed) ? {} : next(e),
-  );
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'return' }, async ($, e, next) => {
+    if (e.ctrl || e.meta || e.shift) {
+      return next(e);
+    }
+    // Taken here, not left to the button: Enter right behind the Up that rang the status reached whatever Claude Code
+    // still had focused (#2782). With the menu open, its own items take Enter.
+    if (session.ringed === 'status' && shownForKeys().listed && drawn.every(key => !(MENU as readonly string[]).includes(key))) {
+      askMenu();
+      return {};
+    }
+    return enterKey($, session.ringed, shownForKeys().listed) ? {} : next(e);
+  });
   rowActionKeys(on, shownForKeys);
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'j' }, async ($, e, next) =>
     moved(!(e.ctrl || e.meta) && vimKey($, session.ringed, listShown && modal.length === 0, e)) ? {} : next(e),
@@ -369,6 +413,8 @@ export const register: Register = on => {
       listShown = !over;
       start = over?.start;
       reviewRow = over?.row ?? [];
+      session.over = over?.kind;
+      session.searching = false;
       if (over) {
         drawn = [];
         table = [];
@@ -377,10 +423,12 @@ export const register: Register = on => {
       }
       const popover = await popovers($, ui, e.props.bodyColumns);
       modal = popover?.modal ?? [];
+      session.over = popover?.kind;
       barFor = e.props.isFocused ? session.ringed : undefined;
       const commands = await ringedCommands($, shown, barFor);
       const [live, open, withClosed, searching] = [await read($, agents), await read($, expanded), await read($, closedShown), await searchOpen($)];
-      const room = listRoom(e.viewport?.rows, shown, searching);
+      session.searching = searching;
+      const room = listRoom(e.props.scroll.bodyRows, shown, searching, commands !== undefined);
       const { shown: listed, faded } = await searched($, shown, await read($, fading));
       const { table: keys, cells, revealed } = scrollList(rowKeys(listed, faded, open, withClosed), room, searching ? [SEARCH] : []);
       table = keys;

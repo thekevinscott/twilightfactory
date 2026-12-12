@@ -16,6 +16,7 @@ export const pullRequestFollowUp = async (
   issues: number[],
   workflow: string,
   noPullRequest: string,
+  timedOut?: gh.TimedOut,
 ): Promise<string | undefined> => {
   // By `Fixes #N`, since an agent may name its branch anything.
   const pr = await gh.fixPullRequest(github, repo, issues);
@@ -26,7 +27,7 @@ export const pullRequestFollowUp = async (
     return undefined;
   }
   // A run for an older head is one the agent has already answered with a push.
-  const prRun = await gh.lastBranchRun(github, repo, pr.branch, workflow);
+  const prRun = await gh.lastBranchRun(github, repo, pr.branch, workflow, timedOut);
   if (!prRun || prRun.headSha !== pr.headSha || !failed(prRun)) {
     return undefined;
   }

@@ -10,6 +10,8 @@ import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 
 const WAIT_MS = 15_000;
+// The stub stream ends each answer and the page asks again within its retry, so a change shows quickly (#2536).
+const STREAM_RETRY_MS = 300;
 const REPO = 'https://github.com/thekevinscott/twilightfactory';
 
 let browser: Browser;
@@ -55,7 +57,7 @@ const system = (state: string, count = 12) => ({
   main: { label: 'passing', tone: 'ok' },
 });
 
-// The loop is stubbed at the browser. Each answer comes from `answer`, so a test can change what the next poll draws.
+// The loop is stubbed at the browser. Each answer comes from `answer`, so a test can change what the stream sends next.
 // Reduced motion keeps a redraw from sliding lanes while the test measures them.
 const openSystem = async (answer: () => object, width = 1280) => {
   const cwd = gitRepo();
@@ -64,7 +66,15 @@ const openSystem = async (answer: () => object, width = 1280) => {
   const page: Page = await browser.newPage({ viewport: { width, height: 700 }, reducedMotion: 'reduce' });
   onTestFinished(() => page.close());
   await page.route('**/api/system*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answer()) }));
-  await page.goto(new URL('/system/', url).href);
+  // The page follows the loop's one stream, `/api/machines`, rather than polling (#2536, #2701); each reconnect gets what `answer` holds now.
+  await page.route('**/api/machines', route =>
+    route.fulfill({
+      status: 200,
+      contentType: 'text/event-stream',
+      body: `retry: ${STREAM_RETRY_MS}\ndata: ${JSON.stringify({ machines: [], system: answer() })}\n\n`,
+    }),
+  );
+  await page.goto(new URL('/trains/', url).href);
   await page.locator('section.lane[data-branch="train"]').waitFor({ timeout: WAIT_MS });
   // A late font shifts the columns by a few pixels, which would read as the drag moving them.
   await page.evaluate(() => document.fonts.ready);
@@ -104,13 +114,13 @@ describe('The system tab as a fixed layout', () => {
   /** Main's card ends at the tab's right edge, so the goal the trains head for is always in view. */
   test("Main's card is pinned to the right edge of the tab", async () => {
     const page = await openSystem(() => system('testing', 1), 1920);
-    const view = await box(page, '#system');
+    const view = await box(page, '#trains');
     const main = await box(page, 'section.main');
     expect(view.x + view.width - (main.x + main.width)).toBeLessThanOrEqual(24);
   }, 60_000);
 
   /**
-   * With more lanes than fit, the wheel over them scrolls only the lanes: Queued and main stay put, and a poll that
+   * With more lanes than fit, the wheel over them scrolls only the lanes: Queued and main stay put, and an update that
    * redraws the lanes keeps them scrolled where the reader left them.
    */
   test('Scrolling the lanes leaves Queued and main where they were, across a redraw', async () => {

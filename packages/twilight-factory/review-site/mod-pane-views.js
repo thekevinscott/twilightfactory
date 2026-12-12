@@ -1,5 +1,6 @@
 import { RUN_MENU, runLabel } from '../mod/hooks/pane-look.ts';
-import { escapeHtml } from '/html.js';
+import { escapeHtml, morph } from '/html.js';
+import { countdown, runCountdowns, tickCountdowns } from './countdown.js';
 
 // The mod pane's settings (settings.tsx) and scheduled-agents (scheduled.tsx) views, acting through tf's loop (#2108),
 // opened from the status row (#2117), and the status button's run menu (menu.tsx, #2109).
@@ -31,9 +32,12 @@ export const settingsView = values => {
   return entries.length > 0 ? `<ul class="settings">${entries.map(setting).join('')}</ul>` : empty(NO_SETTINGS);
 };
 
-// An inactive agent's cron starts nothing (#2347), so it shows as off.
-const agent = ({ name, next, active }) =>
-  `<li><button type="button" class="scheduled-agent" data-agent="${escapeHtml(name)}"><span class="name">${escapeHtml(name)}</span><span class="next">${escapeHtml(active === false ? 'off' : shownFire(next))}</span></button></li>`;
+// An inactive agent's cron starts nothing (#2347), so it shows as off. An active one counts down to its next run (#2952).
+const agent = ({ name, next, last, active }) => {
+  const off = active === false;
+  const clock = !off && next && last ? countdown({ ends: next, totalMs: Date.parse(next) - Date.parse(last), label: 'the next run starts in' }) : '';
+  return `<li><button type="button" class="scheduled-agent" data-agent="${escapeHtml(name)}"><span class="name">${escapeHtml(name)}</span><span class="next">${escapeHtml(off ? 'off' : shownFire(next))}</span>${clock}</button></li>`;
+};
 
 export const scheduledView = ({ agents }) => (agents.length > 0 ? `<ul class="scheduled">${agents.map(agent).join('')}</ul>` : empty(NO_AGENTS));
 
@@ -63,8 +67,10 @@ const parsed = text => {
 export const mountViews = ({ popover, home, toast: say, changed }) => {
   let open;
   const show = html => {
-    popover.innerHTML = html;
+    morph(popover, html);
+    tickCountdowns(popover);
   };
+  runCountdowns(popover);
   const loads = {
     settings: async () => show(settingsView(await ask('GET', '/settings'))),
     scheduled: async () => show(scheduledView(await ask('GET', '/agents'))),

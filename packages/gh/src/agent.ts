@@ -1,5 +1,6 @@
 import type { Octokit } from '@octokit/rest';
 import { PR_WORKFLOW } from './index.js';
+import type { JobLogReader } from './jobs.js';
 import { enableAutoMerge } from './pull-requests.js';
 
 // What tf's subagents ask of GitHub, so their calls go through tf's pooled client rather than the gh CLI.
@@ -23,7 +24,12 @@ const failedSection = (log: string, step: string, limit: number) => {
 };
 
 // Like `gh run view --log-failed`: each failed job's log from its failed step on, its last `lines` lines.
-export const failedRunLogs = async (github: Octokit, repo: string, runId: number, { lines = LOG_LINES } = {}): Promise<string> => {
+export const failedRunLogs = async (
+  github: Octokit,
+  repo: string,
+  runId: number,
+  { lines = LOG_LINES, log }: { lines?: number; log: JobLogReader },
+): Promise<string> => {
   const { data } = await github.rest.actions.listJobsForWorkflowRun({ ...split(repo), run_id: runId, filter: 'latest', per_page: 100 });
   const failed = data.jobs.filter(job => job.conclusion !== null && FAILED.has(job.conclusion));
   if (failed.length === 0) {
@@ -32,8 +38,7 @@ export const failedRunLogs = async (github: Octokit, repo: string, runId: number
   const logs = await Promise.all(
     failed.map(async job => {
       const step = job.steps?.find(({ conclusion }) => conclusion !== null && FAILED.has(conclusion))?.name ?? 'unknown';
-      const { data: log } = await github.rest.actions.downloadJobLogsForWorkflowRun({ ...split(repo), job_id: job.id });
-      return `## ${job.name}: failed in step ${step}\n${failedSection(String(log), step, lines)}`;
+      return `## ${job.name}: failed in step ${step}\n${failedSection(await log(job.id), step, lines)}`;
     }),
   );
   return logs.join('\n\n');
@@ -78,9 +83,9 @@ export const createPullRequest = async (github: Octokit, repo: string, pr: NewPu
   return created.pullRequest.url;
 };
 
-export const openPullRequest = async (github: Octokit, repo: string, pr: NewPullRequest): Promise<{ url: string; nodeId: string }> => {
+export const openPullRequest = async (github: Octokit, repo: string, pr: NewPullRequest): Promise<{ number: number; url: string; nodeId: string }> => {
   const { data } = await github.rest.pulls.create({ ...split(repo), ...pr });
-  return { url: data.html_url, nodeId: data.node_id };
+  return { number: data.number, url: data.html_url, nodeId: data.node_id };
 };
 
 export const updatePullRequestBody = async (github: Octokit, repo: string, number: number, body: string) => {

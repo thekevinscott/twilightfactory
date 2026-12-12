@@ -75,7 +75,7 @@ describe('The system canvas columns', () => {
     const page: Page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
     onTestFinished(() => page.close());
     await page.route('**/api/system*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SYSTEM) }));
-    await page.goto(new URL('/system/', url).href);
+    await page.goto(new URL('/trains/', url).href);
     await page.locator('section.lane[data-branch="train"]').waitFor({ timeout: WAIT_MS });
 
     const queued = await box(page, 'section.apart');
@@ -88,6 +88,5 @@ describe('The system canvas columns', () => {
     expect(fix.x).toBeCloseTo(train.x, 0);
     expect(fix.y).toBeGreaterThanOrEqual(train.y + train.height);
     expect(main.x).toBeGreaterThanOrEqual(Math.max(train.x + train.width, fix.x + fix.width));
-    expect(await page.locator('section.main h2').textContent()).toBe('main');
   }, 60_000);
 });

@@ -3,13 +3,14 @@
  * opens only its first: the plain address, which carries no key, so the page's chat can't send (#2736). The view's
  * copy link button copies the whole link instead.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
 import { startClaude } from '../../claude-code.ts';
+import { freeReviewPort } from '../../review-server.ts';
 
 const COLS = 160;
 const WAIT_MS = 20_000;
@@ -29,7 +30,7 @@ const ringed = (term: ReturnType<typeof startClaude>) => () =>
 const reviewRepo = () => {
   const cwd = gitRepo();
   mkdirSync(path.join(cwd, '.tf'), { recursive: true });
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
+  freeReviewPort(cwd);
   return cwd;
 };
 
@@ -46,6 +47,7 @@ test('The review view copies the review site’s link', async ({ terminal }) => 
     cwd: reviewRepo(),
   });
   await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
   await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/#91 /));

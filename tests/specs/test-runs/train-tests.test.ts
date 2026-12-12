@@ -156,6 +156,16 @@ test('The train job runs the budget after the suite', () => {
   expect(budget).toBeGreaterThan(tests);
 });
 
+/** Kevin's stopgap until flaky specs are removed at the root (#3532): a train retries each failed spec up to 3 times before it counts as failed, so a flake doesn't split the train and name a false culprit. Only the failed specs rerun, never the suite, and main's own run keeps no retries. */
+test('A train retries a failed spec up to 3 times, and main does not', () => {
+  const suiteStep = (job: Job) => runs(job).find(step => step.env?.SUITE === undefined);
+  expect(suiteStep(trainJob())?.env?.RETRY).toBe('3');
+  expect(suiteStep(workflow('tests.yml').jobs.tests ?? {})?.env?.RETRY).toBeUndefined();
+  // The container sees only the variables compose names, so RETRY must pass through to vitest.
+  const compose = parse(readFileSync(path('tests/docker/compose.yaml'), 'utf8'));
+  expect(Object.keys(compose.services.tests.environment)).toContain('RETRY');
+});
+
 /** A feeder rides the train, so testing it alone would spend runners for nothing. Its branch name must not match by prefix alone. */
 test('A feeder pull request runs no tests', () => {
   expect(evaluate(callIf(), pr('issue-1800'))).toBe(false);
