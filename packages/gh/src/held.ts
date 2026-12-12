@@ -17,6 +17,8 @@ const heldOf = (pool: string) => {
   return created;
 };
 
+export const forgetHeld = () => helds.clear();
+
 export class NotHeldError extends Error {
   override name = 'NotHeldError';
 }

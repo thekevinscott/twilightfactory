@@ -11,6 +11,7 @@ launch(terminal, ['node', 'cli.js'], session, { env: { GH_TOKEN: 'x' } });
 const dispatch = await session.next(({ method }) => method === 'POST');
 new Octokit({ request: { fetch: session.fetch } }); // in-process: undici's fetch, routed through the session
 session.requests; // [{ method, url, authorization, headers, body }]; headers by lowercase name
+session.reset(); // forgets its requests and restarts its @<n> sequences, as for the next test on a shared loop
 await proxy.stop();
 ```
 

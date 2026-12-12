@@ -49,6 +49,11 @@ export const forget = (machine: MachineKind, id: string | number) => {
   }
 };
 
+export const forgetMachines = () => {
+  entries.clear();
+  changed();
+};
+
 export const forgetAll = (machine: MachineKind, keep: (id: string) => boolean) => {
   for (const { entry } of entries.values()) {
     if (entry.machine === machine && !keep(entry.id)) {
