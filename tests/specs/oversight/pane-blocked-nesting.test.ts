@@ -4,12 +4,11 @@
  * source, and the tree order lives in the shared pane look, so the browser copy of the pane lists the same rows. Read
  * through that browser copy and `tf state` (#2370).
  */
-import { type ChildProcess, execFile, spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
-import path from 'node:path';
+import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { freeReviewPort, serveReview } from '../../review-server.ts';
 
 const WAIT_MS = 15_000;
 
@@ -21,23 +20,6 @@ afterAll(async () => {
   await browser?.close();
 });
 
-const serve = (cwd: string) => {
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
-  });
-};
-
 const issue = (number: number, blockedBy?: number[]) => ({
   number,
   title: `title ${number}`,
@@ -47,12 +29,11 @@ const issue = (number: number, blockedBy?: number[]) => ({
   ...(blockedBy ? { blockedBy } : {}),
 });
 
+let url: string;
+
 // Each row the review site's pane draws as `#N`, indented under the top-level row it sits beneath. The loop is stubbed
 // at the browser, so /pane answers exactly these issues.
 const drawn = async (issues: ReturnType<typeof issue>[]) => {
-  const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const url = await serve(cwd);
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
   const state = { builtAt: new Date().toISOString(), main: { state: 'GO', label: 'tests due', tone: 'blue' }, issues };
@@ -78,6 +59,12 @@ const drawn = async (issues: ReturnType<typeof issue>[]) => {
 
 /** The tree order the terminal pane and its browser copy both draw. */
 describe('A blocked issue in the pane', () => {
+  beforeAll(async () => {
+    const cwd = gitRepo();
+    freeReviewPort(cwd);
+    url = await serveReview(cwd);
+  });
+
   /**
    * Kevin's example from 2026-12-09: each blocked issue sits under its blocker. One with several open blockers sits under
    * the lowest-numbered of them, a rule that holds still between ticks.

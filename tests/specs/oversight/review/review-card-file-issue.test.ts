@@ -3,12 +3,13 @@
  * reviewed says what marking records (#2591). File an issue asks what Kevin wants changed before it files (#2609).
  * Run in Chromium against a review server that reads through tf's loop, with GitHub faked by the test proxy.
  */
-import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { freeReviewPort, serveReview } from '../../../review-server.ts';
 
 const WAIT_MS = 15_000;
 const HASH = 'e5f6a7b8';
@@ -25,25 +26,8 @@ afterAll(async () => {
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
-const serve = (cwd: string, env: Record<string, string | undefined>) => {
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
-  });
-};
-
 // The flag is on origin/main, and origin pushes to a bare repo of the test's own, as Mark reviewed needs.
-const openSite = async () => {
+const serve = async () => {
   const cwd = gitRepo();
   git(cwd, 'config', 'user.name', 'tf');
   git(cwd, 'config', 'user.email', 'tf@example.com');
@@ -56,10 +40,19 @@ const openSite = async () => {
   const bare = mkdtempSync(path.join(tmpdir(), 'tf-review-origin-'));
   execFileSync('git', ['init', '-q', '--bare', bare]);
   git(cwd, 'config', 'remote.origin.pushurl', bare);
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+  freeReviewPort(cwd);
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-card-file-issue', log), GH_TOKEN: 'gho_review' });
-  const url = await serve(cwd, env);
+  return { log, url: await serveReview(cwd, env) };
+};
+
+// One site for the tests that file nothing. Submitting marks the card reviewed, so that test serves its own.
+let shared: Awaited<ReturnType<typeof serve>>;
+beforeAll(async () => {
+  shared = await serve();
+});
+
+const openSite = async ({ log, url } = shared) => {
   const page = await browser.newPage();
   onTestFinished(() => page.close());
   await page.goto(url);
@@ -96,7 +89,7 @@ test('Clicking File an issue opens a text box and files nothing, and Esc or Canc
  * reviewed. Submitting it empty files nothing (#2591, #2609).
  */
 test('Typing in File an issue and submitting creates one issue led by that text, quoting the flag and its hash, and marks the card reviewed', async () => {
-  const { log, page } = await openSite();
+  const { log, page } = await openSite(await serve());
   const ask = 'Thirty seconds is too short for the budget specs.';
 
   await page.getByRole('button', { name: 'File an issue' }).click();

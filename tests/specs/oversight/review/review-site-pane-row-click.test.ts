@@ -3,38 +3,23 @@
  * opens. Kevin found a click did nothing he could see, since it only rang the row as the terminal mod does (#2245,
  * #2647). Links inside the row, such as the pull request number, keep going to their own targets.
  */
-import { type ChildProcess, spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
-import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { freeReviewPort, serveReview } from '../../../review-server.ts';
 
 const WAIT_MS = 15_000;
 
 let browser: Browser;
+let site: string;
 beforeAll(async () => {
   browser = await chromium.launch();
-});
+  const cwd = gitRepo();
+  freeReviewPort(cwd);
+  site = await serveReview(cwd);
+}, 60_000);
 afterAll(async () => {
   await browser?.close();
 });
-
-const serve = (cwd: string) => {
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
-  });
-};
 
 const SNAPSHOT = {
   builtAt: new Date().toISOString(),
@@ -59,9 +44,6 @@ const detail = (number: number) => ({
 
 // The loop is stubbed at the browser, and GitHub too, so the pull request link's new tab loads a stub page.
 const openSite = async () => {
-  const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
   await page.route('**/api/pane*', route =>
@@ -72,7 +54,7 @@ const openSite = async () => {
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(detail(number)) });
   });
   await page.context().route('https://github.com/**', route => route.fulfill({ status: 200, contentType: 'text/html', body: '<p>github</p>' }));
-  await page.goto(new URL('mod/', url).href);
+  await page.goto(new URL('mod/', site).href);
   await page.locator('.mod-pane .issue-row[data-number="9"]').waitFor({ timeout: WAIT_MS });
   return page;
 };
