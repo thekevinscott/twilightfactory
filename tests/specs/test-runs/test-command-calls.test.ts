@@ -6,7 +6,6 @@ import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { expect, onTestFinished, test } from 'vitest';
 
 const write = (file: string, body: unknown) => {
@@ -16,7 +15,8 @@ const write = (file: string, body: unknown) => {
 
 const WAITERS = 3;
 const WATCH_MS = 200;
-const WAITED_MS = 3000;
+// The loop's watch polls the open pull request list every WATCH_MS, so its reads count its ticks.
+const WAITED_TICKS = 15;
 
 // Every read of a runs list, the repository's or pr-tests.yml's, as opposed to one run's jobs or logs.
 const runsList = /\/actions\/(?:workflows\/pr-tests\.yml\/)?runs(?:\?|$)/;
@@ -68,15 +68,19 @@ test('waiting tf tests read no runs list beyond the loop’s own poll', async ()
     });
   }
   const dispatched = () => requests().filter(({ method, url }) => method === 'POST' && url.endsWith('/actions/workflows/pr-tests.yml/dispatches')).length;
-  while (dispatched() < WAITERS) {
-    await sleep(100);
-  }
+  await expect.poll(dispatched, { timeout: 30_000, interval: 100 }).toBeGreaterThanOrEqual(WAITERS);
   const listReads = () => requests().filter(({ method, url }) => method === 'GET' && runsList.test(url)).length;
+  const ticks = () => requests().filter(({ method, url }) => method === 'GET' && new URL(url).pathname === '/repos/thekevinscott/twilightfactory/pulls').length;
+  const moreTicks = (count: number) => {
+    const at = ticks();
+    return expect.poll(ticks, { timeout: 30_000, interval: 50 }).toBeGreaterThanOrEqual(at + count);
+  };
   // The first listener's read, at once, is the one every waiter shares.
-  await sleep(WATCH_MS * 2);
+  await expect.poll(listReads, { timeout: 30_000, interval: 50 }).toBeGreaterThan(0);
+  await moreTicks(2);
   const before = listReads();
 
-  await sleep(WAITED_MS);
+  await moreTicks(WAITED_TICKS);
 
   expect(listReads() - before).toBe(0);
 }, 60_000);
