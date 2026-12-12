@@ -1,0 +1,14 @@
+target = "file"
+commit = "1324c17b6"
+file = "tests/specs/reliability/config/timing.test.ts"
+line = 34
+column = 1
+level = 2
+comment = """
+Changed: The refresh_ms spec now counts the dispatch tf retries on each tick when GitHub refuses it, instead of tf's read of main's statuses on each tick.
+Why: tf now reads its own marks from its local store, so a tick no longer reads main's statuses from GitHub (#3396).
+Risk: It changes an existing spec to fit the issue. The check that ten ticks pass at 200ms is kept; only what counts as a tick changed.
+Check: That the spec still fails when refresh_ms is ignored.
+"""
+source = "pr #3421"
+created = 2026-12-11T20:02:09Z
