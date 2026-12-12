@@ -139,6 +139,7 @@
           "originRepo",
           "proxyEnv",
           "proxySession",
+          "proxyReset",
           "startTf",
           "runTf",
           "waitForStatus",
