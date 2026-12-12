@@ -42,6 +42,8 @@ export interface LoopReads {
   system?: () => Promise<object>;
   // What `tf throughput` prints for its default week, for the review site's analytics tab (#2826, #2866).
   analytics?: () => Promise<object>;
+  // Main's spells of failing since a day, for `tf throughput` (#3218).
+  failing?: (since: string) => Promise<import('./failing.js').Spell[]>;
   // `tf throughput`'s flaky train failures since a day, from the synced runs in the loop's dirsql (#3335).
   flakes?: (since: string) => Promise<object>;
   // When each issue in the loop's copy opened, for `tf throughput`, since only the loop opens dirsql (#1474, #3210).

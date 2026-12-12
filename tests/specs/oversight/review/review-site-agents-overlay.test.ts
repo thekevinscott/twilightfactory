@@ -39,17 +39,57 @@ beforeAll(async () => {
   url = await serveReview(cwd);
 });
 
+// What the page and its server saw, for a first draw that never comes: it fails only on loaded CI runs (#3689).
+const watch = (page: Page, seen: string[]) => {
+  const start = Date.now();
+  const note = (line: string) => {
+    seen.push(`${Date.now() - start}ms ${line}`);
+  };
+  page.on('pageerror', error => note(`page error: ${error.message}`));
+  page.on('console', message => {
+    if (message.type() === 'error' || message.type() === 'warning') {
+      note(`console ${message.type()}: ${message.text()}`);
+    }
+  });
+  page.on('requestfailed', request => note(`failed: ${request.url()} ${request.failure()?.errorText ?? ''}`));
+  page.on('response', answer => {
+    if (answer.status() >= 400 || answer.url().includes('/api/pane')) {
+      note(`${answer.status()} ${answer.url()}`);
+    }
+  });
+  page.on('load', () => note('load'));
+  page.on('framenavigated', frame => {
+    if (frame === page.mainFrame()) {
+      note(`navigated: ${frame.url()}`);
+    }
+  });
+};
+
+// The first row the page draws from the stubbed snapshot. On a timeout the error says what the page saw instead.
+const firstDraw = async (page: Page, seen: string[]) => {
+  try {
+    await pane(page).locator('.issue-row[data-number="7"]').waitFor({ timeout: WAIT_MS });
+  } catch (error) {
+    const drawn = await pane(page)
+      .evaluate(each => each.outerHTML.slice(0, 2000))
+      .catch(() => 'no .mod-pane');
+    throw new Error(`${(error as Error).message}\n\nWhat the page saw:\n${seen.join('\n')}\n\nThe pane:\n${drawn}`, { cause: error });
+  }
+};
+
 // The loop is stubbed at the browser, so the page reads exactly this snapshot, these agents and no trains.
 const openBoard = async () => {
+  const seen: string[] = [];
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
   onTestFinished(() => page.close());
+  watch(page, seen);
   await page.route('**/api/pane*', route =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state: SNAPSHOT, settings: {}, agents: [] }) }),
   );
   await page.route('**/api/agents', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ agents: AGENTS }) }));
   await page.route('**/api/system*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ lanes: [], apart: [] }) }));
   await page.goto(new URL('mod/', url).href);
-  await pane(page).locator('.issue-row[data-number="7"]').waitFor({ timeout: WAIT_MS });
+  await firstDraw(page, seen);
   await pane(page).locator(layout('board')).click();
   await pane(page).locator('.board-card[data-card="7"]').waitFor({ timeout: WAIT_MS });
   return page;
