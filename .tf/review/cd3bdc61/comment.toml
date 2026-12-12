@@ -1,0 +1,11 @@
+target = "pr"
+commit = "0adb9a2f"
+level = 3
+comment = """
+Changed: The commands that pass the 0.1 s budget took 77 to 94 ms on CI, and `tf --version` alone took 78 ms.
+Why: Node's start takes most of the budget on CI before tf does anything (#3660).
+Risk: With 6 to 20 ms of margin, a slow runner can fail a train on `tf settings`, `tf set` or similar, with no cause in the batch.
+Check: Whether those commands need a faster start, or should join the exceptions if they start failing at random.
+"""
+source = "issue #3660"
+created = 2026-12-12T11:30:00Z
