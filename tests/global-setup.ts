@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const CLI = fileURLToPath(new URL('../packages/twilight-factory/dist/cli.js', import.meta.url));
 
 // Review servers share one folder of prebuilt page libraries. Several that start before it exists each build it, and
-// one can delete another's finished build under a page that is loading it, so that page never reads /api/pane (#3647).
+// one can delete another's finished build under a page that is loading it, so that page never reads /api/pane (#3644, #3647).
 // One server builds it here, before any spec starts its own; it prints its URL only once the build is in place.
 export const setup = async () => {
   const cwd = mkdtempSync(path.join(tmpdir(), 'tf-review-warm-'));
@@ -29,5 +29,6 @@ export const setup = async () => {
     });
   } finally {
     child.kill('SIGKILL');
+    rmSync(cwd, { recursive: true, force: true });
   }
 };
