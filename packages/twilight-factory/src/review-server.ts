@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
-import { readdir, readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { Agent, get, type IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createServer, type Plugin, type ProxyOptions, type ServerOptions, type ViteDevServer } from 'vite';
+import { createServer, type InlineConfig, type Plugin, type ProxyOptions, type ServerOptions, type ViteDevServer } from 'vite';
 import { askLoop, loopUrl } from './active-session.js';
 import { watchCode } from './code-version.js';
 import { loadConfig } from './config.js';
@@ -192,6 +193,28 @@ const load = async (server: ViteDevServer, base: string) => {
   await Promise.all(workbench.filter(name => /\.(?:js|css)$/.test(name)).map(name => ask(`/workbench/${name}`)));
 };
 
+// Vite empties a shared library folder it finds without libraries, and swaps in its own build when done, under the pages
+// of servers already reading it: their next import fails and the page never draws (#3615). So a server that finds none
+// builds them in a folder of its own and moves them in only while none are there; a server that lost keeps the winner's.
+const prebuild = async (config: InlineConfig, cacheDir: string) => {
+  const shared = path.join(cacheDir, 'deps');
+  if (existsSync(path.join(shared, '_metadata.json'))) {
+    return;
+  }
+  const own = `${cacheDir}-${process.pid}`;
+  const builder = await createServer({ ...config, cacheDir: own, server: { middlewareMode: true, ws: false, watch: null } });
+  try {
+    const optimizer = builder.environments.client.depsOptimizer;
+    await optimizer?.init();
+    await Promise.all(Object.values(optimizer?.metadata.discovered ?? {}).map(({ processing }) => processing));
+  } finally {
+    await builder.close();
+  }
+  await mkdir(cacheDir, { recursive: true });
+  await rename(path.join(own, 'deps'), shared).catch(() => undefined);
+  await rm(own, { recursive: true, force: true });
+};
+
 const CLOSE_MS = 2000;
 
 // The page's scripts are served live from the checkout, but compiled with what this build defines, so a server left on
@@ -224,7 +247,8 @@ export const reviewServer = async (checkout: string) => {
   const repo = await githubRepo(checkout).catch(() => undefined);
   // Port 0 takes whatever port the system has free, so there is no earlier server of this checkout to find (#2342).
   if (port === 0 || !(await serving(url()))) {
-    const server = await createServer({
+    const cacheDir = path.join(SITE, '..', 'node_modules', '.vite', `review-${(process.env.NODE_ENV || 'development').replace(/\W/g, '_')}`);
+    const config: InlineConfig = {
       configFile: false,
       root: SITE,
       // The files tab's VS Code, built ahead, so the dev server doesn't bundle it on the first click (#2215).
@@ -233,7 +257,7 @@ export const reviewServer = async (checkout: string) => {
       // One folder of prebuilt libraries per NODE_ENV, the one build setting that differs between servers: a server
       // under another NODE_ENV deleted the shared folder under running pages (#3454). Servers that agree share a warm
       // one, so a new server's first page doesn't wait on a fresh build.
-      cacheDir: path.join(SITE, '..', 'node_modules', '.vite', `review-${(process.env.NODE_ENV || 'development').replace(/\W/g, '_')}`),
+      cacheDir,
       logLevel: 'silent',
       clearScreen: false,
       // The page fades a closed row for as long as the mod does, which the same settings shorten in specs (#3051).
@@ -255,7 +279,9 @@ export const reviewServer = async (checkout: string) => {
         port,
         headers: { ...options.headers, [MARK]: '1' },
       },
-    });
+    };
+    await prebuild(config, cacheDir).catch(() => undefined);
+    const server = await createServer(config);
     if (repo !== undefined) {
       await followReviews(repo, () => server.ws.send({ type: 'custom', event: 'tf:reviews' }));
     }
