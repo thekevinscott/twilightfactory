@@ -169,6 +169,7 @@ export {
   PR_WORKFLOW,
   RED_LABEL,
   type Run,
+  mainVerdicts,
   recentRuns,
   TRAIN_WORKFLOW,
   trainRuns,
@@ -219,7 +220,17 @@ export type { Issue, IssueComment, LabeledIssue } from './issue-watchers.js';
 export type { PullRequestHead } from './pull-request-head-watchers.js';
 export type { SubIssueChange } from './sub-issues.js';
 export * from './train-rules.js';
+export type { Ruleset, RulesetRule } from './rulesets.js';
 export type { PullRequestRecord, PullRequestRecordComment } from './pull-request-records.js';
 export type { MergeState, MergeStates } from './merge-state-watcher.js';
 export type { Release } from './release-watcher.js';
-export { type ActionsRun, CI_WORKFLOWS, type CiActivity, type LowPriorityRun, type RunsValues, recent } from './runs-watcher.js';
+export {
+  type ActionsRun,
+  CI_WORKFLOWS,
+  type CheckRunRecord,
+  type CiActivity,
+  type CommitCheckRuns,
+  type LowPriorityRun,
+  type RunsValues,
+  recent,
+} from './runs-watcher.js';

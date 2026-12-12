@@ -1,0 +1,11 @@
+target = "pr"
+commit = "25a892797"
+level = 2
+comment = """
+Changed: After e opens an epic, a j or arrow pressed right away keeps the ring where it moved it, and the bar's "e collapse" always matches the list as drawn.
+Why: Two pane specs failed once each in ten full-suite runs on main (#3682).
+Risk: Both causes were read from the code, not seen in the failed runs' logs, so either flake could have another cause and come back.
+Check: That the two specs stay green across the next full-suite runs.
+"""
+source = "issue #3682"
+created = 2026-12-12T04:26:22Z

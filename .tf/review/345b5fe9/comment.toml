@@ -1,0 +1,14 @@
+target = "file"
+commit = "f7c17815"
+file = "tests/specs/guardrails/no-fixed-waits.test.ts"
+line = 26
+column = 1
+level = 3
+comment = """
+Changed: A new guard spec fails on any fixed wait under tests/, except a short list of sites it names with a reason.
+Why: Kevin asked to remove all fixed waits and keep them out (#3658).
+Risk: The list keeps the budget specs' measuring windows (idle calls, memory, system tab) and two Claude Code input graces that show on no screen. Three more sites stay because tf shows nothing to wait on: agent-end needs a loop line when a pull-request tick has armed its agent-end watch; state-no-reads needs a line once every watched endpoint's first poll is answered and nothing is due; tf-mod-large-repo needs the mod to mark that it has drawn its newest state read.
+Check: Whether tf should expose those three events so the list can shrink.
+"""
+source = "issue #3658"
+created = 2026-12-12T03:54:08Z

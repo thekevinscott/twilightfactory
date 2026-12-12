@@ -1,0 +1,14 @@
+target = "file"
+commit = "42947a8c2"
+file = "packages/twilight-factory/src/review-server.ts"
+line = 199
+column = 1
+level = 3
+comment = """
+Changed: A review server that finds no prebuilt page libraries builds them in a folder of its own and moves them into the shared folder only if nobody beat it there. It no longer empties or swaps the shared folder under other servers' pages.
+Why: Servers started together on a train each rebuilt the shared folder, so another server's page lost its libraries mid-load and never asked tf for the pane (#3615).
+Risk: The guard only covers an empty folder. After a lockfile or Vite config change, Vite still rebuilds the stale shared folder in place, so servers started together right then can still race once.
+Check: That review-site specs stop timing out on their first page load on trains.
+"""
+source = "issue #3615"
+created = 2026-12-12T01:08:08Z

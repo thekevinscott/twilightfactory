@@ -1,0 +1,11 @@
+target = "pr"
+commit = "f7c17815"
+level = 2
+comment = """
+Changed: A few specs now state the same rule another way: pacing checks the 7th call comes 3 s or more after the status shows; rate-limit checks the first late call comes no earlier than 1 s before the reset; merged-fade measures how long the row lived; issue-create-duplicates now fails instead of giving up quietly.
+Why: Their fixed waits were replaced with events (#3658).
+Risk: Rewording an assertion can loosen it by mistake. Rate-limit's warning check now runs just after the reset instead of just before.
+Check: That each still fails on the bug its issue was about.
+"""
+source = "issue #3658"
+created = 2026-12-12T03:54:08Z
