@@ -1,0 +1,14 @@
+target = "file"
+commit = "0d2b685a"
+file = "packages/twilight-factory/src/settles.ts"
+line = 7
+column = 1
+level = 2
+comment = """
+Changed: Under `tf run --ticks`, the loop prints `settled: N state reads` each time it goes quiet, and specs wait on that line instead of two quiet seconds.
+Why: #3681 asks for a line once every watched endpoint's first poll is answered and nothing is due, so state-no-reads stops sleeping.
+Risk: Quiet is my own reading of "nothing is due": no GitHub request in flight, no machine running, no socket read being answered, and every gh watch has answered its first poll. A machine on a 100 ms timer may rarely leave the loop quiet, and a GH that is dropped without stop() now stays in gh's list of what to check.
+Check: That state-no-reads stays green on the trains.
+"""
+source = "issue #3681"
+created = 2026-12-12T06:11:03Z

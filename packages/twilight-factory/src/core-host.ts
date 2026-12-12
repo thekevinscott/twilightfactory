@@ -33,6 +33,8 @@ export interface Host {
   readState?: (github: { github: ReturnType<typeof gh.client>; repo: string; main: Input; blockers: Blockers }) => Promise<unknown>;
   // Each machine's finished ticks, counted from 1, so a spec can wait on one ending (#2757).
   ticked?: (machine: string, count: number) => void;
+  // A pull request tick watches its agent's end, so a spec knows ending the agent will be seen (#3681).
+  endWatched?: (number: number) => void;
   // The loop's copy of GitHub's releases changed (#3397).
   releasesChanged?: () => void;
 }

@@ -11,6 +11,8 @@ export interface LoopReads {
   issues?: (query: IssueQuery) => Promise<object>;
   // The loop's first read. The socket listens before it ends, so state and issue wait for it (#1667).
   ready?: Promise<unknown>;
+  // Hears each socket read start; the returned function hears it answered. Under --ticks, so the loop can say when it is quiet (#3681).
+  serving?: (pathname: string) => () => void;
   prompt?: (kind: 'issue' | 'pr', number: number) => Promise<object>;
   // The rest read the checkout's one dirsql instance, which is the loop's (#1474).
   agentPrompt?: (name: string) => Promise<object>;
