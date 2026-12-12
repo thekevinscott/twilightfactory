@@ -1,0 +1,11 @@
+target = "pr"
+commit = "f46b5070"
+level = 3
+comment = """
+Changed: Specs that open the review site in a browser start its server once per file instead of once per test. Browsers were already started once per file.
+Why: Part of the push for a faster suite (#3655, #3654).
+Risk: Only part of #3655. tf's loop and the fake GitHub still start once per test in merging, agent-lifecycle and reliability, where each test builds its own repo and fixture; sharing one loop there needs a way to reset the repo and fixture under a running loop, which does not exist yet.
+Check: Whether to file the per-file loop as its own issue.
+"""
+source = "issue #3655"
+created = 2026-12-12T03:42:14Z

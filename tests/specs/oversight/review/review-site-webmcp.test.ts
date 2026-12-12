@@ -5,12 +5,13 @@
  * Chromium has no WebMCP yet, so the spec stands in a `navigator.modelContext` that keeps what the page registers, and
  * calls the tools as an agent would. Run against a review server that reads through tf's loop, with GitHub faked.
  */
-import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { freeReviewPort, serveReview } from '../../../review-server.ts';
 
 const WAIT_MS = 15_000;
 const HASHES = ['aaa1', 'bbb2'];
@@ -48,23 +49,10 @@ const checkout = () => {
 };
 
 const serve = async (cwd: string) => {
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+  freeReviewPort(cwd);
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
-  });
+  return serveReview(cwd, env);
 };
 
 // A stand-in for the browser's WebMCP: it keeps every tool the page registers, by name.
@@ -93,8 +81,13 @@ interface Described {
   schema: unknown;
 }
 
-const openSite = async () => {
-  const url = await serve(checkout());
+// One site for the tests that only read it. Mark reviewed writes to its checkout, so that test serves its own.
+let shared: string;
+beforeAll(async () => {
+  shared = await serve(checkout());
+});
+
+const openSite = async (url = shared) => {
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
   onTestFinished(() => page.close());
   await page.addInitScript(MODEL_CONTEXT);
@@ -163,7 +156,7 @@ describe('The review site as a WebMCP server', () => {
 
   /** A read tool answers what the review tab shows, and a write tool acts through the button's own endpoint. */
   test('list_review_flags names the flags, and mark_reviewed marks one through the endpoint Mark reviewed uses', async () => {
-    const { url, page, posts } = await openSite();
+    const { url, page, posts } = await openSite(await serve(checkout()));
     await expect.poll(async () => (await registered(page)).length, { timeout: WAIT_MS }).toBeGreaterThan(0);
 
     const listed = await call(page, 'list_review_flags');
