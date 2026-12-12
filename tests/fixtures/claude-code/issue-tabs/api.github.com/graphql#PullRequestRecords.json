@@ -1,0 +1,29 @@
+{
+  "data": {
+    "repository": {
+      "pullRequests": {
+        "pageInfo": { "hasNextPage": false, "endCursor": null },
+        "nodes": [
+          {
+            "number": 95,
+            "title": "Show bold words in the pane",
+            "body": "The pane draws markdown now.\n\nFixes #91",
+            "url": "https://github.com/thekevinscott/twilightfactory/pull/95",
+            "author": { "login": "thekevinbot" },
+            "headRefName": "issue-91",
+            "baseRefName": "main",
+            "headRefOid": "sha95",
+            "state": "OPEN",
+            "createdAt": "2026-11-03T00:00:00Z",
+            "updatedAt": "2026-11-03T00:00:00Z",
+            "mergedAt": null,
+            "mergeCommit": null,
+            "closingIssuesReferences": { "nodes": [{ "number": 91 }] },
+            "comments": { "nodes": [] },
+            "reviewThreads": { "nodes": [] }
+          }
+        ]
+      }
+    }
+  }
+}
