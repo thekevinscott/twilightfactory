@@ -4,11 +4,9 @@
  * the train that takes them, a green train slides into main while a new one grows at the top, and a failed train slides
  * down as its circles move into its two halves.
  */
-import { type ChildProcess, spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
-import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { freeReviewPort, serveReview } from '../../../review-server.ts';
 
 const WAIT_MS = 15_000;
 // The stub stream ends each answer and the page asks again within its retry, so a change shows within a second, and its
@@ -18,29 +16,16 @@ const STREAM_RETRY_MS = 300;
 const REPO = 'https://github.com/thekevinscott/twilightfactory';
 
 let browser: Browser;
+let site: string;
 beforeAll(async () => {
   browser = await chromium.launch();
-});
+  const cwd = gitRepo();
+  freeReviewPort(cwd);
+  site = await serveReview(cwd);
+}, 60_000);
 afterAll(async () => {
   await browser?.close();
 });
-
-const serve = (cwd: string) => {
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
-  });
-};
 
 interface Cell {
   number: number;
@@ -76,9 +61,6 @@ const lane = (branch: string, number: number, state: string, riders: Cell[]): La
 
 // The loop is stubbed at the browser; `answer` is what it serves now, so a test changes it to move the data on.
 const openSystem = async (first: System) => {
-  const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
   onTestFinished(() => page.close());
   const served = { answer: first };
@@ -91,7 +73,7 @@ const openSystem = async (first: System) => {
       body: `retry: ${STREAM_RETRY_MS}\ndata: ${JSON.stringify({ machines: [], system: served.answer })}\n\n`,
     }),
   );
-  await page.goto(new URL('/trains/', url).href);
+  await page.goto(new URL('/trains/', site).href);
   await page.locator('section.lane[data-branch="train"]').waitFor({ timeout: WAIT_MS });
   return { page, served };
 };

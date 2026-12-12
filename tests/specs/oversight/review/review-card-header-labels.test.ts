@@ -3,11 +3,9 @@
  * wraps so the subject is never cut off (#2588). Kevin could not make sense of a header of unlabeled tokens. The
  * level's meaning moved to the card's folded details, off the first screen (#2924).
  */
-import { type ChildProcess, spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
-import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { freeReviewPort, serveReview } from '../../../review-server.ts';
 
 const WAIT_MS = 15_000;
 const REPO = 'thekevinscott/twilightfactory';
@@ -23,30 +21,16 @@ const MEANINGS = [
 ];
 
 let browser: Browser;
+let site: string;
 beforeAll(async () => {
   browser = await chromium.launch();
-});
+  const cwd = gitRepo();
+  freeReviewPort(cwd);
+  site = await serveReview(cwd);
+}, 60_000);
 afterAll(async () => {
   await browser?.close();
 });
-
-const serve = (cwd: string) => {
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
-  });
-};
 
 const flag = (level: number) => ({
   hash: `level${level}`,
@@ -89,9 +73,8 @@ const open = async (url: string, flagged: Record<string, unknown>, width: number
  * the header shows no seven-character hash, which told Kevin nothing.
  */
 test('Each level of review card spells out its meaning in its details, labels its source, and shows no bare commit hash', async () => {
-  const url = await serve(gitRepo());
   for (const [level, meaning] of MEANINGS.entries()) {
-    const page = await open(url, flag(level), 1600);
+    const page = await open(site, flag(level), 1600);
     const header = ((await page.locator('#reviews article.card header').textContent()) ?? '').replace(/\s+/g, ' ');
     expect(header).toContain(`L${level}`);
     const details = ((await page.locator('#reviews article.card details.evidence').textContent()) ?? '').replace(/\s+/g, ' ');
@@ -103,8 +86,7 @@ test('Each level of review card spells out its meaning in its details, labels it
 
 /** On a narrow screen the header wraps rather than cutting off the subject, which sat last in the row. */
 test('At a narrow viewport the review card header wraps and shows its whole subject', async () => {
-  const url = await serve(gitRepo());
-  const page = await open(url, flag(0), 420);
+  const page = await open(site, flag(0), 420);
   const fit = await page.evaluate(() => {
     const meta = document.querySelector('#reviews article.card header .meta') as HTMLElement;
     const subject = document.querySelector('#reviews article.card header .subject') as HTMLElement;

@@ -3,12 +3,13 @@
  * #1513. It covers one card at a time (#1473), no counts (#1501, #1505), the level filter (#2589), Mark reviewed
  * (#1506), no Skip (#1946), and live reload (#1482).
  */
-import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { freeReviewPort, serveReview } from '../../../review-server.ts';
 
 const WAIT_MS = 15_000;
 
@@ -26,23 +27,6 @@ afterAll(async () => {
   await browser?.close();
 });
 
-const serve = (cwd: string, env: Record<string, string | undefined>) => {
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
-  });
-};
-
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
@@ -54,7 +38,7 @@ const review = (cwd: string, hash: string, toml: string) => {
 
 // The flags are on origin/main, which Mark reviewed commits onto as the checkout's user, and origin pushes to a bare
 // repo of the test's own.
-const openSite = async (flags: Record<string, string>) => {
+const serveSite = async (flags: Record<string, string>) => {
   const cwd = gitRepo();
   git(cwd, 'config', 'user.name', 'tf');
   git(cwd, 'config', 'user.email', 'tf@example.com');
@@ -69,15 +53,29 @@ const openSite = async (flags: Record<string, string>) => {
   const bare = mkdtempSync(path.join(tmpdir(), 'tf-review-origin-'));
   execFileSync('git', ['init', '-q', '--bare', bare]);
   git(cwd, 'config', 'remote.origin.pushurl', bare);
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+  freeReviewPort(cwd);
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
-  const url = await serve(cwd, env);
+  return { cwd, bare, url: await serveReview(cwd, env) };
+};
+
+const openPage = async (url: string) => {
   const page = await browser.newPage();
   onTestFinished(() => page.close());
   await page.goto(url);
-  return { cwd, bare, page };
+  return page;
 };
+
+const openSite = async (flags: Record<string, string>) => {
+  const { cwd, bare, url } = await serveSite(flags);
+  return { cwd, bare, page: await openPage(url) };
+};
+
+// One server on FLAGS for the tests that only read it; a test that marks a card or changes the flags starts its own.
+let shared: string;
+beforeAll(async () => {
+  shared = (await serveSite(FLAGS)).url;
+}, 60_000);
 
 const levels = async (page: Page) => {
   await page.getByRole('button', { name: 'All', exact: true }).waitFor({ timeout: WAIT_MS });
@@ -104,7 +102,7 @@ const showing = async (page: Page, text: string) => {
  * level buttons are plain filters with no counts (#2589, #2608). Stepping stops at either end instead of wrapping.
  */
 test('The review page shows one card at a time, stepped by the arrow buttons and keys, with no counts or position', async () => {
-  const { page } = await openSite(FLAGS);
+  const page = await openPage(shared);
   const back = page.getByRole('button', { name: 'previous' });
   const forward = page.getByRole('button', { name: 'next' });
 
@@ -185,7 +183,7 @@ test('With the review page open, a new review file shows up without a reload', a
 
 /** The URL's fragment names the card on screen, so a reload, a shared link and back or forward land on it (#1947). */
 test("The page's URL fragment follows the card on screen, and opening a fragment shows its card", async () => {
-  const { page } = await openSite(FLAGS);
+  const page = await openPage(shared);
   await showing(page, 'Changes a machine.');
   expect(new URL(page.url()).hash).toBe('#aaaa');
 
@@ -217,7 +215,7 @@ test.each([
 ])(
   'When Mark reviewed answers $status, the page shows an error and the card is not marked pending',
   async ({ status, body, says }) => {
-    const { page } = await openSite(FLAGS);
+    const page = await openPage(shared);
     await showing(page, 'Changes a machine.');
     await page.route('**/api/reviews/*/reviewed', route => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) }));
 

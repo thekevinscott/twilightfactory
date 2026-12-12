@@ -4,39 +4,24 @@
  * while it fails. It has only those two colours (#2630): fixing and tests due draw red too. The line is all there is
  * (#3232): no heading, no state word and no counts, so main's state reaches a screen reader only as its label.
  */
-import { type ChildProcess, spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
-import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { freeReviewPort, serveReview } from '../../../review-server.ts';
 
 const WAIT_MS = 15_000;
 const REPO = 'https://github.com/thekevinscott/twilightfactory';
 
 let browser: Browser;
+let url: string;
 beforeAll(async () => {
   browser = await chromium.launch();
+  const cwd = gitRepo();
+  freeReviewPort(cwd);
+  url = await serveReview(cwd);
 });
 afterAll(async () => {
   await browser?.close();
 });
-
-const serve = (cwd: string) => {
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
-  });
-};
 
 const lane = (branch: string, number: number, state: string, riders: number[]) => ({
   branch,
@@ -62,9 +47,6 @@ const box = async (page: Page, selector: string) => {
 };
 
 const open = async (answer: ReturnType<typeof system>) => {
-  const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
   onTestFinished(() => page.close());
   await page.route('**/api/system*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answer) }));

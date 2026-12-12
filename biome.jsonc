@@ -238,6 +238,7 @@
         "!packages/twilight-factory/src/run-annotations.ts",
         "!packages/twilight-factory/src/system-store.ts",
         "!packages/twilight-factory/src/actions-runs.ts",
+        "!packages/twilight-factory/src/commit-statuses.ts",
         "!packages/twilight-factory/src/ruleset-files.ts",
         "!packages/twilight-factory/src/check-run-files.ts",
         "!packages/twilight-factory/src/closed-pull-requests.ts"

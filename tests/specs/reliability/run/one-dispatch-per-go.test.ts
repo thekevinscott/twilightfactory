@@ -28,6 +28,8 @@ test('One GO dispatches one run per commit, though the loop reruns main before G
     TF_REFRESH_MS: String(60 * 60 * 1000),
     TF_WATCH_MS: '200',
     TF_POLL_MS: '200',
+    // This GitHub never lists the run, so the GO waits out its whole wait for it: a second, five polls, not 30 (#3680).
+    TF_LISTED_WAIT_MS: '1000',
     XDG_RUNTIME_DIR: runtimeDir(),
   };
   const child = spawn(cli[0], [...cli.slice(1), 'run', '--ticks'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'ignore'] });

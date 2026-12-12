@@ -6,12 +6,12 @@
  * words mod/hooks/notices.ts shows, never a process's output. The status row sits in the page's top row (#2181). The
  * pane is the right column's `mod` tab, at `/mod/` (#2182). The loop's side runs a real loop (#2370).
  */
-import { type ChildProcess, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { freeReviewPort, serveReview } from '../../../review-server.ts';
 
 const WAIT_MS = 15_000;
 
@@ -22,23 +22,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await browser?.close();
 });
-
-const serve = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
-  });
-};
 
 const SNAPSHOT = {
   builtAt: new Date().toISOString(),
@@ -61,11 +44,10 @@ const SNAPSHOT = {
 // The loop's notice stream, as server-sent events: one tf's reasons, one with git's output in it, and one for a row.
 const NOTICES = ['notice: pulled main', 'notice: did not pull main: fatal: bad object deadbeef', 'notice: #12 merged'];
 
+let site: string;
+
 // The loop is stubbed at the browser: the page reads the snapshot and the notices, and every POST it sends is recorded.
 const openSite = async ({ notices = [] as string[] } = {}) => {
-  const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
   const posted: string[] = [];
@@ -79,7 +61,7 @@ const openSite = async ({ notices = [] as string[] } = {}) => {
     posted.push(`${pathname}${search}`);
     return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
   });
-  await page.goto(new URL('mod/', url).href);
+  await page.goto(new URL('mod/', site).href);
   await page.locator('.mod-pane .issue-row[data-number="9"]').waitFor({ timeout: WAIT_MS });
   return { page, posted };
 };
@@ -97,6 +79,12 @@ const takePane = async (page: Page) => {
 
 /** The pane's search, menu and toasts, each as the terminal pane has it. */
 describe("The browser pane has the mod pane's search, menu and toasts", () => {
+  beforeAll(async () => {
+    const cwd = gitRepo();
+    freeReviewPort(cwd);
+    site = await serveReview(cwd);
+  }, 60_000);
+
   /**
    * / opens the search field; typing narrows the list to issues whose number or title holds the text, or one of whose
    * sub-issues does, and never reaches the row keys. Enter rings the first row left; Escape closes the field and shows
@@ -182,7 +170,7 @@ test("tf's loop starts a plain run", async () => {
     GH_TOKEN: 'gho_dispatch_loop',
     XDG_CONFIG_HOME: mkdtempSync(path.join(tmpdir(), 'tf-config-')),
   });
-  const url = await serve(cwd, env);
+  const url = await serveReview(cwd, env);
 
   expect((await fetch(`${url}api/dispatch?kind=plain`, { method: 'POST' })).status).toBe(200);
   expect((await fetch(`${url}api/dispatch?kind=measured`, { method: 'POST' })).status).not.toBe(200);
