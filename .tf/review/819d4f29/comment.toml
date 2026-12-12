@@ -1,0 +1,14 @@
+target = "file"
+commit = "8117e17c"
+file = "packages/twilight-factory/src/split-train.ts"
+line = 6
+column = 1
+level = 2
+comment = """
+Changed: The halves of a failed train are now built on the main commit that train was built on, not on main as it is now.
+Why: Halves built on a newer main inherited any breakage on it and ended the halving on an innocent pull request (#3535).
+Risk: tf finds that commit from the train's git history and falls back to today's main when it can't, which would quietly bring the old behaviour back for that split.
+Check: That new split branches sit on their failed train's base, and that a passing half behind main still lands.
+"""
+source = "issue #3535"
+created = 2026-12-12T00:01:53Z

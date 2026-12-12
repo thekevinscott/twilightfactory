@@ -6,18 +6,9 @@ import { type Feeder, type Train, type TrainState, trainState } from 'twilight-t
 import { storedHeadRun } from './actions-runs.js';
 import { storedMergeStates } from './merge-states.js';
 import { type Config, loadConfig } from './config.js';
-import {
-  buildFixTrain,
-  fixTrainState,
-  forkBranch,
-  identity,
-  nextTrainBranch,
-  relistRebuilt,
-  splitFailedTrain,
-  startFixTrain,
-  TRAIN_WORKFLOW,
-} from './fix-train.js';
+import { buildFixTrain, fixTrainState, forkBranch, identity, nextTrainBranch, relistRebuilt, startFixTrain, TRAIN_WORKFLOW } from './fix-train.js';
 import { fixTrainInput } from './fix-train-input.js';
+import { splitFailedTrain } from './split-train.js';
 import { heldBranches, heldCulprits, holdCulprit, releaseHeld } from './held-culprit.js';
 import { fetchRefs, git, hasRef, isAncestor, isFeeder, isTrain, lines, MAIN, membersOf, TRAIN, TRAIN_BRANCH, TRAIN_CHECK } from './train-refs.js';
 import { kindOf, type Origin, recordTrain } from './train-lineage.js';
@@ -287,7 +278,7 @@ export const trainTick = async ({
   let runnersFull = [...runs.values()].some(run => run !== null && gh.waitingForRunner(run));
   // From tf's copy, which gh's poll keeps (#3400). Until its first poll no feeder is known to merge cleanly, so no
   // train is built.
-  const states = await storedMergeStates(cwd);
+  const states = await storedMergeStates(cwd, new Map(pulls.map(({ number, headSha }) => [number, headSha])));
   if (!states) {
     return;
   }
