@@ -1,0 +1,14 @@
+target = "file"
+commit = "7eaba73c3"
+file = "tests/vitest.config.ts"
+line = 5
+column = 1
+level = 2
+comment = """
+Changed: Every train now runs the spec-prose check in a step of its own, "Spec prose", after the timing budgets. A spec without its doc comment fails the train again.
+Why: The check had dropped out of CI when CI went to integration specs only (#2361); your comment on #2476 asked to keep that rule and run spec-prose from its own step.
+Risk: The step uses a third suite mode, like the budgets' one, whose list names only the spec-prose file, so the normal suite still holds no package path. Main's own tests run does not carry the step, since only green trains move main, and the system tab shows "setting up" while it runs.
+Check: That a train with a spec missing its doc comment fails on the "Spec prose" step.
+"""
+source = "issue #2476"
+created = 2026-12-11T01:48:23Z

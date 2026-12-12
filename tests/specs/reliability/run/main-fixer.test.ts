@@ -4,7 +4,6 @@
  * failure waits for it to land.
  */
 import { type ChildProcess, spawn } from 'node:child_process';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, expect, test } from 'vitest';
 
 const started: ChildProcess[] = [];
@@ -19,9 +18,13 @@ const isFiled = ({ method, url }: { method: string; url: string }) => method ===
 const runTf = async (fixture: string, token: string) => {
   const requests = await proxyRequests();
   const env = { ...process.env, ...proxyEnv(fixture, requests.log), GH_TOKEN: token, XDG_RUNTIME_DIR: runtimeDir() };
-  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: 'ignore' });
+  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'ignore'] });
   started.push(child);
-  return requests;
+  let output = '';
+  child.stdout.on('data', (chunk: Buffer) => {
+    output += chunk.toString();
+  });
+  return { ...requests, output: () => output };
 };
 
 /** Main's last run, 7, failed on its head `aaa`, and no fixer is open: tf files the fixer's issue naming that run and commit. */
@@ -38,9 +41,12 @@ test('It files a red claim issue for the commit a failed run on main tested', as
   expect(issue.body).toContain('https://github.com/thekevinscott/twilightfactory/actions/runs/7');
 }, 30_000);
 
-/** A fixer for an earlier failure is still open, so the failure on `aaa` waits in the queue and tf files nothing yet. */
+/**
+ * A fixer for an earlier failure is still open, so the failure on `aaa` waits in the queue and tf files nothing yet. tf
+ * prints main's state once its tick has acted, so the spec checks then.
+ */
 test('It files no second fixer issue while one is open', async () => {
   const requests = await runTf('run/fixer-queued', 'gho_main_fixer_queued');
-  await sleep(8000);
+  await expect.poll(requests.output, { timeout: 20_000 }).toMatch(/^main: /m);
   expect(requestLog(requests.log).filter(isFiled)).toEqual([]);
 }, 30_000);

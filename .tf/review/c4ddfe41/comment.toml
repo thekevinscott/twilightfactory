@@ -1,0 +1,11 @@
+target = "pr"
+commit = "46039b4bf"
+level = 0
+comment = """
+Changed: Trains start again once a tests run on a later main passes, even while the fixer for the earlier failure is still open.
+Why: 12 pull requests waited behind a main that was already passing (#3650).
+Risk: It changes when the train machine holds trains. tf reads the passed run from its local copy of the runs, so until that copy has it, trains stay held; a passing run that skipped the failing tests would also lift the hold.
+Check: That after a later main passes, trains build while the fixer's fork still runs.
+"""
+source = "issue #3650"
+created = 2026-12-12T03:29:18Z

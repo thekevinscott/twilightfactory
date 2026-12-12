@@ -1,6 +1,6 @@
 import type { AgentInfo } from 'claude-code';
 
-import { epicAt, isExpanded, toggleEpic } from './epics';
+import { epicAt, toggleEpic } from './epics';
 import { startable } from './issue';
 import { PANE, TITLE, drawnKey, resize, session } from './pane';
 import type { Render$, Ui } from './pane';
@@ -67,13 +67,13 @@ const rowFacts = (shown: Snapshot, ringed: string, agents: AgentInfo[]) => {
   };
 };
 
-async function barRow($: Render$, shown: Snapshot, ringed: string | undefined): Promise<BarRow | undefined> {
+async function barRow($: Render$, shown: Snapshot, ringed: string | undefined, open: number[]): Promise<BarRow | undefined> {
   if (!ringed?.startsWith('#')) {
     return;
   }
   agentsSeen = await $.agent.list();
   const facts = rowFacts(shown, ringed, agentsSeen);
-  return { ...facts, open: facts.epic !== undefined && (await isExpanded($, facts.epic)) };
+  return { ...facts, open: facts.epic !== undefined && open.includes(facts.epic) };
 }
 
 // Whether the bar draws the same for issue rows `from` and `to`, decided with no $ call. An epic's reads whether it is
@@ -91,9 +91,10 @@ export interface Shown {
   commands: Command[];
 }
 
-// The commands for the issue row `ringed`, if it is one. The pane grows a row while the bar shows.
-export async function ringedCommands($: Render$, shown: Snapshot, ringed: string | undefined): Promise<Shown | undefined> {
-  const row = await barRow($, shown, ringed);
+// The commands for the issue row `ringed`, if it is one. The pane grows a row while the bar shows. `open` is the
+// expanded epics the list draws from: read apart, an e landing between the reads drew the list open under "e expand".
+export async function ringedCommands($: Render$, shown: Snapshot, ringed: string | undefined, open: number[]): Promise<Shown | undefined> {
+  const row = await barRow($, shown, ringed, open);
   const commands = row ? COMMANDS.filter(({ shows }) => shows(row)) : [];
   if (commands.length > 0 !== session.bar) {
     session.bar = commands.length > 0;

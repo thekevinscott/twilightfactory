@@ -1,11 +1,14 @@
 /**
  * The status row's menu, which starts a tests run on main from the pane (#588).
  */
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
-import { claudeSession, startClaude } from '../../claude-code.ts';
+import { claudeSession, clockTicks, startClaude } from '../../claude-code.ts';
 import { pressUntil } from '../../press-until.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -54,10 +57,24 @@ const until = (check: () => boolean, timeout?: number) =>
     { timeout },
   );
 
-const settle = () =>
-  new Promise(resolve => {
-    setTimeout(resolve, 300);
-  });
+// A tick of the mod's clock every 300 ms, logged as a start of tf's loop.
+const clock = () => {
+  const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
+  return { systemd, env: { TF_SYSTEMD_LOG: systemd, TF_REFRESH_MS: '300' } };
+};
+
+// Two more ticks: the mod has moved on past the last key, so a move it would make for that key has drawn.
+const ticked = async (systemd: string) => {
+  const seen = clockTicks(systemd);
+  await vi.waitFor(
+    () => {
+      if (clockTicks(systemd) <= seen + 1) {
+        throw new Error('the mod has not ticked yet');
+      }
+    },
+    { timeout: 15_000 },
+  );
+};
 
 // ctrl+x tab rings the first issue; one Up rings the status, and Enter on that opens its menu. On a loaded runner Claude
 // Code's own move for the Up can ring ⚙ instead, where Up stays put; Left walks back to the status (#3349, #3369).
@@ -84,9 +101,10 @@ const pickInMenu = async (term: ReturnType<typeof startClaude>, items: string[])
 // The dispatch test starts its own session: its chat line says "plain run", which the Esc test checks is gone.
 const session = claudeSession(async terminal => {
   const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
+  const { systemd, env } = clock();
+  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod', ...env }, cols: 160, cwd: gitRepo() });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
-  return { term, log };
+  return { term, log, systemd };
 });
 
 // From the status with the menu closed: Down rings the first issue, and Escape there gives the prompt the keys back.
@@ -110,9 +128,9 @@ test('The status row opens a menu, and picking a run dispatches tests.yml on mai
 
 /** The measured run kind was dropped, so the menu must not offer it (#957). */
 test('The status row menu offers no measured run', async () => {
-  const { term } = session();
+  const { term, systemd } = session();
   await openMenu(term);
-  await settle();
+  await ticked(systemd);
   await expectTerminal(term.getByText('measured run')).notToBeVisible();
   term.write('\x1b');
   await expectTerminal(term.getByText('plain run')).notToBeVisible();
@@ -121,13 +139,13 @@ test('The status row menu offers no measured run', async () => {
 
 /** Esc is a safe way out: nothing is dispatched, and the ring goes back to the status where it started (#952). */
 test('Esc closes the status row menu without a dispatch, and the ring goes back to the status', async () => {
-  const { term, log } = session();
+  const { term, log, systemd } = session();
   const seen = requestLog(log).length;
   await openMenu(term);
   term.write('\x1b');
   await expectTerminal(term.getByText('plain run')).notToBeVisible();
   await until(ringsStatus(term));
-  await settle();
+  await ticked(systemd);
   expect(requestLog(log).slice(seen).filter(isDispatch)).toEqual([]);
   await backToPrompt(term);
 });
@@ -203,9 +221,10 @@ test('Enter right after the Up that rings the status opens its menu on a loaded 
  */
 test('Up from the first issue rings the status, not the settings button, on a loaded runner', async ({ terminal }) => {
   const { log } = await proxyRequests();
+  const { systemd, env } = clock();
   const term = startClaude(terminal, {
     mod,
-    env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' },
+    env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod', ...env },
     cols: 160,
     cwd: gitRepo(),
     loaded: true,
@@ -217,7 +236,7 @@ test('Up from the first issue rings the status, not the settings button, on a lo
     await until(holdsFocus(term, '#91 Open and in review'), 15_000);
     term.write('\x1b[A');
     await until(() => !holdsFocus(term, '#91 Open and in review')(), 15_000);
-    await settle();
+    await ticked(systemd);
     expect(ringsSettings(term)()).toBe(false);
     expect(ringsStatus(term)()).toBe(true);
     term.write('\x1b[B');

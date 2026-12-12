@@ -27,18 +27,19 @@ test('poll_ms sets how often tf polls pull requests', async () => {
 });
 
 /**
- * Main's inputs come from a GH polled at the watch interval (#1390), so a refresh shows as the GO tick's reads of the head's
- * statuses, one per tick. Ten of them means the 200ms setting took.
+ * GitHub refuses each dispatch, so every GO tick tries again: a refresh shows as one dispatch. Ten of them means the
+ * 200ms setting took. tf reads its marks from its store rather than GitHub on each tick, so a dispatch is what a tick
+ * sends (#3396).
  */
 test('refresh_ms sets how often tf refreshes its status', async () => {
   const requests = await proxyRequests();
-  runTf({ fixture: 'state/tests-due', log: requests.log, cwd: repoWith('refresh_ms = 200\n'), env: { GH_TOKEN: 'gho_footer' } });
-  let marks = 0;
+  runTf({ fixture: 'run/dispatch-failed', log: requests.log, cwd: repoWith('refresh_ms = 200\n'), env: { GH_TOKEN: 'gho_footer' } });
+  let dispatches = 0;
   await requests.next(({ method, url }) => {
-    if (method === 'GET' && url.includes('/commits/bbb/statuses')) {
-      marks += 1;
+    if (method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches')) {
+      dispatches += 1;
     }
-    return marks === 10;
+    return dispatches === 10;
   });
 });
 

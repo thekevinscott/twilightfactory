@@ -23,7 +23,7 @@ export const mainSources = (cwd: string, clientFor: (token: string) => ReturnTyp
       if (stopped()) {
         throw new Error('tf stopped');
       }
-      return mainInputs(client, repo, watch, changed);
+      return mainInputs(client, repo, watch, changed, cwd);
     });
     inputs.catch(() => {
       if (mainSource?.inputs === inputs) {

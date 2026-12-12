@@ -1,17 +1,19 @@
 /**
- * Opening the system tab's URL straight from the address bar, or reloading it, draws the tab as clicking it does
- * (#3225). On a real repository the loop takes many seconds to build the tab's first view, and meanwhile the tab
- * showed an empty board, which read as a page that never loads.
+ * The system tab stays live from a stream the loop pushes, with no polling (#2536). A change on GitHub shows in the
+ * open page with no reload, and the page picks the stream up again on its own after tf's loop restarts.
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { type Browser, chromium } from 'playwright-core';
+import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 import { RECORDS_OPERATION, recordsFromDetails } from '../../../pull-request-records.ts';
 
 const WAIT_MS = 20_000;
+// Longer than the old 3 s poll, twice over, so a page that still polls asks again inside it. Run on the page's own
+// clock, so it fires every timer the page set in that span without the spec waiting it out.
+const QUIET_MS = 7000;
 const REPO = 'thekevinscott/twilightfactory';
 
 let browser: Browser;
@@ -77,11 +79,11 @@ const write = (dir: string, file: string, body: unknown) => {
 // Open pull requests waiting for a train, and no train.
 const setUp = () => {
   const cwd = gitRepo();
-  const heads = Object.fromEntries([13].map(number => [number, head(cwd, number)]));
+  const heads = Object.fromEntries([13, 14].map(number => [number, head(cwd, number)]));
   git(cwd, 'checkout', '-q', 'main');
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const fixture = (open: number[]) => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'tf-system-direct-fixture-'));
+    const dir = mkdtempSync(path.join(tmpdir(), 'tf-system-live-fixture-'));
     const pulls = open.map(number => pull(number, heads[number] ?? ''));
     write(dir, `repos/${REPO}/pulls.json`, pulls);
     const details = Object.fromEntries(
@@ -91,63 +93,91 @@ const setUp = () => {
       ]),
     );
     write(dir, 'graphql#PullRequestDetails.json', { data: { repository: details } });
+    // The system tab reads them from tf's store, which this query fills (#3390).
     write(dir, `${RECORDS_OPERATION}.json`, recordsFromDetails(REPO, pulls, details));
     return dir;
   };
   return { cwd, fixture };
 };
 
-const queued = 'section.apart li.cell[data-pull="13"]';
-
-// Notes every moment the shown system tab holds a board with nothing in it.
-const watchBlank = () => {
-  const seen = { blank: false };
-  Object.assign(globalThis, { tfBlank: seen });
-  new MutationObserver(() => {
-    const board = document.querySelector('#trains .board');
-    const shown = document.querySelector('.tab[data-tab="trains"]:not([hidden])');
-    if (shown && board && board.childElementCount === 0 && (board.textContent ?? '').trim() === '') {
-      seen.blank = true;
+// Kills every `tf run` in `cwd`, as a loop that stops for a rebuild would.
+const stopLoops = (cwd: string) => {
+  for (const pid of readdirSync('/proc')) {
+    if (!/^\d+$/.test(pid)) {
+      continue;
     }
-  }).observe(document, { childList: true, subtree: true, attributes: true });
+    try {
+      const argv = readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0').filter(Boolean);
+      if (argv.at(-1) === 'run' && readlinkSync(`/proc/${pid}/cwd`) === cwd) {
+        process.kill(Number(pid), 'SIGKILL');
+      }
+    } catch {
+      // Gone already, or not ours to read.
+    }
+  }
 };
 
-/** A direct load of the system tab's URL draws it, never a blank tab (#3225). */
-describe('The system tab opened by its URL', () => {
+// Every time the page asks the loop for the whole view at once, as a poll would.
+const reads = (page: Page) => {
+  const seen: string[] = [];
+  page.on('request', request => {
+    if (new URL(request.url()).pathname === '/api/system') {
+      seen.push(request.url());
+    }
+  });
+  return seen;
+};
+
+const queued = (page: Page) => page.locator('section.apart li.cell .number').allInnerTexts();
+
+/** The open system tab follows the loop's stream (#2536). */
+describe('The live system tab', () => {
   /**
-   * `/trains`, typed with no trailing slash, says it is loading until the loop's view arrives, then draws the board with
-   * its waiting pull request. At no point is the open tab an empty board.
+   * A pull request opened on GitHub shows in the open tab with no reload, and in all that time the page asks the loop
+   * for the view at most once: it listens rather than polls.
    */
-  test('Loading /trains directly is never blank and draws the trains tab', async () => {
+  test('A new pull request shows in the open system tab with no reload and no polling', async () => {
     const { cwd, fixture } = setUp();
     const { log } = await proxyRequests();
     const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture([13]), log), GH_TOKEN: 'gho_review' });
     const url = await serve(cwd, env);
     const page = await browser.newPage();
     onTestFinished(() => page.close());
-    await page.addInitScript(watchBlank);
-    await page.goto(new URL('/trains', url).href);
+    const asked = reads(page);
+    await page.clock.install();
+    await page.goto(new URL('/trains/', url).href);
+    await page.locator('section.apart li.cell[data-pull="13"]').waitFor({ timeout: WAIT_MS });
 
-    await page.locator(queued).waitFor({ timeout: WAIT_MS });
-    expect(await page.locator('nav[aria-label="tabs"] a[aria-current="page"]').getAttribute('data-tab')).toBe('trains');
-    expect(await page.evaluate(() => (globalThis as unknown as { tfBlank: { blank: boolean } }).tfBlank.blank)).toBe(false);
+    proxyEnv(fixture([13, 14]), log);
+    await page.locator('section.apart li.cell[data-pull="14"]').waitFor({ timeout: WAIT_MS });
+    await page.clock.runFor(QUIET_MS);
+
+    expect(await queued(page)).toEqual(['#13', '#14']);
+    expect(asked.length).toBeLessThanOrEqual(1);
   }, 90_000);
 
-  /** Reloading the open system tab draws it again, and is never blank either. */
-  test('Reloading the system tab is never blank and draws it again', async () => {
+  /**
+   * tf's loop stops for longer than the browser's retry, so the review server answers 503 meanwhile, then starts again
+   * on a GitHub that changed. The open tab shows the change with no reload.
+   */
+  test('The system tab picks its stream up again after tf loop restarts, without a reload', async () => {
     const { cwd, fixture } = setUp();
     const { log } = await proxyRequests();
     const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture([13]), log), GH_TOKEN: 'gho_review' });
     const url = await serve(cwd, env);
     const page = await browser.newPage();
     onTestFinished(() => page.close());
-    await page.addInitScript(watchBlank);
-    await page.goto(new URL('/trains', url).href);
-    await page.locator(queued).waitFor({ timeout: WAIT_MS });
+    await page.goto(new URL('/trains/', url).href);
+    await page.locator('section.apart li.cell[data-pull="13"]').waitFor({ timeout: WAIT_MS });
 
-    await page.reload();
+    // The page tries the stream at least once while the loop is down, and the review server answers 503.
+    const down = page.waitForResponse(answer => new URL(answer.url()).pathname === '/api/machines' && answer.status() === 503, {
+      timeout: WAIT_MS,
+    });
+    stopLoops(realpathSync(cwd));
+    await down;
+    proxyEnv(fixture([13, 14]), log);
 
-    await page.locator(queued).waitFor({ timeout: WAIT_MS });
-    expect(await page.evaluate(() => (globalThis as unknown as { tfBlank: { blank: boolean } }).tfBlank.blank)).toBe(false);
+    await page.locator('section.apart li.cell[data-pull="14"]').waitFor({ timeout: WAIT_MS });
   }, 90_000);
 });

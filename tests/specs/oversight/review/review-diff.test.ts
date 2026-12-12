@@ -3,12 +3,13 @@
  * numbers, the flagged line lit with its comment inline, and controls that reveal more lines (#1504). Diffs are read
  * from the review server with tf's loop running, and cards from the review site in a browser (#2370).
  */
-import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { freeReviewPort, serveReview } from '../../../review-server.ts';
 
 const WAIT_MS = 15_000;
 
@@ -53,29 +54,19 @@ const HUNK: Hunk = {
 const FILE: DiffFile = { path: 'src/a.ts', hunks: [HUNK], lines: after };
 
 let browser: Browser;
+// The cards' server reads nothing from its repo, since the browser stubs tf's loop, so the file shares one.
+let cardsUrl: string;
 beforeAll(async () => {
   browser = await chromium.launch();
+  cardsUrl = await serve(gitRepo());
 });
 afterAll(async () => {
   await browser?.close();
 });
 
 const serve = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
-  });
+  freeReviewPort(cwd);
+  return serveReview(cwd, env);
 };
 
 // The review server for `cwd` with tf's loop running there.
@@ -99,7 +90,7 @@ const flag = (cwd: string, hash: string, toml: string) => {
 // The review site showing one card, with tf's loop stubbed at the browser: /api/reviews lists `review`, and its diff
 // answers `files` and `merge`. Returns once the card has its diff and its evidence is open, showing its full diff toggle.
 const openCard = async (review: Record<string, unknown>, files: DiffFile[], merge: string | null) => {
-  const url = await serve(gitRepo());
+  const url = cardsUrl;
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });

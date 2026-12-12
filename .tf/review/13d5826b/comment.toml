@@ -1,0 +1,14 @@
+target = "file"
+commit = "04ac76e1"
+file = "tests/specs/reliability/rate-limit/pacing.test.ts"
+line = 1
+column = 1
+level = 3
+comment = """
+Changed: Nothing in pacing. Only one-dispatch-per-go and main-tick-reads got shorter waits; tf still waits up to 30 seconds by default for a run it dispatched to show up.
+Why: #3680 blamed all three slow specs on that wait, but pacing's fixture already has a run in progress, so tf never dispatches there. Pacing takes about 10 seconds because it now waits for 7 rate-limited calls, about 1.5 seconds apart, before checking that they took at least 3 seconds (#3658).
+Risk: Pacing could be faster with a reset closer than 20 seconds, but tf can take up to 15 seconds to start on a busy CI runner, so it would fail when CI is slow. The two other specs now use a test-only setting, TF_LISTED_WAIT_MS, instead of tf ending the wait on an event. With hourly polling, no event would ever arrive.
+Check: Whether you want tf to stop waiting on the next runs-list read rather than after 30 seconds. That would make tf more likely to dispatch twice in production (#1887).
+"""
+source = "issue #3680"
+created = 2026-12-12T06:02:11Z

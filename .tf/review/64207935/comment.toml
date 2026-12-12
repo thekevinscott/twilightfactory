@@ -1,0 +1,11 @@
+target = "pr"
+commit = "df1dd669"
+level = 2
+comment = """
+Changed: When a train's run passes a test only on a retry, tf files an issue titled `Flaky test: <spec name>` with the failure and links to the run and job. A later flake of the same test while that issue is open gets a comment on it instead of a new issue. The issue gets no label, so with auto-pickup on an agent starts on it like any other.
+Why: Kevin asked for a bug per test that fails and then passes (#3541), now that trains retry failed specs (#3532).
+Risk: Vitest prints nothing for a test that passed on a retry, so this repo's test reporter now writes a `FLAKY` block into the log, and tf reads only that. A repository without that reporter gets no bugs. This also reverses the older rule that tf never files flakes itself (#520, #485), on Kevin's request in #3541. The title, the missing label and reading every passed train's log, one extra log read per train, were picked without Kevin.
+Check: That the first flaky train run files one issue, and that a repeat flake of the same test comments on it rather than filing a second.
+"""
+source = "issue #3541"
+created = 2026-12-12T00:42:07Z

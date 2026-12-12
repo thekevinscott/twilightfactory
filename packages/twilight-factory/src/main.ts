@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { Argument, Command } from 'commander';
 import type { CreateAgentSessionRuntimeFactory } from '@earendil-works/pi-coding-agent';
 import { stageClaudeExecutable } from './claude-executable.js';
+import { registerStopProcesses } from './stop-processes-command.js';
 import { registerThroughput } from './throughput-command.js';
 import { registerStateCommands } from './state-commands.js';
 
@@ -43,6 +44,7 @@ program
   });
 
 registerThroughput(program);
+registerStopProcesses(program);
 
 program
   .command('review-server')
@@ -127,7 +129,7 @@ program
   .allowUnknownOption()
   .action(async (args: string[]) => {
     const [{ askLoop }, { githubRepo }, { testReport, testWithoutLoop }, { execFileSync }] = await Promise.all([
-      import('./active-session.js'),
+      import('./loop-socket.js'),
       import('./github-repo.js'),
       import('./test-run.js'),
       import('node:child_process'),
@@ -178,7 +180,7 @@ program
   .description("print the Claude Code session tf's loop lets write in this repository, changing nothing")
   .requiredOption('--json', 'as JSON')
   .action(async () => {
-    const [{ askLoop }, { githubRepo }] = await Promise.all([import('./active-session.js'), import('./github-repo.js')]);
+    const [{ askLoop }, { githubRepo }] = await Promise.all([import('./loop-socket.js'), import('./github-repo.js')]);
     const { body } = await askLoop(await githubRepo(process.cwd()), 'GET', '/active');
     process.stdout.write(`${JSON.stringify(body)}\n`);
   });
@@ -188,7 +190,7 @@ program
   .description("ask tf's loop whether this Claude Code session may make a write, like starting an agent")
   .requiredOption('--session <pid>', 'the Claude Code process asking')
   .action(async (action: string, { session }: { session: string }) => {
-    const [{ askLoop }, { githubRepo }] = await Promise.all([import('./active-session.js'), import('./github-repo.js')]);
+    const [{ askLoop }, { githubRepo }] = await Promise.all([import('./loop-socket.js'), import('./github-repo.js')]);
     const repo = await githubRepo(process.cwd());
     const answer = await askLoop(repo, 'POST', `/write/${action}?session=${encodeURIComponent(session)}`).catch(() => undefined);
     // Exit 2: no loop answers, as before a session has started one. The mod writes then, as it did before the loop judged.
