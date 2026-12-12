@@ -1,0 +1,14 @@
+target = "file"
+commit = "f8e512e7"
+file = ".github/workflows/train-tests.yml"
+line = 44
+column = 1
+level = 2
+comment = """
+Changed: A train's test run now reruns a failed spec up to 3 times before it counts as failed. Only that spec reruns, not the suite. Main's own run and the daily flaky run keep no retries, so flakes still show up there.
+Why: A flake failed trains and sent a pull request down the split path as a false culprit (#3532).
+Risk: It is your stopgap exception to "flakes are removed at the root, never retried". Time was not measured here: a passing train costs nothing extra, but each retried spec can add up to its 20 second timeout per try.
+Check: That train run times in #3511's numbers don't rise, and that splits drop.
+"""
+source = "issue #3532"
+created = 2026-12-12T00:00:42Z

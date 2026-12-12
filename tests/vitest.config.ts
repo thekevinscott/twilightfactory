@@ -24,6 +24,8 @@ export default defineConfig({
     maxWorkers: '50%',
     // Longer than waitForStatus's 15s.
     testTimeout: 20_000,
+    // Set only on a train's run, as a stopgap for flakes (#3532).
+    retry: Number(process.env.RETRY || 0),
     // One file at a time, so no launch competes with another for the CPU.
     ...(budget ? { fileParallelism: false } : {}),
   },
