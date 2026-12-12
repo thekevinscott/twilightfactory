@@ -33,7 +33,8 @@ test('d on a row where tf asked Kevin sends the session a prompt to explain the 
   term.write('\x18');
   term.write('\t');
   // Down until the ring reaches #90, wherever the pane sorts it. One Down at a time: on a loaded runner a second Down
-  // sent before the first moved the ring went past #90, off the list's last row and onto the prompt (#3305).
+  // sent before the first moved the ring went past #90, off the list's last row and onto the prompt (#3305). Waiting on
+  // each move takes longer than expect.poll's one-second default, so the walk gets the same 15 seconds as the rows (#3630).
   const ringedRows = () => Array.from({ length: 40 }, (_, row) => ringedText(term, row)).join('\n');
   let pressedAt: string | undefined;
   const reaches90 = () => {
@@ -47,7 +48,7 @@ test('d on a row where tf asked Kevin sends the session a prompt to explain the 
     }
     return false;
   };
-  await expect.poll(reaches90, { interval: 300 }).toBe(true);
+  await expect.poll(reaches90, { interval: 300, timeout: 15_000 }).toBe(true);
   await expectTerminal(term.getByText(BAR)).toBeVisible();
   term.write('d');
   const discussed = () =>
