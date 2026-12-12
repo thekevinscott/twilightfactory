@@ -1,0 +1,11 @@
+target = "pr"
+commit = "927f51e2b"
+level = 3
+comment = """
+Changed: The blocked-nesting pane spec now prints what the page and its review server saw when the page never asks for its pane, instead of only a 15 second timeout. The tabs chat spec's flake is fixed.
+Why: Main's run 48939068063 failed on both (#3698). The nesting failure looks like the same page-never-draws flake as #3689, which passes locally and has no logs here.
+Risk: The nesting flake is not fixed, so main can fail on it again until a failure's details name the cause.
+Check: The next failure of either page-draw spec, for the cause it names.
+"""
+source = "issue #3698"
+created = 2026-12-12T06:26:09Z

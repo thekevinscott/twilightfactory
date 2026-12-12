@@ -3,11 +3,9 @@
  * dropdown instead of opening inline above the mod tab's content (#2621). Opening it used to push the layout toggles
  * and the board down by the list's height. A click outside it or Escape closes it.
  */
-import { type ChildProcess, spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
-import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { freeReviewPort, serveReview } from '../../../review-server.ts';
 
 const WAIT_MS = 15_000;
 
@@ -18,28 +16,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await browser?.close();
 });
-
-const serve = (cwd: string, seen: string[]) => {
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  const note = (line: string) => {
-    seen.push(line);
-  };
-  child.stderr?.on('data', chunk => note(`server stderr: ${String(chunk).trim()}`));
-  child.on('exit', (code, signal) => note(`server exited: ${code ?? signal}`));
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
-  });
-};
 
 const SNAPSHOT = {
   builtAt: new Date().toISOString(),
@@ -55,6 +31,13 @@ const AGENTS = ['qa', 'refactor', 'review', 'tests-coverage', 'tests-flaky', 'te
   next: '2027-01-01T03:00:00.000Z',
   active: true,
 }));
+
+let url: string;
+beforeAll(async () => {
+  const cwd = gitRepo();
+  freeReviewPort(cwd);
+  url = await serveReview(cwd);
+});
 
 // What the page and its server saw, for a first draw that never comes: it fails only on loaded CI runs (#3689).
 const watch = (page: Page, seen: string[]) => {
@@ -96,10 +79,7 @@ const firstDraw = async (page: Page, seen: string[]) => {
 
 // The loop is stubbed at the browser, so the page reads exactly this snapshot, these agents and no trains.
 const openBoard = async () => {
-  const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const seen: string[] = [];
-  const url = await serve(cwd, seen);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
   onTestFinished(() => page.close());
   watch(page, seen);

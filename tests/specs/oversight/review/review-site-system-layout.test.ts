@@ -3,11 +3,9 @@
  * so it fits a screen, and panning only hid parts of it. Queued sits on the left and main on the right edge; when the
  * lanes outgrow the height, only they scroll.
  */
-import { type ChildProcess, spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
-import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { freeReviewPort, serveReview } from '../../../review-server.ts';
 
 const WAIT_MS = 15_000;
 // The stub stream ends each answer and the page asks again within its retry, so a change shows quickly (#2536).
@@ -15,29 +13,16 @@ const STREAM_RETRY_MS = 300;
 const REPO = 'https://github.com/thekevinscott/twilightfactory';
 
 let browser: Browser;
+let site: string;
 beforeAll(async () => {
   browser = await chromium.launch();
-});
+  const cwd = gitRepo();
+  freeReviewPort(cwd);
+  site = await serveReview(cwd);
+}, 60_000);
 afterAll(async () => {
   await browser?.close();
 });
-
-const serve = (cwd: string) => {
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
-  });
-};
 
 const lane = (index: number, state: string) => ({
   branch: index === 0 ? 'train' : `train-fix-${30 + index}`,
@@ -60,9 +45,6 @@ const system = (state: string, count = 12) => ({
 // The loop is stubbed at the browser. Each answer comes from `answer`, so a test can change what the stream sends next.
 // Reduced motion keeps a redraw from sliding lanes while the test measures them.
 const openSystem = async (answer: () => object, width = 1280) => {
-  const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width, height: 700 }, reducedMotion: 'reduce' });
   onTestFinished(() => page.close());
   await page.route('**/api/system*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answer()) }));
@@ -74,7 +56,7 @@ const openSystem = async (answer: () => object, width = 1280) => {
       body: `retry: ${STREAM_RETRY_MS}\ndata: ${JSON.stringify({ machines: [], system: answer() })}\n\n`,
     }),
   );
-  await page.goto(new URL('/trains/', url).href);
+  await page.goto(new URL('/trains/', site).href);
   await page.locator('section.lane[data-branch="train"]').waitFor({ timeout: WAIT_MS });
   // A late font shifts the columns by a few pixels, which would read as the drag moving them.
   await page.evaluate(() => document.fonts.ready);
