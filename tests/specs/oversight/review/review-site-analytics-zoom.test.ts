@@ -58,7 +58,7 @@ describe('Zoomable throughput charts on the system tab', () => {
    * Two pull requests merged a minute apart in the last local hour. Zoomed in to minutes, the merges chart has a bar of
    * one at each of their minutes and the lines chart their own lines. Zoomed out to hours, both fall in one bar that
    * starts at that local hour, holding their sum. Each chart, the queue's included (#3245), is drawn on its canvas, and
-   * no hand-drawn SVG chart is left.
+   * no hand-drawn SVG chart is left; the machines' flowcharts beside them are drawn by mermaid as SVG (#3764).
    */
   test('Zoomed in a bar per minute holds each merge; zoomed out to hours one bar sums them', async () => {
     const cwd = gitRepo();
@@ -99,6 +99,6 @@ describe('Zoomable throughput charts on the system tab', () => {
     await expect.poll(() => label('merges'), { timeout: WAIT_MS }).toBe(`merges per hour: ${local(hour.getTime() - 60 * MINUTE)} 2`);
     expect(await label('lines')).toBe(`lines per hour: ${local(hour.getTime() - 60 * MINUTE)} 14`);
     await expect.poll(drawn, { timeout: WAIT_MS }).toEqual([true, true, true, true, true]);
-    expect(await page.locator('#system svg').count()).toBe(0);
+    expect(await page.locator('#system svg').evaluateAll(svgs => svgs.filter(svg => !svg.closest('figure.machine')).length)).toBe(0);
   }, 90_000);
 });
