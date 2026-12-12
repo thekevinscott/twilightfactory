@@ -3,11 +3,9 @@
  * sat on "loading…" until the loop answered which pull requests ride a train, while the table shows at once. The loop
  * is stubbed in the browser, with its train read held until the test is done, so the number is the page's own.
  */
-import { type ChildProcess, spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
-import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { freeReviewPort, serveReview } from '../review-server.ts';
 
 // Every pane shows its first content within half a second (#2315).
 const BUDGET_MS = 500;
@@ -24,21 +22,8 @@ afterAll(async () => {
 
 const serve = () => {
   const cwd = gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${45_000 + Math.floor(Math.random() * 5000)}\n`);
-  const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
-  return new Promise<string>((resolve, reject) => {
-    let out = '';
-    child.stdout?.on('data', chunk => {
-      out += String(chunk);
-      if (out.includes('\n')) {
-        resolve(out.split('\n')[0] ?? '');
-      }
-    });
-    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
-  });
+  freeReviewPort(cwd);
+  return serveReview(cwd);
 };
 
 const SNAPSHOT = {
