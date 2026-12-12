@@ -5,10 +5,10 @@ line = 1
 column = 1
 level = 2
 comment = """
-Changed: Two specs got slower in exchange for waiting on events: one-dispatch-per-go now waits for the whole dispatch tick (about 33 s, was 6 s), and rate-limit pacing now waits for the 7th call (about 10 s, was 3 s).
+Changed: Two specs got slower in exchange for waiting on events: one-dispatch-per-go now waits for the whole dispatch tick (about 33 s, was 6 s), rate-limit pacing now waits for the 7th call (about 10 s, was 3 s), and main-tick-reads waits for one finished tick on go-plain (about 33 s, was under 1 s).
 Why: Their fixed windows were replaced with the event they stood for (#3658).
-Risk: This works against the mean-test-time goal (#3654). The dispatch tick lasts long because it waits up to 30 s for a run that this fixture never lists.
-Check: Whether a fixture that lists the dispatched run, or a shorter wait setting, should bring one-dispatch-per-go back down.
+Risk: This works against the mean-test-time goal (#3654). Both dispatch ticks last long because tf waits up to 30 s for a run their fixture never lists; the old short windows ended inside that tick and so checked less than they claimed.
+Check: Whether a fixture that lists the dispatched run, or a shorter wait setting, should bring one-dispatch-per-go and main-tick-reads back down.
 """
 source = "issue #3658"
 created = 2026-12-12T03:54:08Z
