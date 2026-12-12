@@ -1,0 +1,14 @@
+target = "file"
+commit = "0c22989ae"
+file = "tests/budget/memory.test.ts"
+line = 18
+column = 1
+level = 2
+comment = """
+Changed: The memory budget starts sampling once tf's loop says it has settled, instead of after 30 seconds of warm-up.
+Why: Kevin asked to remove every fixed wait (#3658, #3722).
+Risk: The 30 seconds was set to outlast heap growth that #2373 fixed. If the heap still grows after the loop first settles, the median moves and the budget can flake.
+Check: That CI's logged memory numbers stay close to the 165 MB they showed before.
+"""
+source = "issue #3722"
+created = 2026-12-12T09:42:58Z
