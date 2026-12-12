@@ -24,11 +24,23 @@ export const listeners = (port: number) => {
     : undefined;
 };
 
-const LISTENERS =
-  '[ -r /proc/net/tcp ] || exit 0; for _ in $(seq 150); do n=$(grep -c " 0100007F:$1 00000000:0000 0A " /proc/net/tcp); [ "$n" $2 ] && exit 0; sleep 0.1; done; exit 1';
+// startLoop is synchronous, so its waits run in a child that polls the state and exits once it holds, or are cut at 15s.
+const waitSync = (script: string, ...args: string[]) => spawnSync(process.execPath, ['-e', script, ...args], { timeout: 15_000 });
 
-// Waits until the port's listeners pass `test`, such as `-ge 2`: loops share it while one hands it to the next.
-export const waitForListeners = (port: number, test: string) => spawnSync('sh', ['-c', LISTENERS, 'sh', hex(port), test]);
+const LISTENERS = `
+const { existsSync, readFileSync } = require('node:fs');
+const [line, least, most] = process.argv.slice(1);
+const fits = () => {
+  if (!existsSync('/proc/net/tcp')) return true;
+  const n = readFileSync('/proc/net/tcp', 'utf8').split('\\n').filter(entry => entry.includes(line)).length;
+  return n >= Number(least) && n <= Number(most);
+};
+if (!fits()) setInterval(() => fits() && process.exit(0), 50);
+`;
+
+// Waits until the port's listeners number from `least` to `most`: loops share it while one hands it to the next.
+const waitForListeners = (port: number, least: number, most = Number.MAX_SAFE_INTEGER) =>
+  waitSync(LISTENERS, ` 0100007F:${hex(port)} 00000000:0000 0A `, String(least), String(most));
 
 // Hard-links the socket and renames it over each target, so a read there finds the old loop or the new one, never no file.
 export const swapIn = (socket: string, targets: (string | undefined)[]) => {
@@ -41,15 +53,20 @@ export const swapIn = (socket: string, targets: (string | undefined)[]) => {
   }
 };
 
-// Synchronous, so a sync caller can wait too. The socket needs only git, not the proxy this blocks.
-const SOCKET = 'for _ in $(seq 150); do ls "$1"/*.sock >/dev/null 2>&1 && exit 0; sleep 0.1; done; exit 1';
+// The socket needs only git, not the proxy this blocks.
+const SOCKET = `
+const { existsSync, readdirSync } = require('node:fs');
+const [folder] = process.argv.slice(1);
+const listens = () => existsSync(folder) && readdirSync(folder).some(name => name.endsWith('.sock'));
+if (!listens()) setInterval(() => listens() && process.exit(0), 50);
+`;
 
 // Waits for a new loop's socket in `listening`, then swaps it in over the commands' one in `sockets` and over
 // `previous`, the old loop's, once both share `port`. A spec may have killed the old loop, so `live` says whether it still
 // listened before the new one started; a dead one is never waited on. Returns the socket and the port, or no socket
 // when none listened.
 export const handOver = (listening: string, sockets: string, previous: string | undefined, port: number | undefined, live = previous !== undefined) => {
-  spawnSync('sh', ['-c', SOCKET, 'sh', listening]);
+  waitSync(SOCKET, listening);
   const [file] = existsSync(listening) ? readdirSync(listening).filter(name => name.endsWith('.sock')) : [];
   if (file === undefined) {
     return { socket: undefined, port };
@@ -57,10 +74,10 @@ export const handOver = (listening: string, sockets: string, previous: string | 
   const socket = path.join(listening, file);
   const shared = port ?? portFor(socket);
   const handing = previous !== undefined && live;
-  waitForListeners(shared, `-ge ${handing ? 2 : 1}`);
+  waitForListeners(shared, handing ? 2 : 1);
   swapIn(socket, [path.join(sockets, file), previous]);
   if (handing) {
-    waitForListeners(shared, '-le 1');
+    waitForListeners(shared, 0, 1);
   }
   return { socket, port: shared };
 };

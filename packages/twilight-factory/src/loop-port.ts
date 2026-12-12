@@ -1,5 +1,8 @@
 import { createHash } from 'node:crypto';
-import { createServer, type RequestListener, type Server } from 'node:http';
+import type { RequestListener, Server } from 'node:http';
+
+// Not an ESM import, which loads undici and slows the loop's start (#3659).
+const { createServer } = process.getBuiltinModule('node:http');
 
 export const LOOP_HOST = '127.0.0.1';
 const FIRST_LOOP_PORT = 20_000;

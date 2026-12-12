@@ -11,7 +11,6 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
 
@@ -69,20 +68,17 @@ const stubs = (answer: 'yes' | 'no') => {
   return { bin: dir, plugin, claudeLog };
 };
 
-// Issue #5 of the loop's fixture is "An epic", with no body.
-const copied = async (cwd: string, plugin: string, tries = 40): Promise<void> => {
-  const numbers: number[] = await promisify(execFile)(DIRSQL, [`SELECT content ->> 'number' AS number FROM './.twilightfactory/issues/*.json'`, '-c', plugin], {
+const copiedNumbers = (cwd: string, plugin: string): Promise<number[]> =>
+  promisify(execFile)(DIRSQL, [`SELECT content ->> 'number' AS number FROM './.twilightfactory/issues/*.json'`, '-c', plugin], {
     cwd,
     encoding: 'utf8',
   })
     .then(({ stdout }) => JSON.parse(stdout).map(({ number }: { number: number }) => number))
     .catch(() => []);
-  if (tries === 0 || numbers.includes(5)) {
-    return;
-  }
-  await sleep(500);
-  return copied(cwd, plugin, tries - 1);
-};
+
+// Issue #5 of the loop's fixture is "An epic", with no body.
+// biome-ignore lint/suspicious/noMisplacedAssertion: called only from inside tests.
+const copied = (cwd: string, plugin: string) => expect.poll(() => copiedNumbers(cwd, plugin), { timeout: 30_000, interval: 200 }).toContain(5);
 
 // A repo whose loop has copied pane-issues/list's issues, and `tf issue create` there against a GitHub that files #120.
 const setup = async (answer: 'yes' | 'no') => {

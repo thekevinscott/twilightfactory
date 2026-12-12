@@ -1,4 +1,4 @@
-import { atom, read, update } from 'claude-code';
+import { atom, update } from 'claude-code';
 import type { EngineInterface } from 'claude-code';
 
 import { PANE, resize, ringOnceDrawn, session } from './pane';
@@ -11,10 +11,6 @@ const closedShown = atom({ plugin: 'tf', key: 'closedShown' } as const, [] as nu
 // The epic on the row `ringed`, if it is a top-level row with sub-issues: sub-issues are never expanded in turn.
 export const epicAt = (issues: Issue[], ringed: string | undefined) =>
   issues.find(issue => `#${issue.number}` === ringed && (issue.subIssues?.length ?? 0) > 0)?.number;
-
-export async function isExpanded($: EngineInterface, epic: number) {
-  return (await read($, expanded)).includes(epic);
-}
 
 // e on an epic's row, or a click on the bar's e, opens or closes its sub-issues (#1030).
 export async function toggleEpic($: EngineInterface, epic: number) {

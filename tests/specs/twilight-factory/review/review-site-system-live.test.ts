@@ -6,16 +6,14 @@ import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 import { RECORDS_OPERATION, recordsFromDetails } from '../../../pull-request-records.ts';
 
 const WAIT_MS = 20_000;
-// Longer than the old 3 s poll, twice over, so a page that still polls asks again inside it.
+// Longer than the old 3 s poll, twice over, so a page that still polls asks again inside it. Run on the page's own
+// clock, so it fires every timer the page set in that span without the spec waiting it out.
 const QUIET_MS = 7000;
-// Longer than a browser's 3 s retry, so the page tries the stream at least once while the loop is down.
-const DOWN_MS = 5000;
 const REPO = 'thekevinscott/twilightfactory';
 
 let browser: Browser;
@@ -146,12 +144,13 @@ describe('The live system tab', () => {
     const page = await browser.newPage();
     onTestFinished(() => page.close());
     const asked = reads(page);
+    await page.clock.install();
     await page.goto(new URL('/trains/', url).href);
     await page.locator('section.apart li.cell[data-pull="13"]').waitFor({ timeout: WAIT_MS });
 
     proxyEnv(fixture([13, 14]), log);
     await page.locator('section.apart li.cell[data-pull="14"]').waitFor({ timeout: WAIT_MS });
-    await sleep(QUIET_MS);
+    await page.clock.runFor(QUIET_MS);
 
     expect(await queued(page)).toEqual(['#13', '#14']);
     expect(asked.length).toBeLessThanOrEqual(1);
@@ -171,8 +170,12 @@ describe('The live system tab', () => {
     await page.goto(new URL('/trains/', url).href);
     await page.locator('section.apart li.cell[data-pull="13"]').waitFor({ timeout: WAIT_MS });
 
+    // The page tries the stream at least once while the loop is down, and the review server answers 503.
+    const down = page.waitForResponse(answer => new URL(answer.url()).pathname === '/api/machines' && answer.status() === 503, {
+      timeout: WAIT_MS,
+    });
     stopLoops(realpathSync(cwd));
-    await sleep(DOWN_MS);
+    await down;
     proxyEnv(fixture([13, 14]), log);
 
     await page.locator('section.apart li.cell[data-pull="14"]').waitFor({ timeout: WAIT_MS });
