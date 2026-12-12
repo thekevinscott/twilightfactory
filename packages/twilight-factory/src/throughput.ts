@@ -2,10 +2,13 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { isTrainBranch } from 'twilight-gh';
 import { agentStarts } from './agent-starts.js';
-import { localDay } from './local-day.js';
+import { type BugDay, type BugIssue, bugDays } from './bug-days.js';
+import { inBatches } from './in-batches.js';
 import { byDay, withLeads } from './throughput-days.js';
+import { waited } from './throughput-wait.js';
 import { type Spent, tokens } from './tokens.js';
 
+export type { BugDay, BugIssue } from './bug-days.js';
 export { daysAgo, localDay, weekAgo } from './local-day.js';
 
 export interface Merge {
@@ -15,6 +18,7 @@ export interface Merge {
   issue: number | null;
   lines: number;
   leadMinutes: number | null;
+  waitMinutes: number | null;
 }
 
 export interface Day {
@@ -24,6 +28,7 @@ export interface Day {
   lines: number;
   medianGapMinutes: number | null;
   medianLeadMinutes: number | null;
+  medianWaitMinutes: number | null;
   trains: number;
   failed: number;
   splits: number;
@@ -50,24 +55,11 @@ export interface Failure {
   splits: Split[];
 }
 
-// An issue labeled `bug`, or tf's own `red` one for a failing main, from tf's local copy of the issues (#3211).
-export interface BugIssue {
-  number: number;
-  kind: 'bug' | 'red';
-  createdAt: string | null;
-}
-
-export interface BugDay {
-  day: string;
-  bugsFiled: number;
-  bugsFixed: number;
-  redFiled: number;
-  redFixed: number;
-}
-
 const git = async (cwd: string, args: string[]) => (await promisify(execFile)('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })).stdout;
 
-const parse = (chunk: string): Merge & { train: [string, string] | undefined; branch: string; parents: string[] } => {
+const parse = (
+  chunk: string,
+): Omit<Merge, 'waitMinutes'> & { head: string | undefined; train: [string, string] | undefined; branch: string; parents: string[] } => {
   const [header = '', ...rest] = chunk.trim().split('\n');
   const [sha = '', at = '', subject = '', parents = ''] = header.split('\t');
   const stat = rest.join(' ');
@@ -80,10 +72,24 @@ const parse = (chunk: string): Merge & { train: [string, string] | undefined; br
     issue: Number(subject.match(/ from (?:\S+\/)?issue-(?<number>\d+)$/)?.groups?.number) || null,
     lines: count('insertion') + count('deletion'),
     leadMinutes: null,
+    head: parents.split(' ')[1],
     branch,
     train: isTrainBranch(branch) ? (parents.split(' ') as [string, string]) : undefined,
     parents: parents.split(' '),
   };
+};
+
+// Issue branches by the commit at their tip, read once: a spawn per rider made a read of 200 trains take seconds (#3327).
+const issueBranches = async (cwd: string) => {
+  // biome-ignore lint/security/noSecrets: a for-each-ref format, not a secret.
+  const format = '--format=%(objectname) %(refname:lstrip=-1)';
+  const lines = (await git(cwd, ['for-each-ref', format, 'refs/heads/issue-*', 'refs/remotes/*/issue-*'])).split('\n').filter(Boolean);
+  const tips = new Map<string, string[]>();
+  for (const line of lines) {
+    const [sha = '', name = ''] = line.split(' ');
+    tips.set(sha, [...(tips.get(sha) ?? []), name]);
+  }
+  return tips;
 };
 
 const SPLIT = /^split-(?<train>\d+)(?<nth>-\d+)?-(?<letters>[a-z]+)$/;
@@ -116,12 +122,11 @@ const failuresOf = (trains: Train[]) => {
 };
 
 // Older fix trains merged a rider as `Fix train: pull request #N`, with no branch, so its issue comes from the branch it merged (#3208).
-const riderIssue = async (cwd: string, [base, tip]: string[]) => {
+const riderIssue = async (cwd: string, tips: Map<string, string[]>, [base, tip]: string[]) => {
   if (!(base && tip)) {
     return null;
   }
-  const refs = await git(cwd, ['for-each-ref', `--points-at=${tip}`, '--format=%(refname:lstrip=-1)', 'refs/heads/issue-*', 'refs/remotes/*/issue-*']);
-  const subjects = refs.trim() ? refs : await git(cwd, ['log', '--format=%s', `${base}..${tip}`]);
+  const subjects = tips.get(tip)?.join('\n') ?? (await git(cwd, ['log', '--format=%s', `${base}..${tip}`]));
   return Number(subjects.match(/(?:^|into )issue-(?<number>\d+)$/m)?.groups?.number) || null;
 };
 
@@ -129,6 +134,11 @@ const riderIssue = async (cwd: string, [base, tip]: string[]) => {
 // each issue opened, from the loop's issue copy.
 export const throughput = async (cwd: string, since: string, opened: Record<string, string> = {}, bugIssues: BugIssue[] = [], tokensSince = since) => {
   const from = new Date(`${since}T00:00:00`).toISOString();
+  const spending = tokens(cwd, tokensSince);
+  // Read beside git; awaited below, so a failing git read must not leave this rejection unhandled.
+  spending.catch(() => undefined);
+  const starts = agentStarts(cwd, from);
+  starts.catch(() => undefined);
   const range = ['--first-parent', '--merges', 'origin/main'];
   // biome-ignore lint/security/noSecrets: a git log format, not a secret.
   const format = '--format=%x1e%H%x09%cI%x09%s%x09%P';
@@ -138,21 +148,47 @@ export const throughput = async (cwd: string, since: string, opened: Record<stri
       .filter(chunk => chunk.trim())
       .map(parse);
   // A train lands its pull requests as merges on its own first-parent line; each counts, at the time the train landed (#1937).
-  const landed = await read([`--since=${from}`, ...range]);
-  const merges: Merge[] = [];
-  const trains: Train[] = [];
-  for (const { train, branch, parents: _, ...merge } of landed) {
-    const riders = train ? await read(['--first-parent', '--merges', `${train[0]}..${train[1]}`]) : [];
+  // Trains' first-parent lines come from a few logs, one per run of trains in landing order, so a rider needs no spawn of
+  // its own (#3327). A run's oldest base is older than all its riders, so it stops each log's walk down main.
+  const [landed, tips] = await Promise.all([read([`--since=${from}`, ...range]), issueBranches(cwd)]);
+  const ranges = landed.flatMap(({ train }) => (train ? [train] : []));
+  const size = Math.max(1, Math.ceil(ranges.length / 8));
+  const runs: [string, string][][] = [];
+  for (let at = 0; at < ranges.length; at += size) {
+    runs.push(ranges.slice(at, at + size));
+  }
+  const every = (await Promise.all(runs.map(run => read(['--first-parent', '--merges', `^${run[0]?.[0]}`, ...run.map(([, tip]) => tip)])))).flat();
+  const bySha = new Map(every.map(merge => [merge.sha, merge]));
+  const mainLine = new Set(landed.flatMap(({ sha, parents }) => [sha, parents[0] ?? '']));
+  // The train's first-parent line down to main, or null when it leaves what the logs read, such as at a commit that is
+  // no merge; that train is read on its own, as before.
+  const ridersOf = ([base, tip]: [string, string]) => {
+    const riders: ReturnType<typeof parse>[] = [];
+    for (let at = tip; at !== base && !mainLine.has(at); ) {
+      const rider = bySha.get(at);
+      if (!rider) {
+        return null;
+      }
+      riders.push(rider);
+      at = rider.parents[0] ?? '';
+    }
+    return riders.reverse();
+  };
+  const perTrain = await inBatches(landed, async ({ train, branch, parents: _, ...merge }) => {
+    const riders = train ? (ridersOf(train) ?? (await read(['--first-parent', '--merges', `${train[0]}..${train[1]}`]))) : [];
     const landedRiders = await Promise.all(
       riders.map(async ({ train: _train, branch: _branch, parents, ...rider }) =>
-        Object.assign(rider, { at: merge.at, issue: rider.issue ?? (await riderIssue(cwd, parents)) }),
+        Object.assign(rider, { at: merge.at, issue: rider.issue ?? (await riderIssue(cwd, tips, parents)) }),
       ),
     );
-    merges.push(...(landedRiders.length > 0 ? landedRiders : [merge]));
-    if (train) {
-      trains.push({ at: merge.at, branch, pullRequest: merge.pullRequest, pullRequests: riders.length });
-    }
-  }
+    const landedTrain: Train[] = train ? [{ at: merge.at, branch, pullRequest: merge.pullRequest, pullRequests: riders.length }] : [];
+    return { merges: landedRiders.length > 0 ? landedRiders : [merge], trains: landedTrain };
+  });
+  const merges: Merge[] = await waited(
+    cwd,
+    perTrain.flatMap(each => each.merges),
+  );
+  const trains: Train[] = perTrain.flatMap(each => each.trains);
   withLeads(merges, opened);
   const failures = failuresOf(trains);
   // git's --until is inclusive, so a merge at exactly midnight would also count as the one before the range.
@@ -162,32 +198,10 @@ export const throughput = async (cwd: string, since: string, opened: Record<stri
     merges,
     trains,
     failures,
-    agents: await agentStarts(cwd, from),
+    agents: await starts,
     bugs: bugDays(bugIssues, from, merges),
-    tokens: await tokens(cwd, tokensSince),
+    tokens: await spending,
   };
-};
-
-// Bugs and red issues count apart: filed on the day each was opened, fixed on the day a merge from its issue branch landed.
-const bugDays = (issues: BugIssue[], from: string, merges: Merge[]) => {
-  const kinds = new Map(issues.map(({ number, kind }) => [number, kind]));
-  const filed = issues.flatMap(({ kind, createdAt }) => {
-    const at = createdAt ? new Date(createdAt).toISOString() : '';
-    return at >= from ? [[localDay(at), kind === 'red' ? 'redFiled' : 'bugsFiled'] as const] : [];
-  });
-  const fixed = new Map(
-    merges.flatMap(({ issue, at }) => {
-      const kind = kinds.get(issue ?? 0);
-      return kind ? [[`${localDay(at)} ${issue}`, [localDay(at), kind === 'red' ? 'redFixed' : 'bugsFixed'] as const] as const] : [];
-    }),
-  );
-  const days = new Map<string, BugDay>();
-  for (const [day, field] of [...filed, ...fixed.values()]) {
-    const entry = days.get(day) ?? { day, bugsFiled: 0, bugsFixed: 0, redFiled: 0, redFixed: 0 };
-    entry[field] += 1;
-    days.set(day, entry);
-  }
-  return [...days.values()].toSorted((a, b) => a.day.localeCompare(b.day));
 };
 
 const gap = (minutes: number | null) => {
@@ -227,7 +241,7 @@ export const tokensTable = ({ days, agents }: { days: (Spent & { day: string })[
 export const throughputTable = (days: Day[]) => {
   const most = Math.max(1, ...days.map(day => day.merges));
   const rows = [
-    ['day', 'merges', 'issues', 'lines', 'gap', 'trains', 'failed', 'splits', 'pass', 'lead', ''],
+    ['day', 'merges', 'issues', 'lines', 'gap', 'trains', 'failed', 'splits', 'pass', 'lead', 'wait', ''],
     ...days.map(day => [
       day.day,
       String(day.merges),
@@ -239,6 +253,7 @@ export const throughputTable = (days: Day[]) => {
       String(day.splits),
       day.passRate === null ? '-' : `${Math.round(day.passRate * 100)}%`,
       gap(day.medianLeadMinutes),
+      gap(day.medianWaitMinutes),
       '#'.repeat(Math.ceil((40 * day.merges) / most)),
     ]),
   ];

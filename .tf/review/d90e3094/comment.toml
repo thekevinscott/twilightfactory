@@ -1,0 +1,11 @@
+target = "pr"
+commit = "fac17306"
+level = 2
+comment = """
+Changed: Each train tick now takes a train's test run from tf's local copy of the runs instead of asking GitHub, so tf sees a train's run start or end only once that copy has it.
+Why: #3387, following #3273: every GitHub read comes from the local copy.
+Risk: The issue asks to drop the read from the allowlist in tests/request-paths.ts, but the entry is a whole route that other reads still use: the pull-request tick's and the agent prompt's culprit checks, held culprits, scheduled agents and main's runs. So the entry stays. A lag in the copy also delays a train's split or landing by that much.
+Check: That a follow-up issue moves the culprit checks to the copy, so the route can leave the allowlist once the other callers have moved.
+"""
+source = "issue #3387"
+created = 2026-12-11T17:33:38Z

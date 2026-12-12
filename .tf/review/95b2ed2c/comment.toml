@@ -1,0 +1,14 @@
+target = "file"
+commit = "a518e72a"
+file = "tests/specs/oversight/tf-mod-status-menu.test.ts"
+line = 243
+column = 1
+level = 2
+comment = """
+Changed: The loaded-runner check that Escape and Left reach the status menu now runs with the timing budgets, on a runner of its own after the suite, instead of beside the other specs.
+Why: It failed trains with no cause in the batch, and passed alone on the same commit (#3603). Beside the suite's other workers the pinned core carried more than the spec's own three busy loops, so the key went on before the mod's hook could run.
+Risk: Its assertions and load are unchanged, but it no longer checks the mod under the suite's full load. The other two loaded specs in that file stay where they were and may flake the same way.
+Check: That the budget step stays green with it, and whether the other loaded status menu specs should follow.
+"""
+source = "issue #3603"
+created = 2026-12-12T00:03:22Z

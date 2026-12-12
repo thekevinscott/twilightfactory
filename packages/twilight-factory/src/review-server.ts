@@ -243,6 +243,9 @@ export const reviewServer = async (checkout: string) => {
       // One plugin list for every checkout: Vite keys its shared cache of prebuilt libraries on the plugins' names, and a
       // server whose key differs deletes that cache under the pages of servers already running (#3278).
       plugins: [filesPage, noRepo(repo)],
+      // A cold cache found by discovery held the page's first load about 600ms after the URL printed; the page's
+      // libraries named up front are built before it prints. A new library the page imports goes in this list.
+      optimizeDeps: { noDiscovery: true, include: ['idiomorph', 'marked', 'mermaid', 'chart.js/auto'] },
       server: {
         proxy: repo === undefined ? {} : { '/api': toLoop(repo) },
         // "localhost" can bind ::1 alone, while clients that resolve localhost to 127.0.0.1 get refused (#1216).
