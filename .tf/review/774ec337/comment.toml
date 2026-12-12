@@ -1,0 +1,11 @@
+target = "pr"
+commit = "a0087121"
+level = 3
+comment = """
+Changed: The test image now has libfaketime, and a spec can start tf on a clock that runs faster than real time, so tf's ticks and polls fire sooner without a new tf flag.
+Why: Specs wait real seconds on tf's timers (#3656). A probe showed Node's timers honour the sped-up clock: libfaketime also shortens the waits Node's event loop makes.
+Risk: Speeding the clock speeds every timeout in tf too, such as its eight-second GitHub stall, so a fast rate on a loaded runner can make a healthy request look stalled. The preload path assumes x86_64 runners, and the spec's clock runs ahead of the spec's own and of file times.
+Check: That later specs pick a modest rate, about ten, rather than the highest that passes locally.
+"""
+source = "issue #3656"
+created = 2026-12-12T03:43:32Z
