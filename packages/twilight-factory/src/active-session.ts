@@ -215,6 +215,18 @@ const addIssues = (readsAt: Map<string, (url: URL) => Promise<object>>, reads?: 
   }
 };
 
+// `tf throughput` asks the loop for main's spells of failing (#3218) and its flakes (#3335).
+const addThroughput = (readsAt: Map<string, (url: URL) => Promise<object>>, reads?: LoopReads) => {
+  const failing = reads?.failing;
+  if (failing) {
+    readsAt.set('/failing', async url => ({ failing: await failing(url.searchParams.get('since') ?? '') }));
+  }
+  const flakes = reads?.flakes;
+  if (flakes) {
+    readsAt.set('/flakes', url => flakes(url.searchParams.get('since') ?? ''));
+  }
+};
+
 export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = BUILD_MS } = {}) => {
   const file = socketPath(repo);
   const afterReady =
@@ -239,6 +251,7 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   }
   addMachine(readsAt, reads?.machine);
   addIssues(readsAt, reads);
+  addThroughput(readsAt, reads);
   const param = (url: URL, name: string) => url.searchParams.get(name) ?? '';
   const prompt = reads?.prompt;
   const agentPrompt = reads?.agentPrompt;
@@ -267,10 +280,6 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   const agents = reads?.agents;
   if (agents) {
     readsAt.set('/agents', async () => ({ agents: await agents() }));
-  }
-  const flakes = reads?.flakes;
-  if (flakes) {
-    readsAt.set('/flakes', url => flakes(param(url, 'since')));
   }
   const runAgent = reads?.runAgent;
   if (runAgent) {

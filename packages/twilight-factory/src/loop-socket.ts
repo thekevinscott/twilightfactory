@@ -35,7 +35,7 @@ export const fromLoop = async (
   pathname:
     | `/${'state' | 'status' | 'settings' | 'pane' | 'openings' | 'bug-issues'}`
     | `/agents${string}`
-    | `/${'state' | 'pane' | 'issue' | 'issues' | 'prompt' | 'settings' | 'flakes'}?${string}`,
+    | `/${'state' | 'pane' | 'issue' | 'issues' | 'prompt' | 'settings' | 'failing' | 'flakes'}?${string}`,
   method: 'GET' | 'POST' = 'GET',
 ) => {
   const answer = await askLoop(await githubRepo(cwd), method, pathname).catch(() => undefined);

@@ -87,6 +87,7 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
     },
     machines: followMachines,
     system: later('system'),
+    failing: later('failing'),
     analytics: later('analytics'),
     flakes: async since => (await import('./flakes.js')).flakes(cwd, since),
     openings: async () => ({ openings: await (await import('./issue-files.js')).issueOpenings(cwd) }),
