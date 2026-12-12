@@ -7,12 +7,15 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
+import { copiedRepos } from '../../../fixture-copy.ts';
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
-const repoWithMerged = (branch: string) => {
-  const repo = mkdtempSync(path.join(tmpdir(), 'tf-worktrees-'));
+const repoWithMerged = (branch: string) => copiedRepos(`git-output.test:${branch}`, 'tf-worktrees-', () => buildRepoWithMerged(branch));
+
+const buildRepoWithMerged = (branch: string) => {
+  const repo = mkdtempSync(path.join(tmpdir(), 'tf-worktrees-template-'));
   git(repo, 'init', '-q', '-b', 'main');
   git(repo, 'commit', '-q', '--allow-empty', '-m', 'init');
   git(repo, 'remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');

@@ -5,6 +5,7 @@ import { LRUCache } from 'lru-cache';
 import { Octokit } from '@octokit/rest';
 import { type Calls, counted, routeOf, takePoolCallers, takePoolCalls } from './calls.js';
 import { holder } from './held.js';
+import { sending } from './quiet.js';
 import { inLine, lineOf, stallMs } from './lines.js';
 import { callerOf, PATH_HEADER, pathOf } from './request-path.js';
 import { type Fetch, timed } from './timed-fetch.js';
@@ -253,6 +254,8 @@ export const pooled = (
       throw new RateLimitError(new Date(reset), { cause: error });
     }
   });
+  // Outside the hook above, so a request waiting for its turn in the pool counts as in flight (#3681).
+  octokit.hook.wrap('request', (request, requestOptions) => sending(() => request(requestOptions)));
   made.set(octokit, { pool, options, pacing: { paced, timeout, budget, background, held } });
   return octokit;
 };

@@ -42,6 +42,8 @@ export interface Watch {
   due?: number;
   // GitHub's X-Poll-Interval from this poll's reads, in ms: the least wait it asks for before the next.
   asked: number;
+  // Polls ended, answered or failed, so a watch that has not answered its first poll counts as busy (#3681).
+  polls: number;
 }
 
 // `pull_request.opened` is heard by `pull_request.opened` and `pull_request`.
@@ -57,3 +59,7 @@ export const backoff = (watch: Watch, maxBackoff: number, error?: unknown) => {
   }
   return Math.max(watch.asked, Math.min(watch.interval * 2 ** watch.failures, Math.max(watch.interval, maxBackoff)));
 };
+
+// A listened watch yet to answer its first poll or with a poll under way, or events still being handled (#3681).
+export const polling = (watches: Watch[], listened: (watch: Watch) => boolean, handling: number) =>
+  handling > 0 || watches.some(watch => listened(watch) && watch.watcher.poll !== undefined && (watch.polls === 0 || watch.polling !== undefined));

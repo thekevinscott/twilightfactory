@@ -10,14 +10,17 @@ import path from 'node:path';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
+import { copiedRepos } from '../../../fixture-copy.ts';
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
 // `old` is pushed and in main, so the sweep's line for it shows the sweep has run. issue-18 is fresh, at main, and
 // origin's issue-18 holds a commit main lacks.
-const repoWith = () => {
-  const repo = mkdtempSync(path.join(tmpdir(), 'tf-pushed-'));
+const repoWith = () => copiedRepos('pushed-by-someone-else.test:issue-18', 'tf-pushed-', buildRepoWith);
+
+const buildRepoWith = () => {
+  const repo = mkdtempSync(path.join(tmpdir(), 'tf-pushed-template-'));
   git(repo, 'init', '-q', '-b', 'main');
   git(repo, 'commit', '-q', '--allow-empty', '-m', 'init');
   git(repo, 'remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');

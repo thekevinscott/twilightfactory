@@ -13,11 +13,12 @@ interface PullRequestRuns {
   clientFor: (token: string) => ReturnType<typeof gh.client>;
   whenSignedIn: (run: (token: string, repo: string) => Promise<unknown>) => () => Promise<void>;
   notify: (text: string) => void;
+  endWatched?: (number: number) => void;
 }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-export const pullRequestRuns = ({ cwd, config, requests, clientFor, whenSignedIn, notify }: PullRequestRuns) => {
+export const pullRequestRuns = ({ cwd, config, requests, clientFor, whenSignedIn, notify, endWatched }: PullRequestRuns) => {
   // Every refresh tries again, so each failure is shown once.
   const pullRequestWarnings = new Set<string>();
   const pullRequestFailed = (number: number, error: unknown) => {
@@ -43,6 +44,7 @@ export const pullRequestRuns = ({ cwd, config, requests, clientFor, whenSignedIn
         cwd,
         requests,
         onAgentEnd: (number: number) => void pullRequest(number),
+        ...(endWatched ? { onEndWatched: endWatched } : {}),
         comments: pullRequestComments,
         facts,
         config,
