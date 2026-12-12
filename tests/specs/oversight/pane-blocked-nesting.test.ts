@@ -10,6 +10,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { pageSeen } from '../../page-seen.ts';
 
 const WAIT_MS = 15_000;
 
@@ -26,7 +27,7 @@ const serve = (cwd: string) => {
   onTestFinished(() => {
     child.kill('SIGKILL');
   });
-  return new Promise<string>((resolve, reject) => {
+  const url = new Promise<string>((resolve, reject) => {
     let out = '';
     child.stdout?.on('data', chunk => {
       out += String(chunk);
@@ -36,6 +37,7 @@ const serve = (cwd: string) => {
     });
     child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL`)));
   });
+  return { child, url };
 };
 
 const issue = (number: number, blockedBy?: number[]) => ({
@@ -52,17 +54,19 @@ const issue = (number: number, blockedBy?: number[]) => ({
 const drawn = async (issues: ReturnType<typeof issue>[]) => {
   const cwd = gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const url = await serve(cwd);
+  const { child, url: printed } = serve(cwd);
+  const url = await printed;
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
+  const told = pageSeen(page, child);
   const state = { builtAt: new Date().toISOString(), main: { state: 'GO', label: 'tests due', tone: 'blue' }, issues };
   await page.route('**/api/pane*', route =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state, settings: {}, agents: [] }) }),
   );
   const read = page.waitForResponse('**/api/pane*', { timeout: WAIT_MS });
-  await page.goto(new URL('mod/', url).href, { timeout: WAIT_MS });
-  await read;
-  await page.locator(`.mod-pane .issue-row[data-number="${issues[0]?.number}"]`).waitFor({ timeout: WAIT_MS });
+  await told(page.goto(new URL('mod/', url).href, { timeout: WAIT_MS }));
+  await told(read);
+  await told(page.locator(`.mod-pane .issue-row[data-number="${issues[0]?.number}"]`).waitFor({ timeout: WAIT_MS }));
   const rows = await page
     .locator('.mod-pane .issue-row')
     .evaluateAll(each => each.map(row => ({ number: (row as HTMLElement).dataset.number, sub: row.classList.contains('sub') })));
