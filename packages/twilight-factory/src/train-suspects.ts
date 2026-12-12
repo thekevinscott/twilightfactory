@@ -1,13 +1,12 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { FIX_TRAIN_GLOBS, isFixTrainBranch } from './fix-train.js';
+import { runFile } from './run-file.js';
 
 export interface TrainPull {
   number: number;
   head: string;
 }
 
-const git = async (cwd: string, ...args: string[]) => (await promisify(execFile)('git', args, { cwd, maxBuffer: 64 * 1024 * 1024 })).stdout.trim();
+const git = async (cwd: string, ...args: string[]) => (await runFile('git', args, { cwd })).stdout.trim();
 
 const lines = (text: string) => (text ? text.split('\n') : []);
 

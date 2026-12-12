@@ -1,7 +1,6 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { parsePatch, type StructuredPatchHunk } from 'diff';
 import { marked } from 'marked';
+import { runFile } from './run-file.js';
 
 export interface DiffLine {
   kind: 'add' | 'del' | 'ctx';
@@ -55,7 +54,7 @@ export const numbered = (hunk: StructuredPatchHunk): DiffHunk => {
 const NO_FILE = '/dev/null';
 
 // Untrimmed: a diff's last line or a file's first can be whitespace.
-const raw = async (cwd: string, args: string[]) => (await promisify(execFile)('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })).stdout;
+const raw = async (cwd: string, args: string[]) => (await runFile('git', args, { cwd, encoding: 'utf8' })).stdout;
 
 export const contents = async (cwd: string, commit: string, file: string) => {
   const text = await raw(cwd, ['show', `${commit}:${file}`]).catch(() => undefined);

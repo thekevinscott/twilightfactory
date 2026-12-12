@@ -1,14 +1,13 @@
-import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { stat, utimes } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { promisify } from 'node:util';
 import { processesIn, serially, worktrees } from './worktrees.js';
+import { runFile } from './run-file.js';
 
 // tf's own reads must not refresh the index, since its mtime counts as the agent's activity.
 const git = async (cwd: string, ...args: string[]) =>
-  (await promisify(execFile)('git', ['--no-optional-locks', ...args], { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();
+  (await runFile('git', ['--no-optional-locks', ...args], { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();
 
 const MINUTE = 60_000;
 
