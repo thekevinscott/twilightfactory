@@ -1,7 +1,7 @@
 /**
  * How fast the mod tab's issue board shows its cards (#2874). Kevin: "board takes too long to load." The board (#2689)
  * sat on "loading…" until the loop answered which pull requests ride a train, while the table shows at once. The loop
- * is stubbed in the browser, with its train read slow as a busy loop's is, so the number is the page's own.
+ * is stubbed in the browser, with its train read held until the test is done, so the number is the page's own.
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -11,7 +11,6 @@ import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 
 // Every pane shows its first content within half a second (#2315).
 const BUDGET_MS = 500;
-const SLOW_SYSTEM_MS = 5000;
 const WAIT_MS = 30_000;
 const REPO = 'https://github.com/thekevinscott/twilightfactory';
 
@@ -72,10 +71,11 @@ test(`The board shows its cards within ${BUDGET_MS}ms of the click, while the tr
   await page.route('**/api/pane*', route =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state: SNAPSHOT, settings: {}, agents: [] }) }),
   );
+  const done = new Promise<void>(release => {
+    onTestFinished(() => release());
+  });
   await page.route('**/api/system*', async route => {
-    await new Promise(resolve => {
-      setTimeout(resolve, SLOW_SYSTEM_MS);
-    });
+    await done;
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SYSTEM) }).catch(() => undefined);
   });
   await page.addInitScript(() => {

@@ -74,6 +74,8 @@ export const session = {
   ringed: undefined as string | undefined,
   // How many times a key has moved the ring, so a move the engine makes on a redraw is told from the person's.
   keyMoves: 0,
+  // Where the latest key move put the ring.
+  keyRing: undefined as string | undefined,
   // The latest ring move a key asked focusForKey for.
   asked: undefined as object | undefined,
   // The ring's cell after a redraw moved it, drawn under a key of its own: a focus on that key waits for the frame
@@ -202,9 +204,16 @@ const RING_RETRY_MS = 100;
 
 // Puts the ring on `key` once a redraw has landed. Under load the engine's own move on that redraw comes first and
 // denies ours, so a denied ring is tried again while `keep` holds: a key sent meanwhile has moved the ring on (#2026).
+// A key sent while our focus waits for its frame can land first, and ours then pulls the ring back off the key's row, so
+// the ring goes back where the key put it (#3682).
 export async function ringOnceDrawn($: EngineInterface, key: string, keep: () => boolean) {
   for (let tries = 0; tries < RING_TRIES && keep(); tries += 1) {
+    const { keyMoves } = session;
     const { deny } = await $.ui.focus({ requestId: PANE, key: drawnKey(key) }).catch((error: unknown) => ({ deny: String(error) }));
+    if (deny === undefined && session.keyMoves !== keyMoves && session.keyRing !== undefined) {
+      focusForKey($, session.keyRing);
+      return;
+    }
     if (deny === undefined && session.ringed === key) {
       return;
     }

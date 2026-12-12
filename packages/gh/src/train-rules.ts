@@ -1,25 +1,12 @@
 import type { Octokit } from '@octokit/rest';
+import type { Ruleset, RulesetRule } from './rulesets.js';
 
 const BRANCH = 'main';
 // The gate trains replaced; a ruleset that still requires it blocks every train PR (#1808).
 const RETIRED_CHECK = 'Main is green';
 const MAIN_REFS = new Set(['~DEFAULT_BRANCH', '~ALL', `refs/heads/${BRANCH}`]);
 
-interface Rule {
-  type: string;
-  parameters?: Record<string, unknown>;
-}
-
-interface Ruleset {
-  id: number;
-  name: string;
-  target?: string;
-  source_type?: string;
-  enforcement: string;
-  conditions?: { ref_name?: { include?: string[]; exclude?: string[] } };
-  bypass_actors?: unknown[];
-  rules?: Rule[];
-}
+type Rule = RulesetRule;
 
 interface StatusCheck {
   context: string;
@@ -33,17 +20,6 @@ const split = (repo: string) => {
 
 const targetsMain = ({ target, source_type: source, conditions }: Ruleset) =>
   target === 'branch' && source === 'Repository' && (conditions?.ref_name?.include ?? []).some(ref => MAIN_REFS.has(ref));
-
-const mainRuleset = async (github: Octokit, repo: string): Promise<Ruleset | undefined> => {
-  const { data: summaries } = await github.request('GET /repos/{owner}/{repo}/rulesets', { ...split(repo), includes_parents: false });
-  for (const { id } of summaries as Ruleset[]) {
-    const { data } = await github.request('GET /repos/{owner}/{repo}/rulesets/{ruleset_id}', { ...split(repo), ruleset_id: id });
-    if (targetsMain(data as Ruleset)) {
-      return data as Ruleset;
-    }
-  }
-  return undefined;
-};
 
 const pullRequestRule = (): Rule => ({
   type: 'pull_request',
@@ -109,31 +85,37 @@ const trainRules = (rules: Rule[], check: string): Rule[] => {
 // after each landing, so GitHub must not delete head branches. Main is guarded by a ruleset, which
 // classic protection would only stack beside, so the ruleset is updated in place and its other rules kept (#1820).
 // A ruleset already in place is left alone, repository settings included, so tf's loop can call it every tick (#1877).
-export const setUpTrainRules = async (github: Octokit, repo: string, check: string): Promise<void> => {
-  const ruleset = await mainRuleset(github, repo);
+// `rulesets` are the repository's, from tf's copy (#3398). Returns the ruleset it wrote, for the caller's copy, or
+// undefined when it wrote none.
+export const setUpTrainRules = async (github: Octokit, repo: string, check: string, rulesets: Ruleset[]): Promise<Ruleset | undefined> => {
+  const ruleset = rulesets.find(targetsMain);
   if (ruleset !== undefined && inPlace(ruleset.rules ?? [], check)) {
-    return;
+    return undefined;
   }
+  let written: Ruleset;
   if (ruleset === undefined) {
-    await github.request('POST /repos/{owner}/{repo}/rulesets', {
-      ...split(repo),
+    const created = {
       name: BRANCH,
       target: 'branch',
       enforcement: 'active',
       conditions: { ref_name: { include: ['~DEFAULT_BRANCH'], exclude: [] } },
-      rules: trainRules([], check) as never,
-    });
+      rules: trainRules([], check),
+    };
+    const { data } = await github.request('POST /repos/{owner}/{repo}/rulesets', { ...split(repo), ...created } as never);
+    const { id } = (data ?? {}) as { id?: unknown };
+    written = { ...created, source_type: 'Repository', id: typeof id === 'number' ? id : 0 };
   } else {
-    await github.request('PUT /repos/{owner}/{repo}/rulesets/{ruleset_id}', {
-      ...split(repo),
-      ruleset_id: ruleset.id,
+    const updated = {
       name: ruleset.name,
       target: ruleset.target,
       enforcement: ruleset.enforcement,
       conditions: ruleset.conditions,
       ...(ruleset.bypass_actors === undefined ? {} : { bypass_actors: ruleset.bypass_actors }),
       rules: trainRules(ruleset.rules ?? [], check),
-    } as never);
+    };
+    await github.request('PUT /repos/{owner}/{repo}/rulesets/{ruleset_id}', { ...split(repo), ruleset_id: ruleset.id, ...updated } as never);
+    written = { ...ruleset, ...updated };
   }
   await github.request('PATCH /repos/{owner}/{repo}', { ...split(repo), allow_merge_commit: true, delete_branch_on_merge: false });
+  return written;
 };

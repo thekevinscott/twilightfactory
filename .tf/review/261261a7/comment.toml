@@ -1,0 +1,14 @@
+target = "file"
+commit = "8af80dc9"
+file = "tests/budget/commands.test.ts"
+line = 13
+column = 1
+level = 2
+comment = """
+Changed: The new budget lets tf's common commands take 150 ms and its loop 750 ms from start to first answer, set from one CI run (commands 79 to 114 ms, loop 531 to 557 ms).
+Why: #3659 asks for a budget; on this box the same numbers are 23 to 35 ms and about 148 ms, and CI runs about three times slower.
+Risk: The limits were picked without Kevin from a single run. Too tight and a slow runner fails a train; too loose and a slow-down slips through, since the code before this change would have landed near the loop's limit.
+Check: The numbers in the budget step's log over the next trains, to ratchet both limits down.
+"""
+source = "issue #3659"
+created = 2026-12-11T12:30:00Z

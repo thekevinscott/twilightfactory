@@ -1,11 +1,14 @@
 /**
  * The issue list as a table: an issue column, a PR column and a header row, with the ring moving between cells (#980).
  */
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, onTestFinished, vi } from 'vitest';
-import { claudeSession, claudeVersion, startClaude } from '../../claude-code.ts';
+import { claudeSession, claudeVersion, clockTicks, startClaude } from '../../claude-code.ts';
 
 const COLS = 160;
 
@@ -47,14 +50,34 @@ const giveKeys = async (term: Term, first: RegExp) => {
 
 const FIRST = /#91 Open and in review/;
 
+// A tick of the mod's clock every 300 ms, logged as a start of tf's loop.
+const clock = () => {
+  const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
+  return { systemd, env: { TF_SYSTEMD_LOG: systemd, TF_REFRESH_MS: '300' } };
+};
+
+// The ring staying put draws nothing new to wait on, so wait for three more ticks of the mod's clock past the last key.
+const ticked = async (systemd: string) => {
+  const seen = clockTicks(systemd);
+  await vi.waitFor(
+    () => {
+      if (clockTicks(systemd) <= seen + 2) {
+        throw new Error('the mod has not ticked yet');
+      }
+    },
+    { timeout: 15_000 },
+  );
+};
+
 // The claude-code/issue-table fixture: #91 with pull request #95, #90 with none, #89 with pull request #96.
 const startTable = async (terminal: Parameters<typeof startClaude>[0]) => {
   const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-table', log), GH_TOKEN: 'gho_mod' }, cols: COLS, cwd: gitRepo() });
+  const { systemd, env } = clock();
+  const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-table', log), GH_TOKEN: 'gho_mod', ...env }, cols: COLS, cwd: gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('#89 Open with a pull request')).toBeVisible({ timeout: 15_000 });
   await giveKeys(term, FIRST);
-  return term;
+  return { term, systemd };
 };
 
 const table = claudeSession(startTable);
@@ -83,7 +106,7 @@ const restore = async (term: Term) => {
 };
 
 const shared = () => {
-  const term = table();
+  const { term } = table();
   onTestFinished(() => restore(term));
   return term;
 };
@@ -91,11 +114,12 @@ const shared = () => {
 // The pr-pane/epics fixture: epic #120 with sub-issues #121, #122 and #123, then plain issue #90.
 const startEpics = async (terminal: Parameters<typeof startClaude>[0]) => {
   const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics' }, cols: COLS, cwd: gitRepo() });
+  const { systemd, env } = clock();
+  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics', ...env }, cols: COLS, cwd: gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('#120 Nest the pane (1/3)')).toBeVisible({ timeout: 15_000 });
   await giveKeys(term, /#120 Nest the pane/);
-  return term;
+  return { term, systemd };
 };
 
 /** The PR column lines up at the right edge, so an issue with a pull request reads apart from one without (#980). */
@@ -147,6 +171,7 @@ test('Up and down keep the column, and from a PR cell skip rows without one', as
 /** The status row has no PR cell, so the ring must not get stuck in the PR column above the list (#980). */
 test('Up past the top row rests on the status row, never on a PR cell', async () => {
   const term = shared();
+  const { systemd } = table();
   const first = rowOf(term, '#91 Open and in review') ?? 0;
   const onStatusRow = () => ringed(term)().every(cell => cell.row < first && cell.text !== '✓') && ringed(term)().length > 0;
   term.write('\x1b[A');
@@ -154,21 +179,17 @@ test('Up past the top row rests on the status row, never on a PR cell', async ()
   for (let i = 0; i < 3; i += 1) {
     term.write('\x1b[A');
   }
-  await new Promise(resolve => {
-    setTimeout(resolve, 1000);
-  });
+  await ticked(systemd);
   expect(ringed(term)()).toHaveLength(1);
   expect(onStatusRow()).toBe(true);
 }, 60_000);
 
 /** The disclosure cell shows state only; e does the expanding, so the ring skips it (#980). */
 test("An epic's row leads with its disclosure cell, which the ring never lands on, and e opens and closes the epic", async ({ terminal }) => {
-  const term = await startEpics(terminal);
+  const { term, systemd } = await startEpics(terminal);
   expect(colOf(term, '▸')).toBeLessThan(colOf(term, '#120 Nest the pane') ?? 0);
   term.write('\x1b[D');
-  await new Promise(resolve => {
-    setTimeout(resolve, 1000);
-  });
+  await ticked(systemd);
   expect(ringOn(term, /#120 Nest the pane/)()).toBe(true);
   expect(ringOn(term, '▸')()).toBe(false);
   term.write('e');
