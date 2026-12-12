@@ -103,6 +103,10 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       // biome-ignore lint/nursery/noProcessExit: nothing has started yet, and the running loop is the one to keep.
       process.exit(1);
     }
+    // Under `--ticks` only: the count of state reads must include the first, and settles.ts loads GitHub's client.
+    if (ticks) {
+      Object.assign(reads, (await import('./tick-lines.js')).tickServing(true));
+    }
     serveActiveSession(repo, reads);
   }, onError);
   // A failed load rejects unhandled, so cli.ts's crash handler rebuilds and exits, as a failed static import did (#1176).

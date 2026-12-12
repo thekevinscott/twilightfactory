@@ -28,7 +28,18 @@ import { whileWatched } from './while-watched.js';
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState, agentRequests, readState, ticked, releasesChanged }: Host) => {
+export const tfCore = ({
+  cwd,
+  config = () => loadConfig(cwd),
+  screen,
+  agents,
+  afterState,
+  agentRequests,
+  readState,
+  ticked,
+  endWatched,
+  releasesChanged,
+}: Host) => {
   const signIn = (verification: Verification) => screen.signIn(verification);
   const { clientFor, socketClient, heldClient } = loopClients();
   const github = async () => clientFor(await githubToken(() => undefined));
@@ -175,6 +186,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     clientFor,
     whenSignedIn,
     notify: screen.notify,
+    ...(endWatched ? { endWatched } : {}),
   });
 
   // One entity per machine; each reruns alone when one of its inputs changes (#448).

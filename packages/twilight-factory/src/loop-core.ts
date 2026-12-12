@@ -14,6 +14,7 @@ import { storeTimedOut } from './run-annotations.js';
 import { PAUSED } from './rate-limit.js';
 import { cutRelease, dispatch, report, snapshot } from './state.js';
 import { closedIssues } from './pane-issues.js';
+import { tickLines } from './tick-lines.js';
 import { githubToken } from './token.js';
 import { afterPullRunning } from './worktrees.js';
 
@@ -85,7 +86,7 @@ export const loopCore = (
     tfCore({
       cwd,
       agentRequests: journalRequests(line => process.stdout.write(line)),
-      ...(ticks ? { ticked: (machine: string, count: number) => process.stdout.write(`tick: ${machine} ${count}\n`) } : {}),
+      ...tickLines(ticks),
       // The pane reads the release on offer on its next refresh, which a `changed:` line starts.
       releasesChanged: () => process.stdout.write('changed: releases\n'),
       readState: signedIn => Promise.all([snapshot(cwd, signedIn), closedIssues(signedIn.github, signedIn.repo).catch(() => [])]),
