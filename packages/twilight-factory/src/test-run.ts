@@ -1,12 +1,11 @@
-import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { promisify } from 'node:util';
 import * as gh from 'twilight-gh';
+import { runFile } from './run-file.js';
 
 // A pr-tests.yml run takes minutes; one that never ends must not hold its ref and its command forever.
 const WAIT_MS = 30 * 60 * 1000;
 
-const git = (cwd: string, ...args: string[]) => promisify(execFile)('git', args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
+const git = (cwd: string, ...args: string[]) => runFile('git', args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
 
 // The runs list's GH, on tf's slow poll: the runs sync and every waiting `tf test` share its one read (#2932). A new
 // sign-in gets a new one.

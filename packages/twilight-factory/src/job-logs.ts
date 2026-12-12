@@ -1,8 +1,7 @@
-import { execFile } from 'node:child_process';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import * as gh from 'twilight-gh';
+import { runFile } from './run-file.js';
 
 // Every job log tf has read, one file each by job id, beside the runs (#3393). Readers read logs only from here; a log
 // not here yet is read from GitHub once, through gh, and kept. Derived from GitHub, so ignored by git. Agents' tools read
@@ -32,4 +31,4 @@ export const storedJobLogs =
 
 // An agent's worktree reaches the store in its main checkout through git's common dir.
 export const storeCheckout = async (cwd: string) =>
-  path.dirname((await promisify(execFile)('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd, encoding: 'utf8' })).stdout.trim());
+  path.dirname((await runFile('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd, encoding: 'utf8' })).stdout.trim());

@@ -1,9 +1,8 @@
-import { execFile } from 'node:child_process';
 import { closeSync, existsSync, openSync, readFileSync, readSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { DirSQL } from 'dirsql';
+import { runFile } from './run-file.js';
 
 export interface AgentStarts {
   target: string;
@@ -43,7 +42,7 @@ const started = (file: string): Record<string, unknown>[] => {
 // Claude Code keeps a session's transcripts under its config folder, in a folder named for the session's cwd: the
 // main checkout, where the mod runs.
 const projectFolder = async (cwd: string) => {
-  const common = (await promisify(execFile)('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd, encoding: 'utf8' })).stdout.trim();
+  const common = (await runFile('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd, encoding: 'utf8' })).stdout.trim();
   const checkout = realpathSync(path.dirname(common));
   return path.join(process.env.CLAUDE_CONFIG_DIR ?? path.join(homedir(), '.claude'), 'projects', checkout.replace(/[^a-zA-Z0-9]/g, '-'));
 };

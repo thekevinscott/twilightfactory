@@ -1,9 +1,7 @@
-import { execFile } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, statSync, watch } from 'node:fs';
 import type { IncomingMessage, RequestListener, Server } from 'node:http';
 import { connect } from 'node:net';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { paneRead } from './pane-read.js';
 import { answerWarnings } from './main-label.js';
 import { Missing } from './missing.js';
@@ -13,6 +11,7 @@ import { LOOP_HOST, listenPort, portFor } from './loop-port.js';
 import { answerReviewSite } from './review-api.js';
 import { answerSessionChat } from './session-chat.js';
 import type { LoopReads } from './loop-reads.js';
+import { runFile } from './run-file.js';
 
 // Not an ESM import, which loads undici and slows the loop's start (#3659).
 const { createServer } = process.getBuiltinModule('node:http');
@@ -38,7 +37,7 @@ const startTime = (pid: string) => {
 
 export const activeSession = async (repo: string): Promise<string | undefined> => {
   const prefix = `tf-session-${unitName(repo)}-`;
-  const { stdout } = await promisify(execFile)('systemctl', ['--user', 'list-units', '--plain', '--no-legend', '--state=active', `${prefix}*.service`]);
+  const { stdout } = await runFile('systemctl', ['--user', 'list-units', '--plain', '--no-legend', '--state=active', `${prefix}*.service`]);
   const sessions = stdout
     .split('\n')
     .map(line => line.trim().split(' ')[0] ?? '')

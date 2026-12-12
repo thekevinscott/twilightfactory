@@ -1,5 +1,4 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { runFile } from './run-file.js';
 
 // The file browser shows main's head, not the checkout's working tree (#1629).
 const MAIN = 'origin/main';
@@ -17,7 +16,7 @@ export type RepoEntry =
   | { kind: 'tree'; path: string; entries: RepoEntryRow[]; readme: { name: string; text: string } | null }
   | { kind: 'blob'; path: string; size: number; text: string | null };
 
-const git = async (cwd: string, args: string[]) => (await promisify(execFile)('git', args, { cwd, encoding: 'buffer', maxBuffer: 2 * MAX_BYTES })).stdout;
+const git = async (cwd: string, args: string[]) => (await runFile('git', args, { cwd, encoding: 'buffer' })).stdout;
 
 const text = async (cwd: string, args: string[]) => (await git(cwd, args)).toString('utf8').trim();
 
