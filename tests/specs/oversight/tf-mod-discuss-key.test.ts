@@ -47,7 +47,8 @@ test('d on a row where tf asked Kevin sends the session a prompt to explain the 
     }
     return false;
   };
-  await expect.poll(reaches90, { interval: 300 }).toBe(true);
+  // Each step waits on a redraw, so the walk gets the same budget as the pane's first draw, not poll's default second (#3602).
+  await expect.poll(reaches90, { interval: 300, timeout: 15_000 }).toBe(true);
   await expectTerminal(term.getByText(BAR)).toBeVisible();
   term.write('d');
   const discussed = () =>
@@ -64,7 +65,7 @@ test('It leaves d off the bar for a row where nobody is asking a question', asyn
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
-  await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
+  await expect.poll(holdsFocus(term, '#91 Open and in review'), { timeout: 15_000 }).toBe(true);
   await expectTerminal(term.getByText('x close')).toBeVisible();
   expect(term.getByText(BAR).cells).toEqual([]);
 }, 60_000);

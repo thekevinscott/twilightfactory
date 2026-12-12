@@ -1,0 +1,14 @@
+target = "file"
+commit = "a518e72a"
+file = "tests/budget/review-list.test.ts"
+line = 1
+column = 1
+level = 2
+comment = """
+Changed: The review-list budget spec loads the review site once on a throwaway server before it times anything.
+Why: Run alone, it paid for building the site's shared libraries and went over 500 ms; after other specs it passed (#3531).
+Risk: The issue offered two ways out, and this picks warming over a separate budget for a cold first load, so a slow cold start is not timed here. The first-load spec still compares a new server's first load to its second.
+Check: Nothing, for the record.
+"""
+source = "issue #3531"
+created = 2026-12-12T00:00:51Z
