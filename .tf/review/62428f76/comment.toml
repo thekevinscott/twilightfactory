@@ -1,0 +1,14 @@
+target = "file"
+commit = "0044e6bf2"
+file = "tests/specs/oversight/review/review-site-system-throughput.test.ts"
+line = 1
+column = 1
+level = 2
+comment = """
+Changed: The review site's throughput spec moved from tests/specs/twilight-factory/review/ to tests/specs/oversight/review/, beside the other review site specs. Its content is unchanged.
+Why: It was the only file in an area with no README, so the spec-prose check that trains now run (#2476) would fail every train.
+Risk: It moves a spec under tests/specs without an issue that asks for it; it follows #2476 only in that the check must pass. If the old folder was meant as a new area, it lacks its intro page.
+Check: Nothing, for the record.
+"""
+source = "issue #2476"
+created = 2026-12-11T01:52:00Z
