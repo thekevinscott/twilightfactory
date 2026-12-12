@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import * as gh from 'twilight-gh';
 import { type Feeder, type Train, type TrainState, trainState } from 'twilight-train-machine';
-import { storedHeadRun } from './actions-runs.js';
+import { storedHeadRun, storedMainPasses } from './actions-runs.js';
 import { storedMergeStates } from './merge-states.js';
 import { type Config, loadConfig } from './config.js';
 import { buildFixTrain, fixTrainState, forkBranch, identity, nextTrainBranch, relistRebuilt, startFixTrain, TRAIN_WORKFLOW } from './fix-train.js';
@@ -481,6 +481,16 @@ const stopSuspectTrains = async ({ cwd, github, repo }: Context, trains: gh.Open
   return dropped;
 };
 
+// A failed commit that a passed run on a later main came after no longer counts, though its fixer is still open (#3650).
+const stillFailing = async (cwd: string, failed: string[]) => {
+  if (failed.length === 0) {
+    return failed;
+  }
+  const passes = await storedMainPasses(cwd).catch(() => []);
+  const fixed = await Promise.all(failed.map(async sha => (await Promise.all(passes.map(pass => pass !== sha && isAncestor(cwd, sha, pass)))).some(Boolean)));
+  return failed.filter((_, index) => !fixed[index]);
+};
+
 const holds = (failing: string[], fixerForks: Set<string>, branch: string) => failing.length > 0 && !fixerForks.has(branch);
 
 // The open red issues' fixers and their forks, the commits main failed on, and the splits dropped for them (#3542).
@@ -488,7 +498,10 @@ const mainFailing = async (context: Context, pulls: gh.OpenPull[], listed: gh.Op
   const red = await gh.openRedCommits(context.github, context.repo);
   const fixerBranches = new Set(red.map(({ number }) => `issue-${number}`));
   const fixerForks = new Set(listed.filter(({ head }) => fixerBranches.has(head)).map(({ number }) => forkBranch(number)));
-  const failing = red.flatMap(({ sha }) => (sha ? [sha] : []));
+  const failing = await stillFailing(
+    context.cwd,
+    red.flatMap(({ sha }) => (sha ? [sha] : [])),
+  );
   const suspects = pulls.filter(pull => isTrain(pull) && !fixerForks.has(pull.head));
   const dropped = failing.length > 0 ? await stopSuspectTrains(context, suspects, runs, failing) : new Set<string>();
   return { fixerBranches, fixerForks, failing, dropped };
