@@ -9,6 +9,7 @@ import { type IssueInput, type IssueInputs, type IssueState, issueState } from '
 import { machine } from 'twilight-state-machine';
 import { syncRuns } from './actions-runs.js';
 import { fileFlakyBugs } from './flaky-bugs.js';
+import { checkRunFiles } from './check-run-files.js';
 import { backfillRun, backfillTrains } from './train-backfill.js';
 import type { Launch } from './agent-requests.js';
 import { type Config, loadConfig } from './config.js';
@@ -291,6 +292,8 @@ export const issueMachines = ({
     // Not an issue's, but it lives as long as the issue machines do, beside #2659's issues (#2688).
     // Each new run, as every synced run did at start, gives lineage to a train build tf has no record of (#2739).
     syncRuns(runs, github, repo, cwd, run => backfillRun(cwd, run), ran),
+    // A running tests run's progress, which the state read takes from the copy (#3395).
+    checkRunFiles(runs, cwd, onError),
     // Low-priority runs give way to normal ones on the same runs reads (#2816).
     yieldRuns(runs, github, repo, cwd, onError),
     // A test a train passed only on a retry gets a bug (#3541).

@@ -1,4 +1,5 @@
 import * as gh from 'twilight-gh';
+import { database } from './dirsql.js';
 import { drillIssue, type SignedIn } from './state.js';
 
 export type IssueState = 'open' | 'closed';
@@ -30,25 +31,39 @@ export interface IssueBackend {
   create: (issue: NewIssue) => Promise<{ number: number; url: string }>;
 }
 
-const labelNames = (labels: gh.ListedIssue['labels']) => labels.map(label => (typeof label === 'string' ? label : (label.name ?? ''))).filter(Boolean);
+const labelsOf = (json: unknown): string[] => {
+  try {
+    const labels = JSON.parse(String(json));
+    return Array.isArray(labels) ? labels.map(String) : [];
+  } catch {
+    return [];
+  }
+};
 
-// GitHub's issue list holds pull requests too, and only its newest 100 are searched.
-const githubIssues = (connection: SignedIn): IssueBackend => ({
+// From tf's local copy of the issues, which gh keeps current; tf reads none from GitHub (#3273).
+const storedIssues = async (cwd: string, { state = 'open', search }: IssueQuery): Promise<ListedIssue[]> => {
+  const db = database(cwd);
+  await db.ready;
+  const text = search?.toLowerCase();
+  const rows = await db.query(
+    `SELECT number, title, body, state, labels, author, url FROM issues${state === 'all' ? '' : ' WHERE state = ?'} ORDER BY number DESC`,
+    state === 'all' ? [] : [state],
+  );
+  return rows
+    .filter(row => !text || `${row.title ?? ''}\n${row.body ?? ''}`.toLowerCase().includes(text))
+    .map(row => ({
+      number: Number(row.number),
+      title: String(row.title ?? ''),
+      state: row.state === 'closed' ? 'closed' : 'open',
+      author: String(row.author ?? ''),
+      labels: labelsOf(row.labels),
+      url: String(row.url ?? ''),
+    }));
+};
+
+const githubIssues = (connection: SignedIn, cwd: string): IssueBackend => ({
   show: number => drillIssue(connection, number),
-  list: async ({ state = 'open', search }) => {
-    const text = search?.toLowerCase();
-    return (await gh.issueList(connection.github, connection.repo, state))
-      .filter(issue => !issue.pull_request && (state === 'all' || issue.state === state))
-      .filter(issue => !text || `${issue.title}\n${issue.body ?? ''}`.toLowerCase().includes(text))
-      .map(issue => ({
-        number: issue.number,
-        title: issue.title,
-        state: issue.state === 'closed' ? 'closed' : 'open',
-        author: issue.user?.login ?? '',
-        labels: labelNames(issue.labels),
-        url: issue.html_url,
-      }));
-  },
+  list: query => storedIssues(cwd, query),
   create: async issue => {
     const { number, url } = await gh.createIssue(connection.github, connection.repo, issue);
     return { number, url };
@@ -56,4 +71,4 @@ const githubIssues = (connection: SignedIn): IssueBackend => ({
 });
 
 // GitHub is the only tracker today; a GitLab one would be picked here.
-export const issueBackend = (connection: SignedIn): IssueBackend => githubIssues(connection);
+export const issueBackend = (connection: SignedIn, cwd: string): IssueBackend => githubIssues(connection, cwd);

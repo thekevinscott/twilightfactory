@@ -1,5 +1,5 @@
 /**
- * `tf throughput` is read from the merges on `main` alone, so it needs no stored state and no GitHub (#1646). The one
+ * `tf throughput` is read from the merges on `main` alone, so it needs no stored state and no GitHub (#1646). The
  * exception is when each issue opened, which it reads from the copy of the issues tf's loop keeps on disk (#3210).
  */
 import { execFile, execFileSync } from 'node:child_process';
@@ -38,8 +38,32 @@ test('tf throughput counts merges, issues, lines and the gap between merges on m
   const report = JSON.parse(await throughput(cwd, '--since', '2026-12-07', '--json'));
 
   expect(report.days).toEqual([
-    { day: '2026-12-07', merges: 2, issues: 1, lines: 14, medianGapMinutes: 90, medianLeadMinutes: null, trains: 0, failed: 0, splits: 0, passRate: null },
-    { day: '2026-12-08', merges: 1, issues: 1, lines: 1, medianGapMinutes: 1320, medianLeadMinutes: null, trains: 0, failed: 0, splits: 0, passRate: null },
+    {
+      day: '2026-12-07',
+      merges: 2,
+      issues: 1,
+      lines: 14,
+      medianGapMinutes: 90,
+      medianLeadMinutes: null,
+      medianWaitMinutes: 0,
+      trains: 0,
+      failed: 0,
+      splits: 0,
+      passRate: null,
+    },
+    {
+      day: '2026-12-08',
+      merges: 1,
+      issues: 1,
+      lines: 1,
+      medianGapMinutes: 1320,
+      medianLeadMinutes: null,
+      medianWaitMinutes: 0,
+      trains: 0,
+      failed: 0,
+      splits: 0,
+      passRate: null,
+    },
   ]);
   expect(report.merges.map(({ pullRequest, issue }: { pullRequest: number; issue?: number }) => [pullRequest, issue])).toEqual([
     [7, 5],
@@ -169,6 +193,46 @@ test('tf throughput counts the issue of a pull request a fix train lands', async
 
   expect(report.days).toMatchObject([{ day: '2026-12-07', merges: 1, issues: 1, lines: 1 }]);
   expect(report.merges.map(({ pullRequest, issue }: { pullRequest: number; issue?: number }) => [pullRequest, issue])).toEqual([[7, 5]]);
+});
+
+/**
+ * Each pull request a train lands waited from its last push to that train. Throughput reads the push as the time of
+ * the pull request's head commit, and reports the wait per merge and its median per day (#3217).
+ */
+test('tf throughput tracks how long each pull request waited for the train that landed it', async () => {
+  const cwd = gitRepo();
+  const git = (at: string, ...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], {
+      cwd,
+      env: { ...process.env, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at },
+      stdio: 'ignore',
+    });
+  for (const [branch, at] of [
+    ['issue-5', '2026-12-07T08:00:00Z'],
+    ['issue-6', '2026-12-07T09:30:00Z'],
+  ] as const) {
+    git(at, 'checkout', '-q', '-b', branch, 'main');
+    writeFileSync(path.join(cwd, `${branch}.txt`), 'line\n');
+    git(at, 'add', '.');
+    git(at, 'commit', '-q', '-m', branch);
+  }
+  const landed = '2026-12-07T10:00:00Z';
+  git(landed, 'checkout', '-q', '-b', 'train', 'main');
+  git(landed, 'merge', '-q', '--no-ff', '-m', 'Train: pull request #7 from issue-5', 'issue-5');
+  git(landed, 'merge', '-q', '--no-ff', '-m', 'Train: pull request #8 from issue-6', 'issue-6');
+  git(landed, 'checkout', '-q', 'main');
+  git(landed, 'merge', '-q', '--no-ff', '-m', 'Merge pull request #9 from thekevinbot/train', 'train');
+  git(landed, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+
+  const report = JSON.parse(await throughput(cwd, '--since', '2026-12-07', '--json'));
+
+  expect(report.merges.map(({ pullRequest, waitMinutes }: { pullRequest: number; waitMinutes: number }) => [pullRequest, waitMinutes])).toEqual([
+    [7, 120],
+    [8, 30],
+  ]);
+  expect(report.days).toMatchObject([{ day: '2026-12-07', medianWaitMinutes: 75 }]);
+  expect(await throughput(cwd, '--since', '2026-12-07')).toMatch(/^day\s+merges\s+issues\s+lines\s+gap\s+trains\s+failed\s+splits\s+pass\s+lead\s+wait\b/m);
+  expect(await throughput(cwd, '--since', '2026-12-07')).toMatch(/^2026-12-07\s+2\s+2\s+2\s+0m\s+1\s+0\s+0\s+100%\s+-\s+1h15m\b/m);
 });
 
 /**

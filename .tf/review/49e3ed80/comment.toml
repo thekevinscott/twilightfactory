@@ -1,0 +1,14 @@
+target = "file"
+commit = "26deadbca"
+file = "tests/specs/twilight-factory/review/review-site-analytics-filed.test.ts"
+line = 94
+column = 5
+level = 3
+comment = """
+Changed: Nothing. This pull request's train failed on the filed-issues chart spec, and the pull request leaves it as it is.
+Why: That spec opens `/analytics/` and waits for `#analytics`, but the tab became `/system/` with `#system` in #3238, so it fails on main too, with or without this change.
+Risk: The pull request will fail every train until main's spec is fixed, since the rules say not to fix main in an unrelated pull request.
+Check: That tf's main fixer points the filed spec at the system tab, and this pull request then lands.
+"""
+source = "pr #3354"
+created = 2026-12-11T19:33:35Z

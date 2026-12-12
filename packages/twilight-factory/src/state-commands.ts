@@ -80,7 +80,7 @@ export const registerStateCommands = (program: Command) => {
         return;
       }
       try {
-        const filed = await issueBackend(await signedIn(process.cwd())).create({ title, body, labels: label });
+        const filed = await issueBackend(await signedIn(process.cwd()), process.cwd()).create({ title, body, labels: label });
         process.stdout.write(`${JSON.stringify(filed, null, 2)}\n`);
       } catch (error) {
         process.stderr.write(`tf: couldn't file the issue: ${error instanceof Error ? error.message : String(error)}\n`);

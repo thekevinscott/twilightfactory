@@ -1,0 +1,11 @@
+target = "pr"
+commit = "0c25ef32d"
+level = 2
+comment = """
+Changed: A running tests run's progress count now comes from tf's local copy of that run's check runs, which tf refreshes on its runs poll, instead of a GitHub read on every state read.
+Why: #3395 moves the check-runs read onto the local store (#3391), and removes it from the allowed direct reads.
+Risk: The copy covers only running tests, train and pr-tests runs, and refreshes once a poll, so the count can lag GitHub by up to a minute. Train progress still comes from the train watch, which reads check runs on its own.
+Check: That the pane's progress count still moves while main's tests run.
+"""
+source = "issue #3395"
+created = 2026-12-11T17:37:55Z

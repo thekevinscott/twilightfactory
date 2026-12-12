@@ -35,18 +35,22 @@ export const mergeStateFiles = (events: Pick<gh.GH, 'on'>, cwd: string, onError:
     }
   });
 
-// Undefined until gh has read them once, so a machine doesn't take a pull request it knows nothing of as clean.
-export const storedMergeStates = async (cwd: string): Promise<StoredMergeStates | undefined> => {
+// Undefined until gh has read them once, so a machine doesn't take a pull request it knows nothing of as clean. A state
+// read for another head than the one in `heads` counts as neither: it predates a push (#3572).
+export const storedMergeStates = async (cwd: string, heads: Map<number, string>): Promise<StoredMergeStates | undefined> => {
   const db = database(cwd);
   if ((await db.query('SELECT 1 FROM merge_state_reads')).length === 0) {
     return;
   }
-  const rows = (await db.query('SELECT number, mergeable, merge_state_status FROM merge_states')) as {
+  const rows = (await db.query('SELECT number, head, mergeable, merge_state_status FROM merge_states')) as {
     number: number;
+    head: string | null;
     mergeable: string | null;
     merge_state_status: string | null;
   }[];
-  const where = (keep: (row: (typeof rows)[number]) => boolean) => new Set(rows.filter(keep).map(({ number }) => Number(number)));
+  const stale = ({ number, head }: (typeof rows)[number]) => head !== null && heads.has(Number(number)) && heads.get(Number(number)) !== head;
+  const current = rows.filter(row => !stale(row));
+  const where = (keep: (row: (typeof rows)[number]) => boolean) => new Set(current.filter(keep).map(({ number }) => Number(number)));
   return { conflicting: where(({ mergeable }) => mergeable === 'CONFLICTING'), blocked: where(({ merge_state_status }) => merge_state_status === 'BLOCKED') };
 };
 

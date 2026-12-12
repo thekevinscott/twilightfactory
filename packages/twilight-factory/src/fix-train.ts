@@ -128,7 +128,7 @@ const isAncestor = (cwd: string, ancestor: string, descendant: string) =>
   );
 
 // Queued with tf's other git writes, so it never races the pull of main on a ref lock (#2239).
-const fetchBranch = async (cwd: string, branch: string) => {
+export const fetchBranch = async (cwd: string, branch: string) => {
   await serially(() => git(cwd, 'fetch', '-q', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`));
   return `refs/remotes/origin/${branch}`;
 };
@@ -143,13 +143,13 @@ export const identity = async (cwd: string) =>
     : ['-c', 'user.name=twilight factory', '-c', 'user.email=tf@localhost'];
 
 // Rebuilds the branch from main with each pull request's head; one that conflicts is left out. Returns what it built; its members
-// are the ones merged (#2721).
+// are the ones merged (#2721). A split passes `onto`, its failed train's base, so each half tests a subset of what failed (#3535).
 // An open fix train passes its own branch, so it keeps its pull request when its lowest member leaves (#2230).
 // Each merge names its pull request's branch, as a regular train's does, so tf throughput counts its issue (#2727).
-export const buildFixTrain = async (cwd: string, pulls: number[], branch: string, branches: ReadonlyMap<number, string>): Promise<Build> => {
+export const buildFixTrain = async (cwd: string, pulls: number[], branch: string, branches: ReadonlyMap<number, string>, onto?: string): Promise<Build> => {
   const main = await fetchBranch(cwd, 'main');
   const dir = await mkdtemp(path.join(tmpdir(), `tf-${branch}-`));
-  await git(cwd, 'worktree', 'add', '-q', '--detach', dir, main);
+  await git(cwd, 'worktree', 'add', '-q', '--detach', dir, onto ?? main);
   const members: Member[] = [];
   const leftOut: Member[] = [];
   try {
@@ -192,7 +192,7 @@ export const fixTrainCurrent = async (cwd: string, branch: string): Promise<bool
   return isAncestor(cwd, main, await fetchBranch(cwd, branch));
 };
 
-type GitHub = ReturnType<typeof gh.client>;
+export type GitHub = ReturnType<typeof gh.client>;
 
 // A branch that already has an open pull request keeps it; the force-push updates its head, and its body is rewritten
 // to name the new members (#2233). Returns its number, if it has one.
@@ -250,8 +250,9 @@ export const startFixTrain = async (
   branches: ReadonlyMap<number, string>,
   onError: (error: Error) => void,
   origin: Origin,
+  onto?: string,
 ) => {
-  const built = await buildFixTrain(cwd, pulls, branch, branches);
+  const built = await buildFixTrain(cwd, pulls, branch, branches, onto);
   const number = await openFixTrain(
     github,
     repo,
@@ -265,35 +266,4 @@ export const startFixTrain = async (
   await git(cwd, 'push', '-q', 'origin', '--delete', branch);
   onError(new Error(NO_PULL_REQUEST));
   return false;
-};
-
-// A failed train with more than one pull request becomes two fix trains, each with its own pull request into main,
-// named after the failed train's. Returns whether either opened.
-export const splitFailedTrain = async (
-  cwd: string,
-  github: GitHub,
-  repo: string,
-  failed: { branch: string; number: number; headSha: string },
-  pulls: number[],
-  branches: ReadonlyMap<number, string>,
-  onError: (error: Error) => void = () => undefined,
-  run?: number,
-) => {
-  const listing = await git(cwd, 'ls-remote', '--heads', 'origin', `refs/heads/split-${failed.number}-*`);
-  const taken = listing.split('\n').map(line => line.replace(/^.*\trefs\/heads\//, ''));
-  const names = splitBranches(failed.branch, failed.number, taken);
-  const origin: Origin = {
-    kind: 'split',
-    trigger: 'split',
-    parentSha: failed.headSha,
-    parentPullRequest: failed.number,
-    ...(run === undefined ? {} : { parentRun: run }),
-  };
-  let started = false;
-  for (const [index, half] of splitTrain(pulls).entries()) {
-    if (half.length > 0) {
-      started = (await startFixTrain(cwd, github, repo, names[index] ?? '', half, branches, onError, origin)) || started;
-    }
-  }
-  return started;
 };

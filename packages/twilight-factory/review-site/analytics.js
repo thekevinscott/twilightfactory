@@ -1,6 +1,7 @@
 import { escapeHtml } from '/html.js';
 import { colour, filedLabel, filedSeries, localTime } from './analytics-filed.js';
 import { bugsTable } from './analytics-bugs.js';
+import { queueChart, queueFigure } from './analytics-queue.js';
 import { machinesView } from './system-machines.js';
 import { followSystem, readSystem } from './system-stream.js';
 import { agentsTable, throughputTable, tokensCard } from './analytics-tables.js';
@@ -94,13 +95,13 @@ const series = (events, zoom, now) => {
   return { starts, metrics: METRICS.map(([name, value, combine]) => ({ name, totals: sums(value, combine, events ?? [], starts) })) };
 };
 
-const charts = (events, filed, zoom, now) => {
+const charts = (events, pulls, filed, zoom, now) => {
   const { starts, metrics } = series(events, zoom, now);
   const buttons = ORDER.map(name => `<button type="button" data-zoom="${name}"${name === zoom ? ' aria-pressed="true"' : ''}>${name}</button>`).join('');
   const figure = ({ name, totals }) =>
     `<figure data-metric="${name}"><figcaption>${name}</figcaption><div class="plot"><canvas role="img" aria-label="${escapeHtml(canvasLabel(name, zoom, totals, starts))}"></canvas></div></figure>`;
   const filedFigure = `<figure data-chart="filed"><figcaption>filed</figcaption><div class="plot"><canvas role="img" aria-label="${escapeHtml(filedLabel(zoom, filedSeries(filed ?? [], starts), starts))}"></canvas></div></figure>`;
-  return `<div class="zoom">${buttons}</div>${metrics.map(figure).join('')}${filedFigure}`;
+  return `<div class="zoom">${buttons}</div>${queueFigure(pulls, zoom, starts, now, localTime)}${metrics.map(figure).join('')}${filedFigure}`;
 };
 
 const onScreen = [];
@@ -123,8 +124,8 @@ const bar = (Chart, canvas, labels, datasets, stacked, starts, axis) =>
     },
   });
 
-// Draws each metric's bars, and the filed chart stacked by source, in `view`, replacing the ones drawn before.
-const drawCharts = async (view, events, filed, zoom, now) => {
+// Draws the queue, each metric's bars, and the filed chart stacked by source, in `view`, replacing the ones drawn before.
+const drawCharts = async (view, { events, queue: pulls, filed }, zoom, now) => {
   const Chart = await chartJs();
   for (const chart of onScreen.splice(0)) {
     chart.destroy();
@@ -135,6 +136,12 @@ const drawCharts = async (view, events, filed, zoom, now) => {
   const muted = style.getPropertyValue('--muted') || 'gray';
   const rule = style.getPropertyValue('--rule') || 'gray';
   const axis = { ticks: { color: muted }, grid: { color: rule } };
+  const scales = { x: { ...axis, ticks: { ...axis.ticks, autoSkip: true, maxRotation: 0 } }, y: { ...axis, beginAtZero: true } };
+  const tooltip = { callbacks: { title: ([item]) => localTime(starts[item.dataIndex]) } };
+  const queueCanvas = view.querySelector('figure[data-metric="queue"] canvas');
+  if (queueCanvas) {
+    onScreen.push(queueChart(Chart, queueCanvas, { pulls, starts, now, labels, style, scales, tooltip }));
+  }
   for (const { name, totals } of metrics) {
     const canvas = view.querySelector(`figure[data-metric="${name}"] canvas`);
     if (canvas) {
@@ -149,12 +156,12 @@ const drawCharts = async (view, events, filed, zoom, now) => {
   }
 };
 
-export const analyticsView = ({ throughput, events, filed, agents, bugs, tokens }, zoom = 'hour', now = Date.now()) =>
-  `<section class="card"><h2>throughput</h2>${charts(events, filed, zoom, now)}${throughputTable(throughput)}</section><section class="card"><h2>agent starts</h2>${agentsTable(agents)}</section><section class="card"><h2>bugs</h2>${bugsTable(bugs)}</section>${tokensCard(tokens)}`;
+export const analyticsView = ({ throughput, events, queue, filed, agents, bugs, tokens }, zoom = 'hour', now = Date.now()) =>
+  `<section class="card"><h2>throughput</h2>${charts(events, queue, filed, zoom, now)}${throughputTable(throughput)}</section><section class="card"><h2>agent starts</h2>${agentsTable(agents)}</section><section class="card"><h2>bugs</h2>${bugsTable(bugs)}</section>${tokensCard(tokens)}`;
 
 // The cards' shape until the first read answers, which can take many seconds, so the tab never reads as broken (#3326).
 const bone = kind => `<div class="bone ${kind}"></div>`;
-const SKELETON = `<div class="skeleton" aria-busy="true" aria-label="loading"><section class="card"><h2>throughput</h2>${bone('zoom')}${METRICS.map(() => bone('chart')).join('')}${bone('table')}</section><section class="card"><h2>tokens</h2>${bone('table')}</section></div>`;
+const SKELETON = `<div class="skeleton" aria-busy="true" aria-label="loading"><section class="card"><h2>throughput</h2>${bone('zoom')}${['queue', ...METRICS].map(() => bone('chart')).join('')}${bone('table')}</section><section class="card"><h2>tokens</h2>${bone('table')}</section></div>`;
 
 // The throughput beside the machines' diagrams and counts, which left the trains tab (#3238). The numbers move only
 // when something merges, so a slow poll is enough; a zoom redraws from the last read, and the machines follow the
@@ -172,7 +179,7 @@ export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
       view.innerHTML = html;
       drawn = html;
       if (body) {
-        drawCharts(view, body.events, body.filed, zoom, now).catch(() => undefined);
+        drawCharts(view, body, zoom, now).catch(() => undefined);
       }
     }
   };
