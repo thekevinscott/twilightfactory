@@ -1,0 +1,14 @@
+target = "file"
+commit = "02b763f3"
+file = "tests/specs/merging/train/train-head-run-store.test.ts"
+line = 47
+column = 1
+level = 2
+comment = """
+Changed: The new spec now ignores gh's own watch of a running train when it checks that tf never asks GitHub for the train's run.
+Why: That watch, which feeds the train's progress, polls the same address on its own timer, so the spec failed whenever it polled before the split (#3387).
+Risk: The spec changed to fit; it now proves only that the train tick stops reading, not that tf as a whole does.
+Check: Whether the progress watch should also read from tf's copy of the runs.
+"""
+source = "pr #3405"
+created = 2026-12-11T20:43:58Z
